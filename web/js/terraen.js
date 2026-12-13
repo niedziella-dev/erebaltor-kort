@@ -19,6 +19,9 @@ export function lavTerraen(ctx) {
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
+  // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
+  if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
+    cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -80,7 +83,7 @@ export function lavTerraen(ctx) {
     const pg = new Map(), pc = c.afstand;
     const key = (x, y) => Math.floor(x / pc) + ',' + Math.floor(y / pc);
     // tæt kerne i store skove: afstanden falder fra "afstand" ved kanten til kerne.afstand i dybden kerne.dybde (mm fra kanten)
-    const kerne = navn === 'skov' && c.kerne?.dybde ? c.kerne : null;
+    const kerne = c.kerne?.dybde ? c.kerne : null;
     const dybdeT = k => (kerne && k >= 0 ? Math.max(0, Math.min(1, (D[k] - c.kant) / (kerne.dybde - c.kant))) : 0);
     const rAt = (x, y) => (kerne ? pc + (kerne.afstand - pc) * dybdeT(g.idx(x, y)) : pc);
     const forTaet = (x, y, r) => {

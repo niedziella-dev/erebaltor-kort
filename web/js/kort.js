@@ -288,7 +288,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, blaekbudget: opt.blaekbudget, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     stat.terraen = t.stat;

@@ -44,7 +44,7 @@ async function main() {
   const t1 = performance.now();
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), blaekbudget: q.has('budget') ? num('budget') : undefined }, maal);
+    terraen: q.get('terraen') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
