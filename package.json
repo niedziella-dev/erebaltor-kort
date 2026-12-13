@@ -1,0 +1,13 @@
+{
+  "name": "erebaltor-kort",
+  "private": true,
+  "type": "module",
+  "description": "Korttegning til spilbrug fra vores fælles rollespilsverden",
+  "scripts": {
+    "serve": "python3 -m http.server 8765 -d web",
+    "proevekort": "node tools/proevekort.mjs \"http://localhost:8765/?titel=Zorakin\" ud 5"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}
