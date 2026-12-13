@@ -13,7 +13,7 @@ async function main() {
     `<text x="${x}" y="${y}" font-family="IM Fell English" font-size="${fs}"${kursiv ? ' font-style="italic"' : ''} fill="${STIL.blaek}">${t}</text>`;
   const sym = (navn, x, yBund, h) =>
     `<g transform="translate(${x} ${yBund}) scale(${h})">${S[navn].fyld ? `<path fill="${STIL.papir}" d="${S[navn].fyld}"/>` : ''}<path fill="${STIL.blaek}" fill-rule="evenodd" d="${S[navn].d}"/></g>`;
-  out.push(tekst(15, 20, 'Terrænsymboler · Janssonius 2.0 (K.M. Alexander, CC0)', 7));
+  out.push(tekst(15, 20, 'Terrænsymboler · K.M. Alexander: Janssonius 2.0, Blaeu 2.1 og de Fer 2.0 (CC0)', 7));
   out.push(tekst(15, 27, 'Vist i størrelse på papiret (A3, 1:1), mellemstørrelsen af hver type. Bjerge og bakker er angivet ved bredde, træer ved højde.', 3.2, true));
   let y = 40;
   const raekke = (titel, under, navne, maal) => {

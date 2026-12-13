@@ -1,6 +1,6 @@
 """Vektoriserer udvalgte K.M. Alexander-PNG'er (CC0) til SVG-stier.
 
-Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json
+Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json <blaeu-mappe> <de-fer-mappe>
 
 Hvert symbol gemmes som én SVG-sti (fill-rule evenodd) i et koordinatsystem,
 hvor højden er 1 enhed, x=0 er symbolets midte og y=0 er bunden (anker = bund-midte).
@@ -61,7 +61,7 @@ def trace(path, silhuet=False):
     return res
 
 
-def main(jans, hom, out):
+def main(jans, hom, out, blaeu, defer):
     S = os.path.join(jans, 'Settlements')
     N = os.path.join(jans, 'Nautical Marks', 'Anchorages')
     res = {}
@@ -81,10 +81,17 @@ def main(jans, hom, out):
         for n in numre:
             fn = os.path.join(base, mappe, f'{navn} {n:03d}.png')
             res[f'{navn} {n:03d}'] = trace(fn, silhuet=True)
-    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0 og Homann 2.0 PNG-pakker (CC0)',
+    # Træer fra andre sæt (godkendt 13.12.2026): Blaeu-løvtræer og smalle de Fer-træer som cypres
+    BL = os.path.join(blaeu, 'Flora', 'Trees', 'Leafy', 'Individual')
+    for n in range(1, 18):
+        res[f'Blaeu Tree {n:03d}'] = trace(os.path.join(BL, f'Leafy Tree {n:03d}.png'), silhuet=True)
+    DF = os.path.join(defer, 'Flora', 'Individual Trees')
+    for n in ['007', '011', '013', '016', '024', '026', '036', '050']:
+        res[f'de Fer Tree {n}'] = trace(os.path.join(DF, f'Tree {n}.png'), silhuet=True)
+    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1 og de Fer 2.0 PNG-pakker (CC0)',
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd'}
     json.dump({'meta': meta, 'symboler': res}, open(out, 'w'), separators=(',', ':'))
     print(len(res), 'symboler,', os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:6])

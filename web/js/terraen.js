@@ -3,7 +3,8 @@ import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rn
 import { SYMBOLER, SKOV_SAET, TAETHED, FELLES } from './indstillinger.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
-const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skov'];  // placeringsprioritet
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov'];  // placeringsprioritet
+// skovbakker = spredte bakkesymboler, hvor skov ligger oven på bakker
 
 /**
  * ctx: { atlas, S (symboler), felt, P (scan-px -> mm), K (klipperamme i scan-px), land (Uint8Array på gitteret),
@@ -14,18 +15,19 @@ const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skov'];  // placeringspr
 export function lavTerraen(ctx) {
   const t0 = performance.now();
   const { atlas, S, felt, P, K, land, g } = ctx;
-  const cfg = TAETHED[ctx.taethed] ?? TAETHED.taet;
+  const cfg = { ...(TAETHED[ctx.taethed] ?? TAETHED.taet) };
+  if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
 
   // ---------- 1. Lagdeling ----------
-  const type = g.ny8();
+  const type = g.ny8(), bakkeUnder = g.ny8();
   for (const f of T?.flader ?? []) {
     const v = TYPER[f.type]; if (!v || f.til != null) continue;
     if (!overlapper(bbox(f.punkter), K)) continue;
     const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
-    g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; });
+    g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; if (v === TYPER.bakker) bakkeUnder[k] = 1; });
   }
   for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
 
@@ -60,11 +62,15 @@ export function lavTerraen(ctx) {
 
   // ---------- 5. Placering ----------
   const placeret = [];
+  const skovBakkeBokse = [];   // bakker i skov: træer holder fri af dem (hvis friTraeer)
   const stat = { taethed: ctx.taethed, froe, antal: {}, kaeder: [] };
   for (const navn of RAEKKEFOELGE) {
-    const v = TYPER[navn], c = cfg[navn];
+    const sb = navn === 'skovbakker';
+    if (sb && !cfg.skovBakker?.afstand) continue;
+    const v = TYPER[sb ? 'skov' : navn];
+    const c = sb ? { ...cfg.bakker, ...cfg.skovBakker } : cfg[navn];
     const region = g.ny8(); let n = 0;
-    for (let k = 0; k < N; k++) if (type[k] === v) { region[k] = 1; n++; }
+    for (let k = 0; k < N; k++) if (type[k] === v && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
     if (!n) { stat.antal[navn] = 0; continue; }
     const D = afstandsfelt(g, region);
     const R = rng(froe ^ hash(navn));
@@ -89,7 +95,7 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = SYMBOLER[navn];
+      liste = SYMBOLER[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -105,12 +111,17 @@ export function lavTerraen(ctx) {
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
       if (optSum(boks) > 0) return false;
+      if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
+        const m = cfg.skovBakker.friTraeer;
+        for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
+      }
       const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
       if (budget[bi] + ink > maks) { afvistBudget++; return false; }
       budget[bi] += ink;
       const p = [x, y]; pkt.push(p);
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
       placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone });
+      if (sb) skovBakkeBokse.push(boks);
       return true;
     };
 
