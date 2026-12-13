@@ -25,6 +25,13 @@ function skovBakkerParam() {
   return { afstand, ...(fri !== undefined && !isNaN(fri) ? { friTraeer: fri } : {}) };
 }
 
+// ?skov=afstand,kerneafstand,kernedybde,fast (fx 2.4,1.4,8,1) og ?budget=0.3 til forsøg med tætte skovkerner
+function skovParam() {
+  if (!q.has('skov')) return undefined;
+  const [afstand, ka, kd, fast] = q.get('skov').split(',').map(Number);
+  return { afstand, ...(kd ? { kerne: { afstand: ka, dybde: kd, fast: !!fast } } : {}) };
+}
+
 async function main() {
   const t0 = performance.now();
   const [atlas, symboler] = await Promise.all([
@@ -37,7 +44,7 @@ async function main() {
   const t1 = performance.now();
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej', skovBakker: skovBakkerParam() }, maal);
+    terraen: q.get('terraen') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), blaekbudget: q.has('budget') ? num('budget') : undefined }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

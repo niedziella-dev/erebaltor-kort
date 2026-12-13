@@ -17,6 +17,8 @@ export function lavTerraen(ctx) {
   const { atlas, S, felt, P, K, land, g } = ctx;
   const cfg = { ...(TAETHED[ctx.taethed] ?? TAETHED.taet) };
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
+  if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
+  if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -77,6 +79,10 @@ export function lavTerraen(ctx) {
     const pkt = [];   // accepterede fodpunkter for denne type
     const pg = new Map(), pc = c.afstand;
     const key = (x, y) => Math.floor(x / pc) + ',' + Math.floor(y / pc);
+    // tæt kerne i store skove: afstanden falder fra "afstand" ved kanten til kerne.afstand i dybden kerne.dybde (mm fra kanten)
+    const kerne = navn === 'skov' && c.kerne?.dybde ? c.kerne : null;
+    const dybdeT = k => (kerne && k >= 0 ? Math.max(0, Math.min(1, (D[k] - c.kant) / (kerne.dybde - c.kant))) : 0);
+    const rAt = (x, y) => (kerne ? pc + (kerne.afstand - pc) * dybdeT(g.idx(x, y)) : pc);
     const forTaet = (x, y, r) => {
       const ci = Math.floor(x / pc), cj = Math.floor(y / pc), m = Math.ceil(r / pc);
       for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
@@ -120,7 +126,8 @@ export function lavTerraen(ctx) {
       const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
       const p = [x, y]; pkt.push(p);
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
-      placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn) });
+      placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn),
+        fast: !!kerne?.fast });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
       if (sb) skovBakkeBokse.push(boks);
       return true;
     };
@@ -152,17 +159,17 @@ export function lavTerraen(ctx) {
       if (!aktive.length) {   // ny start i en del af fladen, der endnu ikke er nået
         while (si < indre.length) {
           const k = indre[si++], x = g.cx(k % g.nx), y = g.cy((k / g.nx) | 0);
-          if (!forTaet(x, y, pc) && proev(x, y, pc)) { aktive.push(pkt[pkt.length - 1]); break; }
+          if (!forTaet(x, y, rAt(x, y)) && proev(x, y, rAt(x, y))) { aktive.push(pkt[pkt.length - 1]); break; }
         }
         if (!aktive.length) break;
       }
       const ai = Math.floor(R() * aktive.length), a = aktive[ai];
       let fandt = false;
       for (let t = 0; t < 20; t++) {
-        const vin = R() * Math.PI * 2, rr = pc * (1 + R());
+        const vin = R() * Math.PI * 2, rr = rAt(a[0], a[1]) * (1 + R());
         const x = a[0] + Math.cos(vin) * rr, y = a[1] + Math.sin(vin) * rr;
         const k = g.idx(x, y); if (k < 0 || !region[k] || D[k] < c.kant * 0.6) continue;
-        if (proev(x, y, pc)) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
+        if (proev(x, y, rAt(x, y))) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
       }
       if (!fandt) aktive.splice(ai, 1);
     }
@@ -170,13 +177,13 @@ export function lavTerraen(ctx) {
   }
   // ---------- Blækbudget: tynd jævnt ud i felter, der er for sorte (laveste prioritet først) ----------
   const pr = new Map();
-  for (const p of placeret) { budget[p.bi] += p.ink; (pr.get(p.bi) ?? pr.set(p.bi, []).get(p.bi)).push(p); }
+  for (const p of placeret) { if (p.fast) continue; budget[p.bi] += p.ink; (pr.get(p.bi) ?? pr.set(p.bi, []).get(p.bi)).push(p); }
   const fjern = new Set(), Rb = rng(froe ^ 0x5bd1e995);
   for (const [bi, liste] of pr) {
     if (budget[bi] <= maks) continue;
     bland(liste, Rb);
     liste.sort((a, b) => b.prio - a.prio);   // stabil sortering: tilfældig orden inden for samme type
-    for (const p of liste) { if (budget[bi] <= maks) break; budget[bi] -= p.ink; fjern.add(p); afvistBudget++; }
+    for (const p of liste) { if (budget[bi] <= maks) break; if (p.fast) continue; budget[bi] -= p.ink; fjern.add(p); afvistBudget++; }
   }
   if (fjern.size) { const rest = placeret.filter(p => !fjern.has(p)); placeret.length = 0; placeret.push(...rest); }
   stat.antal = placeret.reduce((a, p) => ((a[p.type] = (a[p.type] ?? 0) + 1), a), {});
