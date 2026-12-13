@@ -45,7 +45,9 @@ export const TAETHED = {
     hoejfjeld: { bredde: [17, 21], afstand: 7, kant: 3.0 },
     bjerge: { bredde: [13, 16], afstand: 6.5, kant: 2.5 },
     bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0 },
-    skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0 },
+    // tæt kerne i store skove (Søren valgte variant C 2026-12-13): afstanden falder fra 2,4 mm ved kanten
+    // til 1,6 mm 8 mm inde i skoven, så træerne overlapper; skov er fri af blækbudgettet
+    skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0, kerne: { afstand: 1.6, dybde: 8, fast: true } },
     // bakker i skov (skov oven på bakker): bredde, afstand mellem bakkerne, kantafstand, og fri afstand (mm) fra træer til bakken (0 = træer må overlappe)
     skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
