@@ -1,0 +1,262 @@
+// Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
+import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES } from './indstillinger.js';
+
+const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skov'];  // placeringsprioritet
+
+/**
+ * ctx: { atlas, S (symboler), felt, P (scan-px -> mm), K (klipperamme i scan-px), land (Uint8Array på gitteret),
+ *        g (Gitter), optaget (bokse i mm), blaekBokse ([{boks, blaek}]), floder ([[x, y, bredde]] i mm),
+ *        taethed ('let' | 'taet'), froe }
+ * Returnerer { defs, svg, stat }.
+ */
+export function lavTerraen(ctx) {
+  const t0 = performance.now();
+  const { atlas, S, felt, P, K, land, g } = ctx;
+  const cfg = TAETHED[ctx.taethed] ?? TAETHED.taet;
+  const froe = ctx.froe ?? FELLES.froe;
+  const T = atlas.temalag.find(t => t.id === 'terraen');
+  const N = g.nx * g.ny;
+
+  // ---------- 1. Lagdeling ----------
+  const type = g.ny8();
+  for (const f of T?.flader ?? []) {
+    const v = TYPER[f.type]; if (!v || f.til != null) continue;
+    if (!overlapper(bbox(f.punkter), K)) continue;
+    const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
+    g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; });
+  }
+  for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
+
+  // ---------- 2. Optaget-gitter (navne, byer, ankre, floder) ----------
+  const opt = g.ny8();
+  for (const b of ctx.optaget) {
+    const z = FELLES.frizone;
+    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (opt[k] = 1));
+  }
+  for (const fl of ctx.floder) {
+    for (let i = 0; i < fl.length; i++) {
+      const [x, y, w] = fl[i];
+      const r = w / 2 + FELLES.flodFrizone;
+      g.disk(x, y, r, k => (opt[k] = 1));
+      if (i + 1 < fl.length) { // udfyld mellem punkter
+        const [x2, y2] = fl[i + 1], d = Math.hypot(x2 - x, y2 - y), n = Math.floor(d / (g.c * 0.8));
+        for (let s = 1; s < n; s++) g.disk(x + (x2 - x) * s / n, y + (y2 - y) * s / n, r, k => (opt[k] = 1));
+      }
+    }
+  }
+  const optSum = sumTabel(g, opt);
+
+  // ---------- 3. Blækbudget ----------
+  const bf = FELLES.budgetFelt, bnx = Math.ceil((felt.x1 - felt.x0) / bf), bny = Math.ceil((felt.y1 - felt.y0) / bf);
+  const budget = new Float32Array(bnx * bny), maks = cfg.blaekbudget * bf * bf;
+  const bIdx = (x, y) => Math.min(bny - 1, Math.max(0, Math.floor((y - felt.y0) / bf))) * bnx + Math.min(bnx - 1, Math.max(0, Math.floor((x - felt.x0) / bf)));
+  for (const { boks, blaek } of ctx.blaekBokse) budget[bIdx((boks.x0 + boks.x1) / 2, (boks.y0 + boks.y1) / 2)] += blaek;
+  let afvistBudget = 0;
+
+  // ---------- 4. Klimazone (kun hvis der er skov) ----------
+  const zoneAt = klimaZoner(atlas, T);
+
+  // ---------- 5. Placering ----------
+  const placeret = [];
+  const stat = { taethed: ctx.taethed, froe, antal: {}, kaeder: [] };
+  for (const navn of RAEKKEFOELGE) {
+    const v = TYPER[navn], c = cfg[navn];
+    const region = g.ny8(); let n = 0;
+    for (let k = 0; k < N; k++) if (type[k] === v) { region[k] = 1; n++; }
+    if (!n) { stat.antal[navn] = 0; continue; }
+    const D = afstandsfelt(g, region);
+    const R = rng(froe ^ hash(navn));
+    const pkt = [];   // accepterede fodpunkter for denne type
+    const pg = new Map(), pc = c.afstand;
+    const key = (x, y) => Math.floor(x / pc) + ',' + Math.floor(y / pc);
+    const forTaet = (x, y, r) => {
+      const ci = Math.floor(x / pc), cj = Math.floor(y / pc), m = Math.ceil(r / pc);
+      for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
+        for (const q of pg.get((ci + i) + ',' + (cj + j)) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true;
+      }
+      return false;
+    };
+    const zoneCache = new Map();
+    const vaelgSymbol = (x, y) => {
+      let liste;
+      if (navn === 'skov') {
+        const z = zoneAt([x, y], ctx);
+        let saet = zoneCache.get(z);
+        if (!saet) { saet = Object.entries(SKOV_SAET[z] ?? SKOV_SAET.udenfor); zoneCache.set(z, saet); }
+        const tot = saet.reduce((a, [, w]) => a + w, 0); let r = R() * tot, sort = saet[0][0];
+        for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
+        liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
+      }
+      liste = SYMBOLER[navn];
+      return { sym: liste[Math.floor(R() * liste.length)] };
+    };
+    const proev = (x, y, r) => {
+      const k = g.idx(x, y); if (k < 0 || !region[k]) return false;
+      if (forTaet(x, y, r)) return false;
+      const valg = vaelgSymbol(x, y), sy = S[valg.sym]; if (!sy) return false;
+      const t = R();
+      let h, w;
+      if (c.hoejde) { h = c.hoejde[0] + (c.hoejde[1] - c.hoejde[0]) * t; w = sy.w * h; }
+      else { w = c.bredde[0] + (c.bredde[1] - c.bredde[0]) * t; h = w / sy.w; }
+      const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
+      // foden skal stå på typen (midte + begge sider i 30 % bredde)
+      for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
+      const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
+      if (optSum(boks) > 0) return false;
+      const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
+      if (budget[bi] + ink > maks) { afvistBudget++; return false; }
+      budget[bi] += ink;
+      const p = [x, y]; pkt.push(p);
+      const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
+      placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone });
+      return true;
+    };
+
+    // a) kant: celler i afstanden "kant" fra fladens kant, i tilfældig rækkefølge
+    const kant = [];
+    for (let k = 0; k < N; k++) if (region[k] && Math.abs(D[k] - c.kant) < g.c * 0.75) kant.push(k);
+    bland(kant, R);
+    for (const k of kant) proev(g.cx(k % g.nx) + (R() - 0.5) * g.c, g.cy((k / g.nx) | 0) + (R() - 0.5) * g.c, pc * 0.9);
+
+    // b) bjergkæder: lange, smalle sammenhængende flader får symboler langs midterlinjen
+    if (navn === 'hoejfjeld' || navn === 'bjerge') {
+      for (const komp of komponenter(g, region)) {
+        const f = aflangheden(g, komp);
+        if (f.forhold < cfg.kaede.forhold || f.laengde < 30) continue;
+        stat.kaeder.push({ type: navn, laengde_mm: Math.round(f.laengde), forhold: Math.round(f.forhold * 10) / 10 });
+        const ryg = komp.filter(k => erRyg(g, D, k) && D[k] >= 1.0).sort((a, b) => D[b] - D[a]);
+        for (const k of ryg) proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * cfg.kaede.afstandFaktor);
+      }
+    }
+
+    // c) det indre: Poisson-disk (Bridson) startende fra de allerede placerede punkter
+    const aktive = pkt.slice();
+    const indre = [];
+    for (let k = 0; k < N; k++) if (region[k] && D[k] >= c.kant * 0.6) indre.push(k);
+    bland(indre, R);
+    let si = 0;
+    while (true) {
+      if (!aktive.length) {   // ny start i en del af fladen, der endnu ikke er nået
+        while (si < indre.length) {
+          const k = indre[si++], x = g.cx(k % g.nx), y = g.cy((k / g.nx) | 0);
+          if (!forTaet(x, y, pc) && proev(x, y, pc)) { aktive.push(pkt[pkt.length - 1]); break; }
+        }
+        if (!aktive.length) break;
+      }
+      const ai = Math.floor(R() * aktive.length), a = aktive[ai];
+      let fandt = false;
+      for (let t = 0; t < 20; t++) {
+        const vin = R() * Math.PI * 2, rr = pc * (1 + R());
+        const x = a[0] + Math.cos(vin) * rr, y = a[1] + Math.sin(vin) * rr;
+        const k = g.idx(x, y); if (k < 0 || !region[k] || D[k] < c.kant * 0.6) continue;
+        if (proev(x, y, pc)) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
+      }
+      if (!fandt) aktive.splice(ai, 1);
+    }
+    stat.antal[navn] = pkt.length;
+  }
+  stat.afvist_blaekbudget = afvistBudget;
+  let maksAndel = 0; for (const b of budget) maksAndel = Math.max(maksAndel, b / (bf * bf));
+  stat.blaek_maks_andel = Math.round(maksAndel * 100) / 100;
+
+  // ---------- 6. Tegning: bagfra og frem efter fodens y ----------
+  placeret.sort((a, b) => a.y - b.y);
+  const brugte = [...new Set(placeret.map(p => p.sym))];
+  const id = s => 't-' + s.replace(/ /g, '');
+  const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd" d="${S[s].d}"/></g>`).join('');
+  const f2 = v => Math.round(v * 100) / 100;
+  const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
+  stat.symboler_brugt = brugte;
+  stat.traesorter = placeret.filter(p => p.sort).reduce((a, p) => ((a[p.sort] = (a[p.sort] ?? 0) + 1), a), {});
+  stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
+  stat.ms = Math.round(performance.now() - t0);
+  return { defs, svg, stat, placeret };
+}
+
+function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
+
+function erRyg(g, D, k) {
+  const i = k % g.nx, j = (k / g.nx) | 0, v = D[k];
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    if (!di && !dj) continue;
+    const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue;
+    if (D[jj * g.nx + ii] > v + 1e-6) return false;
+  }
+  return true;
+}
+
+function komponenter(g, M) {
+  const set = new Int32Array(M.length).fill(-1), ud = [];
+  for (let s = 0; s < M.length; s++) {
+    if (!M[s] || set[s] >= 0) continue;
+    const komp = [s]; set[s] = ud.length;
+    for (let q = 0; q < komp.length; q++) {
+      const k = komp[q], i = k % g.nx, j = (k / g.nx) | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue;
+        const kk = jj * g.nx + ii; if (M[kk] && set[kk] < 0) { set[kk] = ud.length; komp.push(kk); }
+      }
+    }
+    ud.push(komp);
+  }
+  return ud;
+}
+
+// Hovedakse (PCA): forhold mellem længste og korteste akse og længden langs hovedaksen.
+function aflangheden(g, komp) {
+  let mx = 0, my = 0;
+  for (const k of komp) { mx += k % g.nx; my += (k / g.nx) | 0; }
+  mx /= komp.length; my /= komp.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const k of komp) { const dx = k % g.nx - mx, dy = ((k / g.nx) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const tr = (sxx + syy) / komp.length, det = (sxx * syy - sxy * sxy) / komp.length ** 2;
+  const l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = Math.max(1e-6, tr / 2 - Math.sqrt(Math.max(0, tr * tr / 4 - det)));
+  // ved krumme kæder undervurderer PCA længden; areal/bredde er et bedre mål for længden
+  const areal = komp.length * g.c * g.c;
+  return { forhold: Math.sqrt(l1 / l2), laengde: Math.sqrt(12 * l1) * g.c, areal };
+}
+
+// Klimazoner: klimagrænserne deler kortet i regioner; hvert klimamærke navngiver sin region.
+const zoneCacheAtlas = new WeakMap();
+function klimaZoner(atlas, T) {
+  if (zoneCacheAtlas.has(atlas)) return zoneCacheAtlas.get(atlas);
+  const C = 8, W = Math.ceil(7600 / C), H = Math.ceil(5100 / C);
+  const bar = new Uint8Array(W * H), lab = new Int16Array(W * H).fill(-1);
+  const saet = (x, y) => { for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) { const i = x + dx, j = y + dy; if (i >= 0 && j >= 0 && i < W && j < H) bar[j * W + i] = 1; } };
+  for (const l of T?.klimagraenser ?? []) {
+    if (l.til != null) continue;
+    for (let n = 0; n + 1 < l.punkter.length; n++) {
+      const [x0, y0] = l.punkter[n], [x1, y1] = l.punkter[n + 1];
+      const st = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (C / 2)));
+      for (let s = 0; s <= st; s++) saet(Math.floor((x0 + (x1 - x0) * s / st) / C), Math.floor((y0 + (y1 - y0) * s / st) / C));
+    }
+  }
+  const zoner = [];
+  for (const m of T?.klimamaerker ?? []) {
+    if (m.til != null) continue;
+    const i = Math.floor(m.punkt[0] / C), j = Math.floor(m.punkt[1] / C);
+    if (i < 0 || j < 0 || i >= W || j >= H) continue;
+    const s = j * W + i; if (bar[s] || lab[s] >= 0) continue;
+    const z = zoner.push(m.zone) - 1; lab[s] = z; const q = [s];
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], x = k % W, y = (k / W) | 0;
+      if (x > 0 && !bar[k - 1] && lab[k - 1] < 0) { lab[k - 1] = z; q.push(k - 1); }
+      if (x < W - 1 && !bar[k + 1] && lab[k + 1] < 0) { lab[k + 1] = z; q.push(k + 1); }
+      if (y > 0 && !bar[k - W] && lab[k - W] < 0) { lab[k - W] = z; q.push(k - W); }
+      if (y < H - 1 && !bar[k + W] && lab[k + W] < 0) { lab[k + W] = z; q.push(k + W); }
+    }
+  }
+  const fn = (pmm, ctx) => {
+    const p = ctx.tilPx(pmm);
+    const i = Math.floor(p[0] / C), j = Math.floor(p[1] / C);
+    for (let r = 0; r <= 3; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
+      const l = lab[jj * W + ii]; if (l >= 0) return zoner[l];
+    }
+    return 'udenfor';
+  };
+  zoneCacheAtlas.set(atlas, fn);
+  return fn;
+}

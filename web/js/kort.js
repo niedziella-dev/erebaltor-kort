@@ -1,5 +1,7 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
-import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter } from './geometri.js';
+import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter } from './geometri.js';
+import { lavTerraen } from './terraen.js';
+import { FELLES } from './indstillinger.js';
 
 export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 } };
 
@@ -69,7 +71,11 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.kystringe = synlige.length;
 
   // Landmaske i papir-mm (0,5 mm celler), fyldt med scanlinjer og lige-ulige-regel.
-  const erLandMm = landMaske(synlige.map(v => v.mm), felt, 0.5);
+  const g = new Gitter(felt, FELLES.celle);
+  const landM = g.ny8();
+  g.fyld(synlige.map(v => v.mm), k => (landM[k] = 1));
+  const erLandMm = q => { const k = g.idx(q[0], q[1]); return k >= 0 && landM[k] === 1; };
+  const tilPx = q => [U.x0 + (q[0] - felt.x0) / s, U.y0 + (q[1] - felt.y0) / s];
 
   const kystD = synlige.map(v => sti(v.mm, true)).join('');
   const feltRect = `M${felt.x0} ${felt.y0}H${felt.x1}V${felt.y1}H${felt.x0}Z`;
@@ -81,6 +87,7 @@ export function lavKort(atlas, symboler, opt, maal) {
 <clipPath id="vand"><path clip-rule="evenodd" d="${storRect}${kystD}"/></clipPath>
 <clipPath id="land"><path clip-rule="evenodd" d="${kystD}"/></clipPath>
 </defs>`);
+  const defsPlads = lag.push('') - 1;
   lag.push(`<g clip-path="url(#felt)">`);
   lag.push(`<rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" fill="${STIL.hav}"/>`);
   lag.push(`<g id="land-flader" stroke="none">` + synlige.map(v =>
@@ -101,7 +108,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const floder = (T.geografisk?.floder ?? []).filter(f => f.punkter?.length > 1 && overlapper(bbox(f.punkter), K));
   const flodGitter = new PunktGitter(10);
   floder.forEach((f, i) => f.punkter.forEach(p => flodGitter.add(p, i)));
-  const flodStier = [];
+  const flodStier = [], flodPunkter = [];
   floder.forEach((f, i) => {
     // Munding = den ende, der ligger nærmest kyst eller en anden flod (atlasset har ikke retning: fra/til er tomme).
     const a = f.punkter[0], b = f.punkter[f.punkter.length - 1];
@@ -117,7 +124,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     const feltK = { x0: felt.x0 - 5, y0: felt.y0 - 5, x1: felt.x1 + 5, y1: felt.y1 + 5 };
     // klip i papir-mm og byg polygon med variabel bredde
     let cur = [];
-    const flush = () => { if (cur.length > 1) flodStier.push(flodPolygon(cur)); cur = []; };
+    const flush = () => { if (cur.length > 1) { flodStier.push(flodPolygon(cur)); flodPunkter.push(cur.map(([p, w]) => [p[0], p[1], w])); } cur = []; };
     for (let j = 0; j < glat.length; j++) {
       const p = glat[j];
       if (p[0] >= feltK.x0 && p[0] <= feltK.x1 && p[1] >= feltK.y0 && p[1] <= feltK.y1) cur.push([p, bredde[j]]);
@@ -141,12 +148,14 @@ export function lavKort(atlas, symboler, opt, maal) {
 
   // Kystlinje øverst på land/vand
   lag.push(`<path id="kystlinje" d="${kystD}" fill="none" stroke="${STIL.blaek}" stroke-width="${STIL.kyst}" stroke-linejoin="round"/>`);
+  const terraenPlads = lag.push('') - 1;   // udfyldes efter navnene (navne og byer har forrang)
   lag.push(`</g>`);
 
   // ---------- Byer ----------
   const S = symboler.symboler;
   const alleTowns = Object.keys(S).filter(k => k.startsWith('Town '));
   const optaget = [];   // {x0,y0,x1,y1, type}
+  const blaekBokse = [];  // til blækbudgettet
   const symLag = [], txtLag = [];
   const byer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt')
     .map(b => ({ b, p: P([b.x, b.y]) }))
@@ -159,7 +168,9 @@ export function lavKort(atlas, symboler, opt, maal) {
     // papirfarvet kant under symbolet, så kyst- og grænselinjer ikke løber gennem det
     const tr = `transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"`;
     symLag.push(`<path ${tr} fill="${STIL.papir}" stroke="${STIL.papir}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/><path ${tr} fill-rule="evenodd" d="${sy.d}"/>`);
-    return { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
+    const boks = { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
+    blaekBokse.push({ boks, blaek: (sy.blaek ?? 0.3) * h * h });
+    return boks;
   };
 
   for (const by of byer) {
@@ -247,6 +258,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     if (!valg) { const [x, y] = kand[0]; valg = { x, y, bx: { x0: x, x1: x + w, y0: y - op, y1: y + ned }, ov: 1 }; }
     if (valg.ov > 0) { konflikter++; by.navnekonflikt = true; }
     optaget.push(valg.bx);
+    blaekBokse.push({ boks: valg.bx, blaek: 0.2 * w * (op + ned) });
     txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv));
   }
   stat.navnekonflikter = konflikter;
@@ -267,12 +279,24 @@ export function lavKort(atlas, symboler, opt, maal) {
       const score = land / n * 3 + 0.15 * (y - felt.y0) / fh;
       if (!bedst || score < bedst.score) bedst = { score, x, y };
     }
+    if (bedst) optaget.push({ x0: bedst.x - pad, x1: bedst.x + w + pad, y0: bedst.y - op - pad, y1: bedst.y + ned + pad });
     if (bedst) titelSvg = tekstMedGlorie(tekst, bedst.x, bedst.y, fs, STIL.font.sc, false, sp, 1.2);
     stat.titel = bedst ? 'placeret' : 'ingen plads';
   }
 
+  // ---------- Terræn ----------
+  let terraenDefs = '';
+  if (opt.terraen !== false) {
+    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+    terraenDefs = t.defs;
+    lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
+    stat.terraen = t.stat;
+  }
+
+  if (terraenDefs) lag[defsPlads] = `<defs>${terraenDefs}</defs>`;
   // ---------- Ramme og kolofon ----------
-  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')} · symboler: K.M. Alexander, Janssonius og Homann (CC0) · skrift: IM Fell English (OFL)`;
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''} · symboler: K.M. Alexander, Janssonius og Homann (CC0) · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
 <rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>
@@ -288,30 +312,6 @@ ${rammeSvg}
   stat.ms = Math.round(performance.now() - t0);
   stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
   return { svg, stat };
-}
-
-function landMaske(polygoner, felt, c) {
-  const nx = Math.ceil((felt.x1 - felt.x0) / c), ny = Math.ceil((felt.y1 - felt.y0) / c);
-  const M = new Uint8Array(nx * ny);
-  const kanter = [];
-  for (const pg of polygoner) for (let i = 0; i < pg.length; i++) kanter.push(pg[i], pg[(i + 1) % pg.length]);
-  const xs = [];
-  for (let j = 0; j < ny; j++) {
-    const y = felt.y0 + (j + 0.5) * c; xs.length = 0;
-    for (let k = 0; k < kanter.length; k += 2) {
-      const a = kanter[k], b = kanter[k + 1];
-      if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
-    }
-    xs.sort((p, q) => p - q);
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const i0 = Math.max(0, Math.ceil((xs[k] - felt.x0) / c - 0.5)), i1 = Math.min(nx - 1, Math.floor((xs[k + 1] - felt.x0) / c - 0.5));
-      for (let i = i0; i <= i1; i++) M[j * nx + i] = 1;
-    }
-  }
-  return q => {
-    const i = Math.floor((q[0] - felt.x0) / c), j = Math.floor((q[1] - felt.y0) / c);
-    return i >= 0 && j >= 0 && i < nx && j < ny && M[j * nx + i] === 1;
-  };
 }
 
 function flodPolygon(pkt) {

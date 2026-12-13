@@ -110,3 +110,94 @@ export class PunktGitter {
     return { dist: best, data: bd };
   }
 }
+
+// Gitter over tegnefeltet i papir-mm. Celle (i, j) dækker [x0 + i*c, x0 + (i+1)*c).
+export class Gitter {
+  constructor(felt, c) {
+    this.x0 = felt.x0; this.y0 = felt.y0; this.c = c;
+    this.nx = Math.ceil((felt.x1 - felt.x0) / c); this.ny = Math.ceil((felt.y1 - felt.y0) / c);
+  }
+  ny8() { return new Uint8Array(this.nx * this.ny); }
+  i(x) { return Math.floor((x - this.x0) / this.c); }
+  j(y) { return Math.floor((y - this.y0) / this.c); }
+  idx(x, y) { const i = this.i(x), j = this.j(y); return i >= 0 && j >= 0 && i < this.nx && j < this.ny ? j * this.nx + i : -1; }
+  cx(i) { return this.x0 + (i + 0.5) * this.c; }
+  cy(j) { return this.y0 + (j + 0.5) * this.c; }
+  // Fyld polygoner (lige-ulige-regel) med scanlinjer; kalder saet(k) for hver celle indeni.
+  fyld(polygoner, saet) {
+    const kanter = [];
+    for (const pg of polygoner) for (let i = 0; i < pg.length; i++) kanter.push(pg[i], pg[(i + 1) % pg.length]);
+    const xs = [];
+    for (let j = 0; j < this.ny; j++) {
+      const y = this.cy(j); xs.length = 0;
+      for (let k = 0; k < kanter.length; k += 2) {
+        const a = kanter[k], b = kanter[k + 1];
+        if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+      }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const i0 = Math.max(0, Math.ceil((xs[k] - this.x0) / this.c - 0.5));
+        const i1 = Math.min(this.nx - 1, Math.floor((xs[k + 1] - this.x0) / this.c - 0.5));
+        for (let i = i0; i <= i1; i++) saet(j * this.nx + i);
+      }
+    }
+  }
+  // Markér alle celler i et rektangel (mm).
+  rekt(b, saet) {
+    const i0 = Math.max(0, this.i(b.x0)), i1 = Math.min(this.nx - 1, this.i(b.x1));
+    const j0 = Math.max(0, this.j(b.y0)), j1 = Math.min(this.ny - 1, this.j(b.y1));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) saet(j * this.nx + i);
+  }
+  // Markér celler inden for radius r om (x, y).
+  disk(x, y, r, saet) {
+    const i0 = Math.max(0, this.i(x - r)), i1 = Math.min(this.nx - 1, this.i(x + r));
+    const j0 = Math.max(0, this.j(y - r)), j1 = Math.min(this.ny - 1, this.j(y + r));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = this.cx(i) - x, dy = this.cy(j) - y;
+      if (dx * dx + dy * dy <= r * r) saet(j * this.nx + i);
+    }
+  }
+}
+
+// Summeret areal-tabel: hurtig optælling af markerede celler i et rektangel.
+export function sumTabel(g, M) {
+  const W = g.nx + 1, S = new Uint32Array(W * (g.ny + 1));
+  for (let j = 0; j < g.ny; j++) {
+    let r = 0;
+    for (let i = 0; i < g.nx; i++) { r += M[j * g.nx + i] ? 1 : 0; S[(j + 1) * W + i + 1] = S[j * W + i + 1] + r; }
+  }
+  return b => {
+    const i0 = Math.max(0, g.i(b.x0)), i1 = Math.min(g.nx - 1, g.i(b.x1));
+    const j0 = Math.max(0, g.j(b.y0)), j1 = Math.min(g.ny - 1, g.j(b.y1));
+    if (i1 < i0 || j1 < j0) return 0;
+    return S[(j1 + 1) * W + i1 + 1] - S[j0 * W + i1 + 1] - S[(j1 + 1) * W + i0] + S[j0 * W + i0];
+  };
+}
+
+// Afstand (mm) fra hver celle i masken til nærmeste celle uden for (chamfer 3-4-afstand).
+export function afstandsfelt(g, M) {
+  const { nx, ny, c } = g, D = new Float32Array(nx * ny), INF = 1e9;
+  for (let k = 0; k < D.length; k++) D[k] = M[k] ? INF : 0;
+  const a = c, b = c * Math.SQRT2;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i; if (!D[k]) continue;
+    let v = D[k];
+    v = Math.min(v, i > 0 ? D[k - 1] + a : INF, j > 0 ? D[k - nx] + a : INF);
+    v = Math.min(v, i > 0 && j > 0 ? D[k - nx - 1] + b : INF, i < nx - 1 && j > 0 ? D[k - nx + 1] + b : INF);
+    D[k] = v;
+  }
+  for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+    const k = j * nx + i; if (!D[k]) continue;
+    let v = D[k];
+    v = Math.min(v, i < nx - 1 ? D[k + 1] + a : INF, j < ny - 1 ? D[k + nx] + a : INF);
+    v = Math.min(v, i < nx - 1 && j < ny - 1 ? D[k + nx + 1] + b : INF, i > 0 && j < ny - 1 ? D[k + nx - 1] + b : INF);
+    D[k] = v;
+  }
+  return D;
+}
+
+// Seed-styret tilfældighedsgenerator (mulberry32).
+export function rng(froe) {
+  let a = froe >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}

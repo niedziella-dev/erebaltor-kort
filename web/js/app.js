@@ -2,6 +2,7 @@ import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 
 // Udsnit kan gives i adressen: ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin
+// Terræn: ?taethed=let|taet&froe=1 (frø), ?terraen=nej slår terrænsymboler fra.
 // Atlas: ?atlas=<adresse>. Standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json.
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
@@ -27,7 +28,9 @@ async function main() {
     document.fonts.load("10px 'IM Fell English SC'"),
   ]);
   const t1 = performance.now();
-  const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined }, maal);
+  const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
+  const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
+    terraen: q.get('terraen') !== 'nej' }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -36,7 +39,7 @@ async function main() {
   window.kortResultat = { svg, stat, tid };
   status(`${stat.byer} byer · ${stat.floder} floder · generering ${tid.generer_ms} ms, visning ${tid.vis_ms} ms` +
     (stat.navnekonflikter ? ` · ${stat.navnekonflikter} navne uden fri plads` : ''));
-  const navn = (q.get('titel') ?? 'kort').toLowerCase();
+  const navn = `${(q.get('titel') ?? 'kort').toLowerCase()}-${taethed}`;
   const knap = (id, fn) => { const b = document.getElementById(id); b.disabled = false; b.onclick = async () => {
     b.disabled = true; const s = performance.now(); status('Eksporterer …');
     try { await fn(); status(`Eksport færdig på ${Math.round(performance.now() - s)} ms`); }
