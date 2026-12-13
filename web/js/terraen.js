@@ -115,12 +115,12 @@ export function lavTerraen(ctx) {
         const m = cfg.skovBakker.friTraeer;
         for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
       }
+      // blækbudgettet håndhæves bagefter (jævn udtynding pr. felt), ellers bliver der huller,
+      // fordi Poisson-disk fylder et felt fra den side, den når først
       const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
-      if (budget[bi] + ink > maks) { afvistBudget++; return false; }
-      budget[bi] += ink;
       const p = [x, y]; pkt.push(p);
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
-      placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone });
+      placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn) });
       if (sb) skovBakkeBokse.push(boks);
       return true;
     };
@@ -168,6 +168,18 @@ export function lavTerraen(ctx) {
     }
     stat.antal[navn] = pkt.length;
   }
+  // ---------- Blækbudget: tynd jævnt ud i felter, der er for sorte (laveste prioritet først) ----------
+  const pr = new Map();
+  for (const p of placeret) { budget[p.bi] += p.ink; (pr.get(p.bi) ?? pr.set(p.bi, []).get(p.bi)).push(p); }
+  const fjern = new Set(), Rb = rng(froe ^ 0x5bd1e995);
+  for (const [bi, liste] of pr) {
+    if (budget[bi] <= maks) continue;
+    bland(liste, Rb);
+    liste.sort((a, b) => b.prio - a.prio);   // stabil sortering: tilfældig orden inden for samme type
+    for (const p of liste) { if (budget[bi] <= maks) break; budget[bi] -= p.ink; fjern.add(p); afvistBudget++; }
+  }
+  if (fjern.size) { const rest = placeret.filter(p => !fjern.has(p)); placeret.length = 0; placeret.push(...rest); }
+  stat.antal = placeret.reduce((a, p) => ((a[p.type] = (a[p.type] ?? 0) + 1), a), {});
   stat.afvist_blaekbudget = afvistBudget;
   let maksAndel = 0; for (const b of budget) maksAndel = Math.max(maksAndel, b / (bf * bf));
   stat.blaek_maks_andel = Math.round(maksAndel * 100) / 100;
