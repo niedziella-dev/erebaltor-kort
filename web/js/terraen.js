@@ -56,6 +56,9 @@ export function lavTerraen(ctx) {
     }
   }
   const optSum = sumTabel(g, opt);
+  // vand: åbent land-symboler skal ligge helt inden for kysten (marker er høje og ville ellers stikke ud over den)
+  const vand = g.ny8(); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
+  const vandSum = sumTabel(g, vand);
 
   // ---------- 3. Blækbudget ----------
   const bf = FELLES.budgetFelt, bnx = Math.ceil((felt.x1 - felt.x0) / bf), bny = Math.ceil((felt.y1 - felt.y0) / bf);
@@ -144,7 +147,7 @@ export function lavTerraen(ctx) {
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
       if (optSum(boks) > 0) return false;
-      if (aaben && !boksFri(boks)) return false;
+      if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;
         for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
