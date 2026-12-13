@@ -18,6 +18,13 @@ const maal = (tekst, fam, kursiv, mm) => {
   return canvas.measureText(tekst).width / 100 * mm;
 };
 
+// ?skovbakker=afstand,fri  (fx 16,0.5; 0 = ingen bakker i skov)
+function skovBakkerParam() {
+  if (!q.has('skovbakker')) return undefined;
+  const [afstand, fri] = q.get('skovbakker').split(',').map(Number);
+  return { afstand, ...(fri !== undefined && !isNaN(fri) ? { friTraeer: fri } : {}) };
+}
+
 async function main() {
   const t0 = performance.now();
   const [atlas, symboler] = await Promise.all([
@@ -30,7 +37,7 @@ async function main() {
   const t1 = performance.now();
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej' }, maal);
+    terraen: q.get('terraen') !== 'nej', skovBakker: skovBakkerParam() }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

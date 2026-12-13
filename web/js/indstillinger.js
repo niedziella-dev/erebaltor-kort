@@ -37,6 +37,7 @@ export const TAETHED = {
     bjerge: { bredde: [13, 16], afstand: 9, kant: 3.0 },
     bakker: { bredde: [8, 10], afstand: 8, kant: 2.5 },
     skov: { hoejde: [2.5, 3.1], afstand: 3.4, kant: 1.2 },
+    skovBakker: { bredde: [11, 13], afstand: 24, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
   },
@@ -45,6 +46,8 @@ export const TAETHED = {
     bjerge: { bredde: [13, 16], afstand: 6.5, kant: 2.5 },
     bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0 },
     skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0 },
+    // bakker i skov (skov oven på bakker): bredde, afstand mellem bakkerne, kantafstand, og fri afstand (mm) fra træer til bakken (0 = træer må overlappe)
+    skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
     blaekbudget: 0.22,
   },
