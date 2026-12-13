@@ -21,6 +21,7 @@ export function lavTerraen(ctx) {
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
+  if (ctx.marker?.bredde) cfg.marker = { ...cfg.marker, bredde: ctx.marker.bredde };
   // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
   if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
     cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
@@ -131,7 +132,7 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = SYMBOLER[sb ? 'bakker' : navn];
+      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : SYMBOLER[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {

@@ -36,7 +36,7 @@ async function main() {
   const t0 = performance.now();
   const [atlas, symboler] = await Promise.all([
     fetch(atlasUrl).then(r => r.json()),
-    fetch('data/symboler.json').then(r => r.json()),
+    fetch(q.get('symboler') ?? 'data/symboler.json').then(r => r.json()),
     document.fonts.load("10px 'IM Fell English'"),
     document.fonts.load("italic 10px 'IM Fell English'"),
     document.fonts.load("10px 'IM Fell English SC'"),
@@ -44,7 +44,9 @@ async function main() {
   const t1 = performance.now();
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined }, maal);
+    terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
+    // forsøg med andre markersymboler: ?marker=Navn 001,Navn 002&markerbredde=5,6.5 (evt. &symboler=data/symboler-test.json)
+    marker: q.has('marker') ? { navne: q.get('marker').split(','), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}) } : undefined }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
