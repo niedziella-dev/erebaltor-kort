@@ -28,7 +28,7 @@ async function main() {
     document.fonts.load("10px 'IM Fell English SC'"),
   ]);
   const t1 = performance.now();
-  const taethed = q.get('taethed') ?? 'let', froe = num('froe', 1);
+  const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
     terraen: q.get('terraen') !== 'nej' }, maal);
   const t2 = performance.now();

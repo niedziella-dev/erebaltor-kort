@@ -14,7 +14,7 @@ const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skov'];  // placeringspr
 export function lavTerraen(ctx) {
   const t0 = performance.now();
   const { atlas, S, felt, P, K, land, g } = ctx;
-  const cfg = TAETHED[ctx.taethed] ?? TAETHED.let;
+  const cfg = TAETHED[ctx.taethed] ?? TAETHED.taet;
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;

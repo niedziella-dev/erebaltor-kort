@@ -1,4 +1,5 @@
 // Alle justerbare tal for terrænsymboler (trin 02). Mål i papir-mm.
+// Standard er "taet" (valgt af Søren 13.12.2026 for Janssonius-symbolerne).
 // "bredde" = symbolets bredde på papiret [min, maks]; "hoejde" bruges i stedet for træer.
 // "afstand" = mindste afstand mellem symbolernes fodpunkter (Poisson-disk).
 // "kant" = afstand fra fladens kant til den yderste række symboler.
