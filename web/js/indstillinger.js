@@ -1,4 +1,4 @@
-// Alle justerbare tal for terrænsymboler (trin 02). Mål i papir-mm.
+// Alle justerbare tal for terrænsymboler (trin 02) og åbent land (trin 03). Mål i papir-mm.
 // Standard er "taet" (valgt af Søren 13.12.2026 for Janssonius-symbolerne).
 // "bredde" = symbolets bredde på papiret [min, maks]; "hoejde" bruges i stedet for træer.
 // "afstand" = mindste afstand mellem symbolernes fodpunkter (Poisson-disk).
@@ -18,6 +18,29 @@ export const SYMBOLER = {
     palme: ['Palm Tree 001', 'Palm Tree 002', 'Palm Tree 003', 'Palm Tree 004', 'Palm Tree 005', 'Palm Tree 006', 'Palm Tree 007', 'Palm Tree 008'],
     graes: ['Hill 006'],                                        // nærmeste: lave tuer
   },
+  // Åbent land (trin 03)
+  marker: ['Field 001', 'Field 002', 'Field 003', 'Field 004', 'Field 005'],          // Janssonius 2.0
+  krat: ['Blaeu Scrub 001', 'Blaeu Scrub 002', 'Blaeu Scrub 003', 'Blaeu Scrub 004', 'Blaeu Scrub 005', 'Blaeu Scrub 006', 'Blaeu Scrub 007',
+    'Blaeu Scrub 008', 'Blaeu Scrub 009', 'Blaeu Scrub 010', 'Blaeu Scrub 011', 'Blaeu Scrub 012', 'Blaeu Scrub 013', 'Blaeu Scrub 014', 'Blaeu Scrub 015'],  // Blaeu 2.1
+  steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
+  sump: ['Popple Swamp 001', 'Popple Swamp 005', 'Popple Swamp 008', 'Popple Swamp 009', 'Popple Swamp 010', 'Popple Swamp 014',
+    'Popple Swamp 018', 'Popple Swamp 019', 'Popple Swamp 022', 'Popple Swamp 027', 'Popple Swamp 028', 'Popple Swamp 029'],  // Popple 2.1 (godkendt til sump)
+};
+
+// Regler for åbent land (trin 03). Afstande i mil; omregnes med målestokken 3,3 scan-px pr. mil.
+export const AABENT = {
+  pxPrMil: 3.3,
+  markRadius: { 4: 10, 3: 7, 2: 4, 1: 2 },   // markzone om by efter størrelse (mil)
+  flodBaand: 2,                               // marker 2 mil på hver side af en flod ...
+  flodMaksAfstand: 15,                        // ... højst 15 mil fra en by
+  bakkeTaethed: 0.5,                          // marker på bakker: halv tæthed
+  kratSkovkant: 3,                            // krat på åbent land op til 3 mil fra skovkanten
+  kratBjergfod: 3,                            // og op til 3 mil fra foden af bakker, bjerge og højfjeld
+  steppeZoner: ['kobberhav', 'subtropisk'],   // steppe: resten af det åbne land i disse klimazoner
+  zoneOpsl: 2,                                // klimazone slås op pr. 2 × 2 mm (hastighed)
+  frirum: 0.3,                                // åbent land-symboler holder denne afstand (mm) til terræn og hinanden
+  kerne: 0.3,                                 // åbent land-symboler spærrer kun ± 30 % af bredden og 60 % af højden for hinanden
+  streg: { marker: 0.05, steppe: 0.1, sump: 0.05 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge
 };
 
 // Træsort pr. klimazone (samme fordeling som atlasets KLIMA_ZONER/SKOV_SAET).
@@ -39,6 +62,10 @@ export const TAETHED = {
     skov: { hoejde: [2.5, 3.1], afstand: 3.4, kant: 1.2 },
     skovBakker: { bredde: [11, 13], afstand: 24, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
+    sump: { bredde: [7, 9], afstand: 7, kant: 1.5 },
+    marker: { bredde: [5, 6.5], afstand: 6.5, kant: 2.0 },
+    krat: { bredde: [6, 8], afstand: 8.5, kant: 1.2 },
+    steppe: { bredde: [9, 12], afstand: 16, kant: 3.0 },
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
   },
   taet: {
@@ -52,6 +79,11 @@ export const TAETHED = {
     // bakker i skov (skov oven på bakker): bredde, afstand mellem bakkerne, kantafstand, og fri afstand (mm) fra træer til bakken (0 = træer må overlappe)
     skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
+    // åbent land (trin 03): bredde på papiret, afstand mellem symbolerne og kantafstand (mm)
+    sump: { bredde: [7, 9], afstand: 5, kant: 1.2 },
+    marker: { bredde: [5, 6.5], afstand: 4.5, kant: 1.5 },
+    krat: { bredde: [6, 8], afstand: 6, kant: 1.0 },
+    steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
     blaekbudget: 0.22,
   },
 };
