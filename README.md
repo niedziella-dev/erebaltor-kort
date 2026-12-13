@@ -1,2 +1,30 @@
 # erebaltor-kort
-Korttegning til spilbrug fra vores fælles rollespilsverden
+Korttegning til spilbrug fra vores fælles rollespilsverden.
+
+En statisk side (HTML + JavaScript, ingen serverkode), der læser atlas-JSON fra erebaltor.dk og tegner et udsnit som et historisk sort/hvidt kort på A3 liggende. Kortet bygges som SVG i papir-millimeter og kan gemmes som SVG, vektor-PDF og PNG i 300 dpi.
+
+## Kør lokalt
+```sh
+tools/hent-atlas.sh          # udviklingskopi af atlasset -> web/data/atlas.json
+npm run serve                # http://localhost:8765/
+```
+Udsnit og titel gives i adressen: `?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin` (scan-pixel fra atlasset). Uden parametre vises Zorakin. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php`; `?atlas=<adresse>` overstyrer.
+
+## Læg på erebaltor.dk
+Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/kort/`.
+
+## Mapper
+| Sti | Indhold |
+| --- | --- |
+| `web/js/kort.js` | Kortmotoren: atlas + udsnit -> SVG |
+| `web/js/geometri.js` | Klipning, udglatning, hash m.m. |
+| `web/js/eksport.js` | SVG/PDF/PNG-eksport |
+| `web/data/symboler.json` | Vektoriserede symboler (lavet med `tools/vektoriser.py`) |
+| `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
+| `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
+| `tools/proevekort.mjs` | Kører siden i headless Chrome, måler tid og gemmer prøvekort |
+
+## Licenser for indhold
+- Symboler: K.M. Alexander, Janssonius 2.0 og Homann 2.0 (CC0).
+- Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).
+- jsPDF og svg2pdf.js: MIT.

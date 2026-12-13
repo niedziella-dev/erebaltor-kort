@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Erebaltor – kort</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: 'IM Fell English'; font-style: normal; src: url(fonts/IMFellEnglish-Regular.ttf); }
+@font-face { font-family: 'IM Fell English'; font-style: italic; src: url(fonts/IMFellEnglish-Italic.ttf); }
+@font-face { font-family: 'IM Fell English SC'; font-style: normal; src: url(fonts/IMFellEnglishSC-Regular.ttf); }
+body { margin: 0; background: #6b645a; font-family: 'IM Fell English', Georgia, serif; }
+header { display: flex; gap: .6rem; align-items: center; padding: .5rem 1rem; background: #2a241d; color: #efe8d7; flex-wrap: wrap; }
+header h1 { font-size: 1.2rem; margin: 0 1rem 0 0; font-weight: normal; }
+button { font: inherit; padding: .25rem .8rem; background: #efe8d7; border: 1px solid #1c1610; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+#status { font-size: .9rem; opacity: .85; }
+#kort { padding: 1rem; display: flex; justify-content: center; }
+#kort svg { width: min(100%, 1600px); height: auto; box-shadow: 0 2px 12px #0006; background: #efe8d7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Erebaltor · kort</h1>
+  <button id="svg" disabled>Gem SVG</button>
+  <button id="pdf" disabled>Gem PDF (A3)</button>
+  <button id="png" disabled>Gem PNG (300 dpi)</button>
+  <span id="status">Henter atlas …</span>
+</header>
+<div id="kort"></div>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/svg2pdf.umd.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

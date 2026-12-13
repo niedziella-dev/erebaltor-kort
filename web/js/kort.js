@@ -1,0 +1,343 @@
+// Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
+import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter } from './geometri.js';
+
+export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 } };
+
+export const STIL = {
+  papir: '#efe8d7', hav: '#e3dfd2', blaek: '#1c1610', boelge: '#8f887a',
+  boelger: [1.0, 2.2, 3.6, 5.2],          // afstand fra kyst i mm
+  boelgeBredde: [0.22, 0.2, 0.17, 0.14],
+  kyst: 0.45,
+  flod: { kilde: 0.18, munding: 0.75, fuldLaengde: 120 },  // mm
+  graense: { 1: { w: 0.45, dash: '2.4 1.1' }, 2: { w: 0.25, dash: '1.1 0.9' } },
+  font: { normal: 'IM Fell English', sc: 'IM Fell English SC' },
+};
+
+// Godkendt symboltabel (projekthukommelse, 2026-12-13).
+const BYSYMBOL = {
+  '4h': { navne: ['City 001', 'City 005', 'City 009'], h: 9 },
+  '4l': { navne: ['City 007', 'City 008', 'City 010'], h: 9 },
+  '3': { navne: ['Town 007', 'Town 009', 'Town 010', 'Town 018'], h: 7 },
+  '2': { navne: null, h: 5 },   // alle øvrige Towns
+};
+const NAVNESTR = { 4: 4.2, 3: 3.6, 2: 3.0, 1: 2.6 };
+const ANKER_H = 3, SABEL_H = 4, RING_D = 1.8;
+
+const f2 = v => Math.round(v * 100) / 100;
+const sti = (pts, luk) => 'M' + pts.map(p => f2(p[0]) + ' ' + f2(p[1])).join('L') + (luk ? 'Z' : '');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * @param atlas    hele atlas-JSON
+ * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
+ * @param opt      { ramme:{x0,y0,x1,y1}, papir:'A3L', margen:10, titel? }
+ * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
+ */
+export function lavKort(atlas, symboler, opt, maal) {
+  const t0 = performance.now();
+  const papir = PAPIR[opt.papir ?? 'A3L'];
+  const m = opt.margen ?? 10;
+  const felt = { x0: m, y0: m, x1: papir.w - m, y1: papir.h - m };
+  const fw = felt.x1 - felt.x0, fh = felt.y1 - felt.y0;
+
+  // Udsnittet tilpasses tegnefeltet: skala sættes, så hele rammen er med,
+  // og den korte led udvides symmetrisk, så feltet fyldes.
+  const R = opt.ramme;
+  const s = Math.min(fw / (R.x1 - R.x0), fh / (R.y1 - R.y0));
+  const cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2;
+  const U = { x0: cx - fw / s / 2, x1: cx + fw / s / 2, y0: cy - fh / s / 2, y1: cy + fh / s / 2 };
+  const P = p => [felt.x0 + (p[0] - U.x0) * s, felt.y0 + (p[1] - U.y0) * s];
+  const ekstra = 15 / s; // 15 mm uden for feltet i scan-px
+  const K = { x0: U.x0 - ekstra, y0: U.y0 - ekstra, x1: U.x1 + ekstra, y1: U.y1 + ekstra };
+
+  const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
+  const stat = { skala_mm_pr_px: s, udsnit: U };
+
+  // ---------- Kyst ----------
+  const ringe = atlas.kyst.ringe;
+  const ringById = new Map(ringe.map(r => [r.id, r]));
+  const dybde = r => { let d = 0, q = r; while (q.foraelder != null && ringById.has(q.foraelder)) { d++; q = ringById.get(q.foraelder); } return d; };
+  const synlige = [];
+  for (const r of ringe) {
+    const bb = bbox(r.punkter);
+    if (!overlapper(bb, K)) continue;
+    const klippet = klipPolygon(r.punkter, K);
+    if (klippet.length < 3) continue;
+    synlige.push({ r, bb, dybde: dybde(r), raa: r.punkter, mm: klippet.map(P) });
+  }
+  synlige.sort((a, b) => a.dybde - b.dybde);
+  stat.kystringe = synlige.length;
+
+  // Landmaske i papir-mm (0,5 mm celler), fyldt med scanlinjer og lige-ulige-regel.
+  const erLandMm = landMaske(synlige.map(v => v.mm), felt, 0.5);
+
+  const kystD = synlige.map(v => sti(v.mm, true)).join('');
+  const feltRect = `M${felt.x0} ${felt.y0}H${felt.x1}V${felt.y1}H${felt.x0}Z`;
+  const storRect = `M${felt.x0 - 20} ${felt.y0 - 20}H${felt.x1 + 20}V${felt.y1 + 20}H${felt.x0 - 20}Z`;
+
+  const lag = [];
+  lag.push(`<defs>
+<clipPath id="felt"><path d="${feltRect}"/></clipPath>
+<clipPath id="vand"><path clip-rule="evenodd" d="${storRect}${kystD}"/></clipPath>
+<clipPath id="land"><path clip-rule="evenodd" d="${kystD}"/></clipPath>
+</defs>`);
+  lag.push(`<g clip-path="url(#felt)">`);
+  lag.push(`<rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" fill="${STIL.hav}"/>`);
+  lag.push(`<g id="land-flader" stroke="none">` + synlige.map(v =>
+    `<path d="${sti(v.mm, true)}" fill="${v.r.type === 'land' ? STIL.papir : STIL.hav}"/>`).join('') + `</g>`);
+
+  // Vandlinjer: for hver afstand (yderst først) en bred streg i linjefarve og en lidt smallere i havfarve.
+  const bl = [];
+  for (let i = STIL.boelger.length - 1; i >= 0; i--) {
+    const k = STIL.boelger[i], w = STIL.boelgeBredde[i];
+    bl.push(`<path d="${kystD}" fill="none" stroke="${STIL.boelge}" stroke-width="${f2(2 * k + w)}" stroke-linejoin="round"/>`);
+    bl.push(`<path d="${kystD}" fill="none" stroke="${STIL.hav}" stroke-width="${f2(2 * k - w)}" stroke-linejoin="round"/>`);
+  }
+  lag.push(`<g id="vandlinjer" clip-path="url(#vand)">${bl.join('')}</g>`);
+
+  // ---------- Floder ----------
+  const kystGitter = new PunktGitter(10);
+  for (const v of synlige) for (const p of v.raa) if (p[0] > K.x0 - 50 && p[0] < K.x1 + 50 && p[1] > K.y0 - 50 && p[1] < K.y1 + 50) kystGitter.add(p, -1);
+  const floder = (T.geografisk?.floder ?? []).filter(f => f.punkter?.length > 1 && overlapper(bbox(f.punkter), K));
+  const flodGitter = new PunktGitter(10);
+  floder.forEach((f, i) => f.punkter.forEach(p => flodGitter.add(p, i)));
+  const flodStier = [];
+  floder.forEach((f, i) => {
+    // Munding = den ende, der ligger nærmest kyst eller en anden flod (atlasset har ikke retning: fra/til er tomme).
+    const a = f.punkter[0], b = f.punkter[f.punkter.length - 1];
+    const d = q => Math.min(kystGitter.naermeste(q, 40).dist, flodGitter.naermeste(q, 40, i).dist);
+    let pts = d(a) < d(b) ? [...f.punkter].reverse() : f.punkter;
+    const L = laengde(pts) * s;
+    const wMax = STIL.flod.kilde + (STIL.flod.munding - STIL.flod.kilde) * Math.min(1, L / STIL.flod.fuldLaengde);
+    // bredde langs hele floden (før klip), så et udsnit ikke ændrer bredden
+    const glat = chaikin(pts.map(P), 2);
+    const cum = [0]; for (let j = 1; j < glat.length; j++) cum.push(cum[j - 1] + Math.hypot(glat[j][0] - glat[j - 1][0], glat[j][1] - glat[j - 1][1]));
+    const tot = cum[cum.length - 1] || 1;
+    const bredde = cum.map(c => STIL.flod.kilde + (wMax - STIL.flod.kilde) * Math.pow(c / tot, 0.7));
+    const feltK = { x0: felt.x0 - 5, y0: felt.y0 - 5, x1: felt.x1 + 5, y1: felt.y1 + 5 };
+    // klip i papir-mm og byg polygon med variabel bredde
+    let cur = [];
+    const flush = () => { if (cur.length > 1) flodStier.push(flodPolygon(cur)); cur = []; };
+    for (let j = 0; j < glat.length; j++) {
+      const p = glat[j];
+      if (p[0] >= feltK.x0 && p[0] <= feltK.x1 && p[1] >= feltK.y0 && p[1] <= feltK.y1) cur.push([p, bredde[j]]);
+      else flush();
+    }
+    flush();
+  });
+  stat.floder = floder.length;
+  lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${flodStier.join('')}"/></g>`);
+
+  // ---------- Grænser ----------
+  const gr = { 1: [], 2: [] };
+  for (const l of T.politisk?.linjer ?? []) {
+    if (l.til != null) continue; // nedlagte grænser
+    if (!overlapper(bbox(l.punkter), K)) continue;
+    for (const st of klipLinje(l.punkter, K)) (gr[l.niveau] ?? gr[2]).push(sti(chaikin(st.map(P), 2)));
+  }
+  stat.graenser = gr[1].length + gr[2].length;
+  lag.push(`<g id="graenser" clip-path="url(#land)" fill="none" stroke="${STIL.blaek}" stroke-linecap="round">` +
+    [2, 1].map(n => gr[n].length ? `<path d="${gr[n].join('')}" stroke-width="${STIL.graense[n].w}" stroke-dasharray="${STIL.graense[n].dash}"/>` : '').join('') + `</g>`);
+
+  // Kystlinje øverst på land/vand
+  lag.push(`<path id="kystlinje" d="${kystD}" fill="none" stroke="${STIL.blaek}" stroke-width="${STIL.kyst}" stroke-linejoin="round"/>`);
+  lag.push(`</g>`);
+
+  // ---------- Byer ----------
+  const S = symboler.symboler;
+  const alleTowns = Object.keys(S).filter(k => k.startsWith('Town '));
+  const optaget = [];   // {x0,y0,x1,y1, type}
+  const symLag = [], txtLag = [];
+  const byer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt')
+    .map(b => ({ b, p: P([b.x, b.y]) }))
+    .filter(({ p }) => p[0] >= felt.x0 && p[0] <= felt.x1 && p[1] >= felt.y0 && p[1] <= felt.y1)
+    .sort((a, b) => b.b.stoerrelse - a.b.stoerrelse || hash(a.b.id) - hash(b.b.id));
+  stat.byer = byer.length;
+
+  const tegnSymbol = (navn, x, yBund, h) => {
+    const sy = S[navn];
+    // papirfarvet kant under symbolet, så kyst- og grænselinjer ikke løber gennem det
+    const tr = `transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"`;
+    symLag.push(`<path ${tr} fill="${STIL.papir}" stroke="${STIL.papir}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/><path ${tr} fill-rule="evenodd" d="${sy.d}"/>`);
+    return { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
+  };
+
+  for (const by of byer) {
+    const { b, p } = by;
+    const st = b.stoerrelse ?? 1;
+    const hsh = hash(b.id);
+    let boks;
+    if (st >= 2) {
+      const def = st >= 4 ? BYSYMBOL[b.havneby ? '4h' : '4l'] : BYSYMBOL[st === 3 ? '3' : '2'];
+      const liste = def.navne ?? alleTowns.filter(n => !BYSYMBOL['3'].navne.includes(n));
+      const navn = liste[hsh % liste.length];
+      by.symbol = navn;
+      boks = tegnSymbol(navn, p[0], p[1] + def.h * 0.15, def.h);
+    } else {
+      const r = RING_D / 2;
+      symLag.push(`<circle cx="${f2(p[0])}" cy="${f2(p[1])}" r="${f2(r - 0.16)}" fill="${STIL.papir}" stroke="${STIL.blaek}" stroke-width="0.32"/><circle cx="${f2(p[0])}" cy="${f2(p[1])}" r="0.28"/>`);
+      boks = { x0: p[0] - r, x1: p[0] + r, y0: p[1] - r, y1: p[1] + r };
+      by.symbol = 'ring';
+    }
+    by.boks = boks; optaget.push(boks);
+
+    // Piratby: sabel ved siden af symbolet (højre side)
+    if (b.status === 'piratby') {
+      const sb = S['Sabel'];
+      const x = boks.x1 + 0.4 + sb.w * SABEL_H / 2;
+      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H));
+    }
+  }
+
+  // Ankre (efter alle bysymboler, så de kan undgå dem)
+  for (const by of byer) {
+    const { b, p } = by;
+    if (!(b.havneby && (b.stoerrelse ?? 0) >= 3 && b.havnepunkt)) continue;
+    const hp = P(b.havnepunkt);
+    let vx = hp[0] - p[0], vy = hp[1] - p[1];
+    const l0 = Math.hypot(vx, vy);
+    const grund = l0 > 0.01 ? Math.atan2(vy, vx) : Math.PI / 2;
+    const sa = S['Anchorage ' + String(1 + hash(b.id + 'a') % 3).padStart(3, '0')];
+    const aw = sa.w * ANKER_H;
+    let bedst = null;
+    // prøv retninger omkring havnepunktets retning og et par afstande; kræv vand under ankeret
+    for (const dr of [4.5, 6, 7.5]) for (let k = 0; k < 24; k++) {
+      const vin = grund + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;
+      const c = [p[0] + Math.cos(vin) * dr, p[1] + Math.sin(vin) * dr];
+      const bx = { x0: c[0] - aw / 2, x1: c[0] + aw / 2, y0: c[1] - ANKER_H / 2, y1: c[1] + ANKER_H / 2 };
+      if (bx.x0 < felt.x0 || bx.x1 > felt.x1 || bx.y0 < felt.y0 || bx.y1 > felt.y1) continue;
+      if (erLandMm(c) || erLandMm([bx.x0, c[1]]) || erLandMm([bx.x1, c[1]])) continue;
+      const ov = optaget.reduce((a, o) => a + overlapAreal(o, bx), 0);
+      const score = ov * 10 + Math.ceil(k / 2) * 0.3 + (dr - 4.5) * 0.4;
+      if (!bedst || score < bedst.score) bedst = { score, c, bx };
+    }
+    if (!bedst) continue;
+    const navn = Object.keys(S).find(k => S[k] === sa);
+    optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H));
+  }
+
+  // ---------- Navne ----------
+  const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
+  const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
+  let konflikter = 0;
+  for (const by of byer) {
+    const { b } = by;
+    const st = b.stoerrelse ?? 1;
+    const fs = NAVNESTR[st] ?? 2.6;
+    const kursiv = b.fristad || b.status === 'piratby';
+    const tekst = b.hovedstad ? b.navn.toUpperCase() : b.navn;
+    const w = maal(tekst, STIL.font.normal, kursiv, fs);
+    const op = fs * 0.70, ned = fs * 0.22, g = 0.9;
+    const B = by.boks, mx = (B.x0 + B.x1) / 2, my = (B.y0 + B.y1) / 2 + (st >= 2 ? (B.y1 - B.y0) * 0.1 : 0);
+    // kandidater: (venstre kant x, grundlinje y); prioriteret rækkefølge
+    const kand = [
+      [B.x1 + g, my + (op - ned) / 2], [B.x0 - g - w, my + (op - ned) / 2],
+      [B.x1 + g * 0.5, B.y0 + op * 0.5], [B.x1 + g * 0.5, B.y1 + op * 0.6],
+      [mx - w / 2, B.y0 - g - ned], [mx - w / 2, B.y1 + g + op],
+      [B.x0 - g * 0.5 - w, B.y0 + op * 0.5], [B.x0 - g * 0.5 - w, B.y1 + op * 0.6],
+    ];
+    let valg = null;
+    for (const [x, y] of kand) {
+      const bx = { x0: x, x1: x + w, y0: y - op, y1: y + ned };
+      if (!inde(bx)) continue;
+      const ov = optaget.reduce((a, o) => a + overlapAreal(o, bx), 0);
+      if (ov === 0) { valg = { x, y, bx, ov }; break; }
+      if (!valg || ov < valg.ov) valg = { x, y, bx, ov };
+    }
+    if (!valg) { const [x, y] = kand[0]; valg = { x, y, bx: { x0: x, x1: x + w, y0: y - op, y1: y + ned }, ov: 1 }; }
+    if (valg.ov > 0) { konflikter++; by.navnekonflikt = true; }
+    optaget.push(valg.bx);
+    txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv));
+  }
+  stat.navnekonflikter = konflikter;
+
+  // ---------- Titel ----------
+  const titel = opt.titel ?? gaetTitel(atlas, byer);
+  let titelSvg = '';
+  if (titel) {
+    const fs = 13, tekst = titel.toUpperCase(), sp = fs * 0.12;
+    const w = maal(tekst, STIL.font.sc, false, fs) + sp * (tekst.length - 1);
+    const op = fs * 0.72, ned = fs * 0.05, pad = 3;
+    let bedst = null;
+    for (let y = felt.y0 + pad + op; y <= felt.y1 - pad - ned; y += 4) for (let x = felt.x0 + pad; x + w <= felt.x1 - pad; x += 4) {
+      const bx = { x0: x - pad, x1: x + w + pad, y0: y - op - pad, y1: y + ned + pad };
+      if (optaget.some(o => overlapper(o, bx))) continue;
+      let land = 0, n = 0;
+      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 6, bx.y0 + (bx.y1 - bx.y0) * j / 2])) land++; }
+      const score = land / n * 3 + 0.15 * (y - felt.y0) / fh;
+      if (!bedst || score < bedst.score) bedst = { score, x, y };
+    }
+    if (bedst) titelSvg = tekstMedGlorie(tekst, bedst.x, bedst.y, fs, STIL.font.sc, false, sp, 1.2);
+    stat.titel = bedst ? 'placeret' : 'ingen plads';
+  }
+
+  // ---------- Ramme og kolofon ----------
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')} · symboler: K.M. Alexander, Janssonius og Homann (CC0) · skrift: IM Fell English (OFL)`;
+  const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
+<rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
+<rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>
+<text x="${felt.x0}" y="${papir.h - m / 2 + 0.6}" font-family="${STIL.font.normal}" font-style="italic" font-size="2.4" fill="${STIL.blaek}">${kolofon}</text>`;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">
+<rect width="${papir.w}" height="${papir.h}" fill="${STIL.papir}"/>
+${lag.join('\n')}
+<g id="bysymboler" fill="${STIL.blaek}">${symLag.join('')}</g>
+<g id="navne">${txtLag.join('')}${titelSvg}</g>
+${rammeSvg}
+</svg>`;
+  stat.ms = Math.round(performance.now() - t0);
+  stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
+  return { svg, stat };
+}
+
+function landMaske(polygoner, felt, c) {
+  const nx = Math.ceil((felt.x1 - felt.x0) / c), ny = Math.ceil((felt.y1 - felt.y0) / c);
+  const M = new Uint8Array(nx * ny);
+  const kanter = [];
+  for (const pg of polygoner) for (let i = 0; i < pg.length; i++) kanter.push(pg[i], pg[(i + 1) % pg.length]);
+  const xs = [];
+  for (let j = 0; j < ny; j++) {
+    const y = felt.y0 + (j + 0.5) * c; xs.length = 0;
+    for (let k = 0; k < kanter.length; k += 2) {
+      const a = kanter[k], b = kanter[k + 1];
+      if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.ceil((xs[k] - felt.x0) / c - 0.5)), i1 = Math.min(nx - 1, Math.floor((xs[k + 1] - felt.x0) / c - 0.5));
+      for (let i = i0; i <= i1; i++) M[j * nx + i] = 1;
+    }
+  }
+  return q => {
+    const i = Math.floor((q[0] - felt.x0) / c), j = Math.floor((q[1] - felt.y0) / c);
+    return i >= 0 && j >= 0 && i < nx && j < ny && M[j * nx + i] === 1;
+  };
+}
+
+function flodPolygon(pkt) {
+  // pkt: [[x,y], bredde]...  -> lukket polygon med variabel bredde
+  const n = pkt.length, V = [], H = [];
+  for (let i = 0; i < n; i++) {
+    const a = pkt[Math.max(0, i - 1)][0], b = pkt[Math.min(n - 1, i + 1)][0];
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const [p, w] = pkt[i];
+    V.push([p[0] - dy * w / 2, p[1] + dx * w / 2]); H.push([p[0] + dy * w / 2, p[1] - dx * w / 2]);
+  }
+  return sti([...V, ...H.reverse()], true);
+}
+
+function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, sp = 0, glorie = 0.7) {
+  const a = `x="${f2(x)}" y="${f2(y)}" font-family="${fam}" font-size="${fs}"${kursiv ? ' font-style="italic"' : ''}${sp ? ` letter-spacing="${f2(sp)}"` : ''}`;
+  const t = esc(tekst);
+  return `<text ${a} fill="none" stroke="${STIL.papir}" stroke-width="${glorie}" stroke-linejoin="round">${t}</text><text ${a} fill="${STIL.blaek}">${t}</text>`;
+}
+
+function gaetTitel(atlas, byer) {
+  const tael = {};
+  for (const { b } of byer) if (b.land_id) tael[b.land_id] = (tael[b.land_id] ?? 0) + (b.stoerrelse ?? 1);
+  const id = Object.entries(tael).sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!id) return null;
+  const enh = atlas.temalag.find(t => t.id === 'politisk')?.enheder ?? [];
+  const e = enh.find(e => e.id === id) ?? enh.find(e => e.id.startsWith(id + '_'));
+  return e?.navn ?? id[0].toUpperCase() + id.slice(1);
+}
