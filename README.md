@@ -8,7 +8,7 @@ En statisk side (HTML + JavaScript, ingen serverkode), der læser atlas-JSON fra
 tools/hent-atlas.sh          # udviklingskopi af atlasset -> web/data/atlas.json
 npm run serve                # http://localhost:8765/
 ```
-Udsnit og titel gives i adressen: `?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin` (scan-pixel fra atlasset). Uden parametre vises Zorakin. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php`; `?atlas=<adresse>` overstyrer.
+Udsnit og titel gives i adressen: `?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin` (scan-pixel fra atlasset). Uden parametre vises Zorakin. Terræn: `&taethed=let|taet&froe=1` (samme frø giver samme kort), `&terraen=nej` slår terrænsymboler fra. Symbolarket ligger på `symbolark.html`. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php`; `?atlas=<adresse>` overstyrer.
 
 ## Læg på erebaltor.dk
 Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/kort/`.
@@ -17,12 +17,15 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | Sti | Indhold |
 | --- | --- |
 | `web/js/kort.js` | Kortmotoren: atlas + udsnit -> SVG |
-| `web/js/geometri.js` | Klipning, udglatning, hash m.m. |
+| `web/js/terraen.js` | Terrænsymboler: lagdeling, klimazoner, Poisson-disk, optaget-gitter, blækbudget |
+| `web/js/indstillinger.js` | Alle justerbare tal og symbolvalg for terrænet (let og tæt) |
+| `web/js/geometri.js` | Klipning, udglatning, gitter, afstandsfelt, frøstyret tilfældighed |
 | `web/js/eksport.js` | SVG/PDF/PNG-eksport |
 | `web/data/symboler.json` | Vektoriserede symboler (lavet med `tools/vektoriser.py`) |
 | `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
 | `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
 | `tools/proevekort.mjs` | Kører siden i headless Chrome, måler tid og gemmer prøvekort |
+| `tools/symbolark.mjs` | Gemmer symbolarket som PNG 300 dpi |
 
 ## Licenser for indhold
 - Symboler: K.M. Alexander, Janssonius 2.0 og Homann 2.0 (CC0).
