@@ -62,6 +62,17 @@ export async function lavPDF(svg, papir) {
     doc.addFont(navn, s.fam, s.stil);
   }
   const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  // <use> skrives ud som almindelige stier: svg2pdf laver ellers Form-XObjects, som ikke alle
+  // PDF-læsere og printere viser korrekt.
+  for (const u of [...el.querySelectorAll('use')]) {
+    const ref = el.querySelector((u.getAttribute('href') ?? u.getAttribute('xlink:href'))?.replace(/^#/, '#') || '_');
+    if (!ref) continue;
+    const g = el.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+    if (u.hasAttribute('transform')) g.setAttribute('transform', u.getAttribute('transform'));
+    for (const c of ref.childNodes) g.appendChild(c.cloneNode(true));
+    u.replaceWith(g);
+  }
+  for (const d of [...el.querySelectorAll('defs > g[id^="t-"]')]) d.remove();
   // svg2pdf kræver, at elementet er i dokumentet for at beregne stilarter
   const vaert = document.createElement('div'); vaert.style.cssText = 'position:absolute;left:-99999px;top:0';
   vaert.appendChild(document.importNode(el, true)); document.body.appendChild(vaert);
