@@ -1,76 +1,515 @@
+// Kortsiden (trin 10): værktøjslinje, "Flere"-panel, navnepanel, træk/zoom i kortet og link = kort.
+//
+// Adressen er sandheden: alle valg står i adressen (kun værdier, der afviger fra standard), og kortet tegnes ud fra den.
+// Gamle parametre virker fortsat (fx taethed → stil, skov=…, bjergkerne=0.5,6, budget, marker…).
+//
+//   Udsnit:  ?x0&y0&x1&y1 (scan-px) eller ?land=<id> (landets udstrækning beregnes)
+//   Titel:   &titel=…  &undertitel=…  &titelpos=x,y (scan-px, når titlen er flyttet)
+//   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
+//   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7
+//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
+//   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
+//   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
+//   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
+//   Atlas:   &atlas=<adresse> (standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json)
 import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
+import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
+import { TAETHED, AABENT } from './indstillinger.js';
 
-// Udsnit kan gives i adressen: ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin
-// Terræn: ?taethed=let|taet&froe=1 (frø), ?terraen=nej slår terrænsymboler fra, ?aabent=nej slår åbent land (marker, krat, steppe, sump) fra.
-// Sejlruter: ?sejlruter=A|B|C|D vælger stregtype (se SEJL.stile i indstillinger.js), ?sejlruter=nej slår dem fra, ?afrunding=15 (mm) runder knæk af, ?krumning=0.06 bøjer lange lige stræk, ?havne=3 begrænser til havne fra str. 3.
-// Opdyrket land: ?opdyrket=0.7 skalerer markzoner og flodbånd (1 = standard, 0,5 = halv radius ≈ en fjerdedel af arealet).
-// Papir: ?papir=auto|A3L|A3S (standard auto: den retning, der giver udsnittet størst skala).
-// Atlas: ?atlas=<adresse>. Standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json.
-const q = new URLSearchParams(location.search);
-const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
-const ramme = { x0: num('x0', 2040), y0: num('y0', 1900), x1: num('x1', 2580), y1: num('y1', 2310) };
+const $ = id => document.getElementById(id);
+let q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) && q.get(k) !== '' && !isNaN(Number(q.get(k))) ? Number(q.get(k)) : d);
 const OFFENTLIG = '/voresverden/api/atlas_hent_offentlig.php';
 const atlasUrl = q.get('atlas') ?? (location.hostname.endsWith('erebaltor.dk') ? OFFENTLIG : 'data/atlas.json');
+const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
+const EGEN = 'erebaltor-kort:min-egen';
+const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'skovbakker', 'skov'];
 
-const status = t => (document.getElementById('status').textContent = t);
-const canvas = document.createElement('canvas').getContext('2d');
-const maal = (tekst, fam, kursiv, mm) => {
-  canvas.font = `${kursiv ? 'italic ' : ''}100px '${fam}'`;
-  return canvas.measureText(tekst).width / 100 * mm;
-};
+const status = t => ($('status').textContent = t);
+const lærred = document.createElement('canvas').getContext('2d');
+const maal = (tekst, fam, kursiv, mm) => { lærred.font = `${kursiv ? 'italic ' : ''}100px '${fam}'`; return lærred.measureText(tekst).width / 100 * mm; };
 
-// ?skovbakker=afstand,fri  (fx 16,0.5; 0 = ingen bakker i skov)
-function skovBakkerParam() {
-  if (!q.has('skovbakker')) return undefined;
-  const [afstand, fri] = q.get('skovbakker').split(',').map(Number);
-  return { afstand, ...(fri !== undefined && !isNaN(fri) ? { friTraeer: fri } : {}) };
+let atlas, symboler, res = null, valgt = null;
+const vis = { z: 1, tx: 0, ty: 0, k: 1 };   // visningens zoom/flytning (CSS) og px pr. mm
+
+// ---------------- adressen ----------------
+const SIKRE = { '%2C': ',', '%3A': ':', '%40': '@', '%3B': ';', '%20': '+' };
+function adresse() {
+  const dele = [];
+  for (const [k, v] of q) dele.push(k + '=' + encodeURIComponent(v).replace(/%2C|%3A|%40|%3B|%20/g, m => SIKRE[m]));
+  return location.pathname + (dele.length ? '?' + dele.join('&') : '');
+}
+function saet(k, v, std) {
+  if (v === null || v === undefined || v === '' || v === std || String(v) === String(std)) q.delete(k); else q.set(k, String(v));
+}
+const gemAdresse = () => history.replaceState(null, '', adresse());
+
+function laesRamme() {
+  if (q.has('x0')) return { x0: num('x0'), y0: num('y0'), x1: num('x1'), y1: num('y1') };
+  if (q.has('land')) { const r = landRamme(q.get('land')); if (r) return r; }
+  return { ...STANDARD_RAMME };
+}
+function saetRamme(r) {
+  const R = v => Math.round(v * 10) / 10;
+  q.delete('land');
+  // x0..y1 først i adressen
+  const rest = [...q].filter(([k]) => !['x0', 'y0', 'x1', 'y1'].includes(k));
+  q = new URLSearchParams([['x0', R(r.x0)], ['y0', R(r.y0)], ['x1', R(r.x1)], ['y1', R(r.y1)], ...rest]);
 }
 
-// ?skov=afstand,kerneafstand,kernedybde,fast (fx 2.4,1.4,8,1) og ?budget=0.3 til forsøg med tætte skovkerner
-function skovParam() {
-  if (!q.has('skov')) return undefined;
-  const [afstand, ka, kd, fast] = q.get('skov').split(',').map(Number);
-  return { afstand, ...(kd ? { kerne: { afstand: ka, dybde: kd, fast: !!fast } } : {}) };
+// ?land=<id>: rammen om landets celler (alle niveauer), med 6 % luft
+function landRamme(id) {
+  const O = omraader(atlas), kat = navneKatalog(atlas);
+  const ids = new Set([...kat.values()].filter(e => e.lag === 'pol' && (e.raa === id || e.rige === 'pol:' + id)).map(e => e.id));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let N = 1; N < O.pol.labs.length; N++) {
+    const lab = O.pol.labs[N], ks = new Set(O.pol.info.map((I, i) => ids.has(I.id) && I.niveau === N ? i + 1 : 0).filter(Boolean));
+    if (!ks.size) continue;
+    for (let k = 0; k < lab.length; k++) if (ks.has(lab[k])) { const x = k % O.bw, y = (k - x) / O.bw; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x0 === Infinity) return null;
+  const l = Math.max(x1 - x0, y1 - y0) * GRID * 0.06;
+  if (!q.has('titel')) { const e = kat.get('pol:' + id); if (e) q.set('titel', e.navn); }
+  return { x0: x0 * GRID - l, y0: y0 * GRID - l, x1: (x1 + 1) * GRID + l, y1: (y1 + 1) * GRID + l };
 }
 
+function laesNavne() {
+  return (q.get('navne') ?? '').split(';').filter(Boolean).map(s => {
+    const [id, p] = s.split('@'); if (!p) return { id };
+    const [x, y, v] = p.split(',').map(Number); return { id, pos: [x, y], vinkel: isNaN(v) ? 0 : v };
+  });
+}
+function skrivNavne(liste) {
+  saet('navne', liste.map(n => n.pos ? `${n.id}@${r1(n.pos[0])},${r1(n.pos[1])},${r1(n.vinkel ?? 0)}` : n.id).join(';'), '');
+}
+function laesTekster() {
+  return q.getAll('tekst').map(s => {
+    const i = s.lastIndexOf('@'); if (i < 0) return { tekst: s };
+    const [x, y, v] = s.slice(i + 1).split(',').map(Number);
+    return isNaN(x) ? { tekst: s } : { tekst: s.slice(0, i), pos: [x, y], vinkel: isNaN(v) ? 0 : v };
+  });
+}
+function skrivTekster(liste) {
+  q.delete('tekst');
+  for (const t of liste) q.append('tekst', t.pos ? `${t.tekst}@${r1(t.pos[0])},${r1(t.pos[1])},${r1(t.vinkel ?? 0)}` : t.tekst);
+}
+const r1 = v => Math.round(v * 10) / 10;
+
+function laesByer() {
+  const v = q.get('byer'); if (!v) return [1, 2, 3, 4];
+  const ud = new Set();
+  for (const del of v.split(',')) { const [a, b] = del.split('-').map(Number); if (!isNaN(a)) for (let i = a; i <= (isNaN(b) ? a : b); i++) ud.add(i); }
+  return [1, 2, 3, 4].filter(i => ud.has(i));
+}
+function skrivByer(liste) {
+  const s = [...liste].sort();
+  if (s.length === 4) return q.delete('byer');
+  const sammenh = s.length > 1 && s.every((v, i) => !i || v === s[i - 1] + 1);
+  q.set('byer', sammenh ? `${s[0]}-${s[s.length - 1]}` : s.join(','));
+}
+const stil = () => q.get('stil') ?? q.get('taethed') ?? 'taet';
+
+// ---------------- kortets valg ud fra adressen ----------------
+const SKOVKERNE = { A: null, B: { afstand: 1.8, dybde: 10, fast: true }, C: { afstand: 1.6, dybde: 8, fast: true }, D: { afstand: 1.2, dybde: 6, fast: true } };
+const BJERGKERNE = { A: null, B: { faktor: 0.7, dybde: 6, kunBjerge: true }, C: { faktor: 0.5, dybde: 6, kunBjerge: true } };
+
+function kortValg() {
+  const sb = q.get('skovbakker'), skov = q.get('skov'), bk = q.get('bjergkerne');
+  const sejl = q.get('sejlruter');
+  const o = {
+    ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
+    titelPos: q.has('titelpos') ? q.get('titelpos').split(',').map(Number) : undefined,
+    taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
+    terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
+    kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
+    sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
+    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined,
+    markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
+    skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', 1),
+    navne: laesNavne(), tekster: laesTekster(),
+    // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
+    sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },
+    marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) },
+  };
+  if (sb != null) { const [afstand, fri] = sb.split(',').map(Number); o.skovBakker = { afstand, ...(fri !== undefined && !isNaN(fri) ? { friTraeer: fri } : {}) }; }
+  // skov=afstand,kerneafstand,kernedybde,fast (gammel forsøgsparameter) eller skovkerne=A–D
+  if (skov) { const [afstand, ka, kd, fast] = skov.split(',').map(Number); o.skov = { afstand, ...(kd ? { kerne: { afstand: ka, dybde: kd, fast: !!fast } } : {}) }; }
+  if (q.has('skovkerne') && q.get('skovkerne') in SKOVKERNE) o.skovKerne = SKOVKERNE[q.get('skovkerne')];
+  if (bk) o.bjergKerne = bk in BJERGKERNE ? BJERGKERNE[bk] : (([faktor, dybde]) => ({ faktor, dybde }))(bk.split(',').map(Number));
+  return o;
+}
+
+// ---------------- tegning ----------------
+let tegnerNu = null;
+async function tegn() {
+  $('tegner').hidden = false;
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const t1 = performance.now();
+  const valg = kortValg();
+  const r = lavKort(atlas, symboler, valg, maal);
+  const t2 = performance.now();
+  const flade = $('flade');
+  flade.innerHTML = r.svg;
+  vis.z = 1; vis.tx = 0; vis.ty = 0;
+  res = { ...r, valg };
+  tilpasVisning();
+  await new Promise(rr => requestAnimationFrame(() => requestAnimationFrame(rr)));
+  const t3 = performance.now();
+  $('tegner').hidden = true;
+  const tid = { hent_ms: tegnerNu?.hent ?? 0, generer_ms: Math.round(t2 - t1), vis_ms: Math.round(t3 - t2) };
+  window.kortResultat = { svg: r.svg, stat: r.stat, tid, papir: r.papir };
+  if (!q.has('x0') && !q.has('land')) {/* standardudsnit: står ikke i adressen */} else saetRamme(r.stat.udsnit);
+  gemAdresse();
+  opdaterVaerktoej();
+  if (!$('panelNavne').hidden) visNavneliste();
+  markerValgt();
+  const ikke = r.stat.navne?.filter(n => n.ikkePlaceret).length;
+  status(`${r.stat.byer} byer · ${r.stat.floder} floder · ${PAPIR[r.papir].navn} · tegnet på ${tid.generer_ms} ms` +
+    (r.stat.navnekonflikter ? ` · ${r.stat.navnekonflikter} bynavne uden fri plads` : '') + (ikke ? ` · ${ikke} navne fandt ingen plads` : '') +
+    ` · atlas ${atlas.meta?.version ?? '?'}${atlas.kanon ? ', lande-kanon ' + (atlas.kanon.meta?.version ?? '?') : ''}`);
+}
+
+function tilpasVisning() {
+  const svg = $('flade').querySelector('svg'); if (!svg || !res) return;
+  const bord = $('bord'), p = PAPIR[res.papir], luft = 24;
+  const k = Math.min((bord.clientWidth - 2 * luft) / p.w, (bord.clientHeight - 2 * luft) / p.h);
+  vis.k = k;
+  svg.setAttribute('width', p.w * k); svg.setAttribute('height', p.h * k);
+  const flade = $('flade');
+  flade.style.left = Math.round((bord.clientWidth - p.w * k) / 2) + 'px';
+  flade.style.top = Math.round((bord.clientHeight - p.h * k) / 2) + 'px';
+  anvendVisning();
+}
+const anvendVisning = () => { $('flade').style.transform = `translate(${vis.tx}px, ${vis.ty}px) scale(${vis.z})`; };
+
+// ---------------- værktøjslinjen ----------------
+function opdaterVaerktoej() {
+  const aktivTitel = q.get('titel') ?? res?.stat.titeltekst ?? '';
+  for (const id of ['titel', 'titel2']) if (document.activeElement !== $(id)) $(id).value = aktivTitel;
+  if (document.activeElement !== $('undertitel')) $('undertitel').value = q.get('undertitel') ?? '';
+  for (const b of $('papir').children) b.classList.toggle('til', b.dataset.v === (q.get('papir') ?? 'auto'));
+  for (const b of $('stil').children) b.classList.toggle('til', b.dataset.v === stil());
+  const byer = laesByer();
+  for (const b of $('byer').children) b.classList.toggle('til', byer.includes(Number(b.dataset.v)));
+  // Flere
+  const st = TAETHED[stil()] ?? TAETHED.taet;
+  const egen = FLERE_NOEGLER.some(k => q.has(k));
+  for (const b of $('forud').children) b.classList.toggle('til', egen ? b.dataset.v === 'egen' : b.dataset.v === stil());
+  const skyd = (id, v, fmt) => { const el = $(id); if (document.activeElement !== el) el.value = v; el.nextElementSibling.textContent = fmt(Number(el.value)); };
+  const pct = v => Math.round(v * 100) + ' %';
+  skyd('skovtaethed', num('skovtaethed', 1), pct);
+  skyd('bjergtaethed', num('bjergtaethed', 1), pct);
+  skyd('opdyrket', num('opdyrket', AABENT.markSkala), v => '× ' + v.toFixed(2).replace('.', ','));
+  skyd('budget', num('budget', st.blaekbudget), pct);
+  $('medTerraen').checked = q.get('terraen') !== 'nej';
+  $('medAabent').checked = q.get('aabent') !== 'nej';
+  $('medSejlruter').checked = q.get('sejlruter') !== 'nej';
+  $('medKompas').checked = q.get('kompas') !== 'nej';
+  $('medKartusche').checked = q.get('kompas') === 'kartusche';
+  $('medKartusche').disabled = q.get('kompas') === 'nej';
+  $('skovkerne').value = q.get('skovkerne') ?? (stil() === 'let' ? 'A' : 'B');
+  $('bjergkerne').value = BJERGKERNE[q.get('bjergkerne')] !== undefined ? q.get('bjergkerne') : (stil() === 'let' ? 'A' : 'C');
+  $('skovbakker').value = q.get('skovbakker') ?? '';
+  $('sejlstil').value = ['A', 'B', 'C', 'D'].includes(q.get('sejlruter')) ? q.get('sejlruter') : 'D';
+  $('flodbjerg').value = q.get('flodbjerg') ?? 'B';
+  $('bakkekerne').checked = q.get('bakkekerne') === 'ja';
+  $('froe').value = num('froe', 1);
+}
+
+const aendr = fn => { fn(); gemAdresse(); tegn(); };
+function gemEgen() { const o = {}; for (const k of FLERE_NOEGLER) if (q.has(k)) o[k] = q.get(k); o.stil = stil(); try { localStorage.setItem(EGEN, JSON.stringify(o)); } catch { /* privat tilstand */ } }
+
+function knapper() {
+  const titelSkift = el => () => aendr(() => { saet('titel', el.value.trim(), ''); });
+  $('titel').addEventListener('change', titelSkift($('titel')));
+  $('titel2').addEventListener('change', titelSkift($('titel2')));
+  $('undertitel').addEventListener('change', () => aendr(() => saet('undertitel', $('undertitel').value.trim(), '')));
+  $('papir').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) aendr(() => saet('papir', v, 'auto')); });
+  $('stil').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) aendr(() => { q.delete('taethed'); saet('stil', v, 'taet'); }); });
+  $('byer').addEventListener('click', e => {
+    const v = Number(e.target.dataset?.v); if (!v) return;
+    const s = new Set(laesByer()); s.has(v) ? s.delete(v) : s.add(v);
+    if (!s.size) return;   // mindst én størrelse
+    aendr(() => skrivByer([...s]));
+  });
+  $('nyOpstilling').addEventListener('click', () => aendr(() => saet('froe', 2 + Math.floor(Math.random() * 9998), 1)));
+  for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
+  for (const b of document.querySelectorAll('#panel .luk')) b.addEventListener('click', () => visPanel(null));
+  $('kopier').addEventListener('click', async () => {
+    const url = new URL(adresse(), location.href).href;
+    try { await navigator.clipboard.writeText(url); $('kopier').textContent = '✓ Kopieret'; }
+    catch { prompt('Kopiér linket:', url); }
+    setTimeout(() => ($('kopier').textContent = '🔗 Kopiér link'), 1800);
+  });
+  $('gem').addEventListener('click', e => { e.stopPropagation(); $('gemMenu').hidden = !$('gemMenu').hidden; });
+  document.addEventListener('click', e => { if (!e.target.closest('.menu')) $('gemMenu').hidden = true; });
+  $('gemMenu').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('gemMenu').hidden = true;
+    if (b.hasAttribute('data-navne')) return visPanel('navne');
+    await gem(b.dataset.gem);
+  });
+
+  // Flere
+  $('forud').addEventListener('click', e => {
+    const v = e.target.dataset?.v; if (!v) return;
+    aendr(() => {
+      for (const k of FLERE_NOEGLER) q.delete(k);
+      q.delete('taethed');
+      if (v === 'egen') {
+        let o = {}; try { o = JSON.parse(localStorage.getItem(EGEN) ?? '{}'); } catch { /* ingen */ }
+        for (const [k, w] of Object.entries(o)) if (k === 'stil') saet('stil', w, 'taet'); else q.set(k, w);
+      } else saet('stil', v, 'taet');
+    });
+  });
+  const flere = (id, k, std) => $(id).addEventListener('change', () => aendr(() => { saet(k, $(id).value, std()); gemEgen(); }));
+  for (const id of ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget']) $(id).addEventListener('input', () => opdaterVaerktoejSkyder(id));
+  flere('skovtaethed', 'skovtaethed', () => 1);
+  flere('bjergtaethed', 'bjergtaethed', () => 1);
+  flere('opdyrket', 'opdyrket', () => AABENT.markSkala);
+  flere('budget', 'budget', () => (TAETHED[stil()] ?? TAETHED.taet).blaekbudget);
+  flere('skovkerne', 'skovkerne', () => (stil() === 'let' ? 'A' : 'B'));
+  flere('bjergkerne', 'bjergkerne', () => (stil() === 'let' ? 'A' : 'C'));
+  flere('skovbakker', 'skovbakker', () => '');
+  $('medTerraen').addEventListener('change', e => aendr(() => saet('terraen', e.target.checked ? null : 'nej')));
+  $('medAabent').addEventListener('change', e => aendr(() => saet('aabent', e.target.checked ? null : 'nej')));
+  $('medSejlruter').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.checked ? null : 'nej')));
+  $('medKompas').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? null : 'nej')));
+  $('medKartusche').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? 'kartusche' : null)));
+  $('sejlstil').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.value, 'D')));
+  $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
+  $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.checked ? 'ja' : null)));
+  $('froe').addEventListener('change', e => aendr(() => saet('froe', Math.max(1, Math.round(Number(e.target.value) || 1)), 1)));
+
+  // Navne
+  $('navneliste').addEventListener('change', e => {
+    const cb = e.target; if (cb.type !== 'checkbox') return;
+    aendr(() => { let l = laesNavne(); if (cb.checked) l.push({ id: cb.value }); else l = l.filter(n => n.id !== cb.value); skrivNavne(l); });
+  });
+  $('navneliste').addEventListener('click', e => { const b = e.target.closest('button.mere'); if (b) { b.parentElement.querySelectorAll('[hidden]').forEach(x => (x.hidden = false)); b.remove(); } });
+  $('nyTekst').addEventListener('submit', e => {
+    e.preventDefault(); const t = $('tekstFelt').value.trim(); if (!t) return;
+    $('tekstFelt').value = '';
+    aendr(() => skrivTekster([...laesTekster(), { tekst: t }]));
+  });
+  $('tekster').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    aendr(() => skrivTekster(laesTekster().filter((_, i) => i !== Number(b.dataset.i))));
+  });
+  addEventListener('resize', () => tilpasVisning());
+}
+function opdaterVaerktoejSkyder(id) {
+  const el = $(id), v = Number(el.value);
+  el.nextElementSibling.textContent = id === 'opdyrket' ? '× ' + v.toFixed(2).replace('.', ',') : Math.round(v * 100) + ' %';
+}
+
+function visPanel(navn) {
+  const aktiv = navn && (navn === 'flere' ? $('panelFlere').hidden : $('panelNavne').hidden);
+  $('panelFlere').hidden = !(aktiv && navn === 'flere');
+  $('panelNavne').hidden = !(aktiv && navn === 'navne');
+  $('panel').hidden = !aktiv;
+  for (const b of document.querySelectorAll('.panelknap')) b.classList.toggle('til', aktiv && b.dataset.panel === navn);
+  if (aktiv && navn === 'navne') { valgt = null; requestAnimationFrame(() => { visNavneliste(); markerValgt(); }); }
+  else { valgt = null; markerValgt(); }
+  requestAnimationFrame(tilpasVisning);
+}
+
+// ---------------- navnepanelet ----------------
+const GRUPPER = [['rige', 'Riger'], ['omraade', 'Områder'], ['hav', 'Hav og farvande'], ['land', 'Halvøer og øer'], ['flod', 'Floder']];
+function visNavneliste() {
+  if (!res) return;
+  const t0 = performance.now();
+  const fundet = navneIUdsnit(atlas, res.stat.udsnit);
+  const valgte = new Set(laesNavne().map(n => n.id));
+  const kat = navneKatalog(atlas);
+  // navne, der er valgt, men ligger uden for udsnittet nu, vises også (så de kan fravælges)
+  for (const id of valgte) { const e = kat.get(id); if (e && !Object.values(fundet).some(l => l.some(x => x.id === id))) fundet[e.gruppe].push(e); }
+  const ikke = new Set(res.stat.navne?.filter(n => n.ikkePlaceret).map(n => n.id));
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const cb = e => `<label class="${ikke.has(e.id) ? 'ikke' : ''}" title="${ikke.has(e.id) ? 'Fandt ingen plads i udsnittet' : esc(e.titel ?? e.art ?? '')}"><input type="checkbox" value="${esc(e.id)}"${valgte.has(e.id) ? ' checked' : ''}> ${esc(e.navn)}</label>`;
+  let html = '';
+  if (!atlas.kanon) html += `<p class="note">Atlasset har ingen lande-kanon, så riger og områder mangler navne.</p>`;
+  for (const [g, titel] of GRUPPER) {
+    const l = fundet[g]; if (!l.length) continue;
+    if (g === 'omraade') {
+      // pr. rige
+      const pr = new Map(); for (const e of l) { const r = e.rige ?? ''; if (!pr.has(r)) pr.set(r, []); pr.get(r).push(e); }
+      for (const [r, ll] of pr) html += `<h3>Områder i ${esc(kat.get(r)?.navn ?? r)}</h3><div class="gruppe">${ll.sort((a, b) => a.navn.localeCompare(b.navn, 'da')).map(cb).join('')}</div>`;
+      continue;
+    }
+    const maks = g === 'flod' ? 6 : 12;
+    html += `<h3>${titel}</h3><div class="gruppe">${l.map((e, i) => i < maks || valgte.has(e.id) ? cb(e) : cb(e).replace('<label', '<label hidden')).join('')}` +
+      (l.length > maks ? `<button type="button" class="mere">vis alle (${l.length}) ▸</button>` : '') + `</div>`;
+  }
+  $('navneliste').innerHTML = html || '<p class="note">Ingen navngivne områder i udsnittet.</p>';
+  $('tekster').innerHTML = laesTekster().map((t, i) => `<li><span>${esc(t.tekst)}</span><button data-i="${i}" title="Fjern">×</button></li>`).join('');
+  console.debug('navneliste', Math.round(performance.now() - t0), 'ms');
+}
+
+// ---------------- markering, flyt og drej af navne ----------------
+const NS = 'http://www.w3.org/2000/svg';
+function navnInfo(id) {
+  if (id === 'titel') return res?.stat.titelPos ? { id, pos: res.stat.titelPos, vinkel: 0, tekst: res.stat.titeltekst ?? q.get('undertitel') } : null;
+  return res?.stat.navne?.find(n => n.id === id && !n.ikkePlaceret) ?? null;
+}
+const tilMm = p => { const s = res.stat.skala_mm_pr_px, U = res.stat.udsnit, f = res.stat.felt; return [f.x0 + (p[0] - U.x0) * s, f.y0 + (p[1] - U.y0) * s]; };
+const tilPx = m => { const s = res.stat.skala_mm_pr_px, U = res.stat.udsnit, f = res.stat.felt; return [U.x0 + (m[0] - f.x0) / s, U.y0 + (m[1] - f.y0) / s]; };
+function svgPunkt(ev) {
+  const svg = $('flade').querySelector('svg'), pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y];
+}
+function markerValgt() {
+  const svg = $('flade').querySelector('svg'); if (!svg) return;
+  svg.querySelector('#ui')?.remove();
+  const n = valgt && navnInfo(valgt);
+  const panel = $('valgt');
+  if (!n) { panel.hidden = true; return; }
+  const c = tilMm(n.pos), w = (n.w ?? 40) / 2 + 2, h = (n.h ?? 6) * 0.7 + 1;
+  const g = document.createElementNS(NS, 'g'); g.id = 'ui';
+  g.setAttribute('transform', `translate(${c[0]} ${c[1]}) rotate(${n.vinkel ?? 0})`);
+  g.innerHTML = `<rect class="markering" x="${-w}" y="${-h}" width="${2 * w}" height="${1.7 * h}" fill="none" stroke="#b33" stroke-width="0.35" stroke-dasharray="1.2 0.8"/>` +
+    (valgt === 'titel' ? '' : `<line class="markering" x1="${w}" y1="${-0.15 * h}" x2="${w + 4}" y2="${-0.15 * h}" stroke="#b33" stroke-width="0.3"/><circle class="drejeknap" cx="${w + 5.5}" cy="${-0.15 * h}" r="1.6" fill="#fff" stroke="#b33" stroke-width="0.4"/>`);
+  svg.appendChild(g);
+  const kat = navneKatalog(atlas);
+  const navn = valgt === 'titel' ? 'Titel' : valgt.startsWith('tekst:') ? (n.tekst ?? 'Egen tekst') : (kat.get(valgt)?.navn ?? valgt);
+  panel.hidden = $('panelNavne').hidden;
+  panel.innerHTML = `<b>${navn}</b> ${n.auto === false || valgt === 'titel' && q.has('titelpos') ? '(flyttet)' : '(programmets bud)'}` +
+    `<div class="raekke">${valgt === 'titel' ? '' : `Vinkel <input type="number" id="vinkelFelt" step="1" min="-180" max="180" value="${Math.round(n.vinkel ?? 0)}"> °`}` +
+    `<button id="nulstilNavn" type="button">Nulstil placering</button></div>`;
+  $('vinkelFelt')?.addEventListener('change', e => gemNavn(valgt, n.pos, Number(e.target.value) || 0));
+  $('nulstilNavn').addEventListener('click', () => nulstilNavn(valgt));
+}
+function gemNavn(id, pos, vinkel) {
+  aendr(() => {
+    if (id === 'titel') return saet('titelpos', `${r1(pos[0])},${r1(pos[1])}`, '');
+    if (id.startsWith('tekst:')) { const i = Number(id.slice(6)), l = laesTekster(); if (l[i]) { l[i].pos = pos; l[i].vinkel = vinkel; skrivTekster(l); } return; }
+    skrivNavne(laesNavne().map(n => (n.id === id ? { id, pos, vinkel } : n)));
+  });
+}
+function nulstilNavn(id) {
+  aendr(() => {
+    if (id === 'titel') return q.delete('titelpos');
+    if (id.startsWith('tekst:')) { const i = Number(id.slice(6)), l = laesTekster(); if (l[i]) { delete l[i].pos; delete l[i].vinkel; skrivTekster(l); } return; }
+    skrivNavne(laesNavne().map(n => (n.id === id ? { id } : n)));
+  });
+}
+
+// ---------------- træk og zoom ----------------
+function trækOgZoom() {
+  const bord = $('bord');
+  let træk = null, zoomTimer = null;
+  bord.addEventListener('pointerdown', ev => {
+    if (!res || ev.button !== 0) return;
+    const navnEl = ev.target.closest('.kortnavn'), dreje = ev.target.closest('.drejeknap');
+    bord.setPointerCapture(ev.pointerId);
+    if (dreje && valgt) {
+      const n = navnInfo(valgt); træk = { art: 'drej', id: valgt, c: tilMm(n.pos), n };
+    } else if (navnEl) {
+      const id = navnEl.dataset.id, n = navnInfo(id);
+      if (!n) return;
+      valgt = id; markerValgt();
+      træk = { art: 'flyt', id, start: svgPunkt(ev), c0: tilMm(n.pos), n, flyttet: false };
+    } else {
+      træk = { art: 'panorer', x: ev.clientX, y: ev.clientY, tx: vis.tx, ty: vis.ty, flyttet: false };
+      bord.classList.add('traekker');
+    }
+  });
+  bord.addEventListener('pointermove', ev => {
+    if (!træk) return;
+    if (træk.art === 'panorer') {
+      const dx = ev.clientX - træk.x, dy = ev.clientY - træk.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) træk.flyttet = true;
+      vis.tx = træk.tx + dx; vis.ty = træk.ty + dy; anvendVisning();
+    } else if (træk.art === 'flyt') {
+      const p = svgPunkt(ev), dx = p[0] - træk.start[0], dy = p[1] - træk.start[1];
+      if (Math.hypot(dx, dy) > 0.5) træk.flyttet = true;
+      træk.c = [træk.c0[0] + dx, træk.c0[1] + dy];
+      for (const el of $('flade').querySelectorAll(`.kortnavn[data-id="${CSS.escape(træk.id)}"]`)) {
+        el.dataset.t0 ??= el.getAttribute('transform');
+        el.setAttribute('transform', `translate(${dx} ${dy}) ${el.dataset.t0}`);
+      }
+      $('ui')?.setAttribute('transform', `translate(${træk.c[0]} ${træk.c[1]}) rotate(${træk.n.vinkel ?? 0})`);
+    } else if (træk.art === 'drej') {
+      const p = svgPunkt(ev);
+      let v = Math.atan2(p[1] - træk.c[1], p[0] - træk.c[0]) * 180 / Math.PI;
+      if (ev.shiftKey) v = Math.round(v / 15) * 15;
+      if (v > 180) v -= 360; if (v <= -180) v += 360;
+      træk.v = v;
+      for (const el of $('flade').querySelectorAll(`.kortnavn[data-id="${CSS.escape(træk.id)}"]`))
+        el.setAttribute('transform', `translate(${træk.c[0]} ${træk.c[1]}) rotate(${v})`);
+      $('ui')?.setAttribute('transform', `translate(${træk.c[0]} ${træk.c[1]}) rotate(${v})`);
+      if ($('vinkelFelt')) $('vinkelFelt').value = Math.round(v);
+    }
+  });
+  const slip = () => {
+    if (!træk) return;
+    const t = træk; træk = null; bord.classList.remove('traekker');
+    if (t.art === 'panorer') {
+      if (!t.flyttet) { if (valgt) { valgt = null; markerValgt(); } return; }
+      zoomFærdig();
+    } else if (t.art === 'flyt' && t.flyttet) gemNavn(t.id, tilPx(t.c).map(r1), t.n.vinkel ?? 0);
+    else if (t.art === 'drej' && t.v != null) gemNavn(t.id, tilPx(t.c).map(r1), r1(t.v));
+  };
+  bord.addEventListener('pointerup', slip);
+  bord.addEventListener('pointercancel', slip);
+  bord.addEventListener('wheel', ev => {
+    if (!res) return;
+    ev.preventDefault();
+    const f = Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.0015));
+    const bordR = bord.getBoundingClientRect();
+    // punktet under musen bliver stående
+    const ox = parseFloat($('flade').style.left) || 0, oy = parseFloat($('flade').style.top) || 0;
+    const cx = ev.clientX - bordR.left - ox, cy = ev.clientY - bordR.top - oy;
+    const z = Math.max(0.15, Math.min(8, vis.z * f)), g = z / vis.z;
+    vis.tx = cx - (cx - vis.tx) * g; vis.ty = cy - (cy - vis.ty) * g; vis.z = z;
+    anvendVisning();
+    clearTimeout(zoomTimer); zoomTimer = setTimeout(zoomFærdig, 450);
+  }, { passive: false });
+}
+// Det, der nu ses i tegnefeltet, bliver det nye udsnit.
+function zoomFærdig() {
+  const { felt, udsnit: U, skala_mm_pr_px: s } = res.stat;
+  // et punkt, der nu ses ved papir-mm m, lå før ved (m − t/k) / z
+  const k = vis.k, mmX = m => (m - vis.tx / k) / vis.z, mmY = m => (m - vis.ty / k) / vis.z;
+  let r = { x0: U.x0 + (mmX(felt.x0) - felt.x0) / s, x1: U.x0 + (mmX(felt.x1) - felt.x0) / s,
+    y0: U.y0 + (mmY(felt.y0) - felt.y0) / s, y1: U.y0 + (mmY(felt.y1) - felt.y0) / s };
+  const bw = r.x1 - r.x0, MIN = 60, MAX = 7512;
+  if (bw < MIN || bw > MAX) { const f = Math.max(MIN, Math.min(MAX, bw)) / bw, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, hw = bw * f / 2, hh = (r.y1 - r.y0) * f / 2; r = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh }; }
+  aendr(() => saetRamme(r));
+}
+
+// ---------------- gem ----------------
+async function gem(art) {
+  if (!res) return;
+  const papir = PAPIR[res.papir];
+  const navn = `${(q.get('titel') ?? res.stat.titeltekst ?? 'kort').toLowerCase().replace(/[^a-z0-9æøåäöü]+/gi, '-')}-${stil()}`;
+  $('gem').disabled = true; const s = performance.now(); status('Gemmer …');
+  try {
+    if (art === 'svg') hent(await svgMedSkrifter(res.svg), `${navn}.svg`, 'image/svg+xml');
+    if (art === 'pdf') hent(await lavPDF(res.svg, papir), `${navn}-A3.pdf`, 'application/pdf');
+    if (art === 'png') hent(await lavPNG(res.svg, papir, 300), `${navn}-A3-300dpi.png`, 'image/png');
+    status(`Gemt på ${Math.round(performance.now() - s)} ms`);
+  } catch (e) { console.error(e); status('Fejl: ' + e.message); } finally { $('gem').disabled = false; }
+}
+
+// ---------------- start ----------------
 async function main() {
   const t0 = performance.now();
-  const [atlas, symboler] = await Promise.all([
-    fetch(atlasUrl).then(r => r.json()),
+  [atlas, symboler] = await Promise.all([
+    fetch(atlasUrl).then(r => { if (!r.ok) throw new Error(`atlas: HTTP ${r.status}`); return r.json(); }),   // almindelig fetch: serverens ETag giver 304 ved næste besøg
     fetch(q.get('symboler') ?? 'data/symboler.json').then(r => r.json()),
     document.fonts.load("10px 'IM Fell English'"),
     document.fonts.load("italic 10px 'IM Fell English'"),
     document.fonts.load("10px 'IM Fell English SC'"),
   ]);
-  const t1 = performance.now();
-  const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
-  const res = lavKort(atlas, symboler, { ramme, papir: q.get('papir') ?? 'auto', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej',
-    // kompasrose og målestok: ?kompas=nej slår dem fra, ?kompas=kartusche lægger dem i kartuschen
-    kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
-    // sejlruter: ?sejlruter=A|B|C|D (stregtype) eller nej
-    sejlruter: q.get('sejlruter') === 'nej' ? false : { ...(q.has('sejlruter') ? { stil: q.get('sejlruter') } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } }, aabent: q.get('aabent') !== 'nej', flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
-    // forsøg med marker: ?marker=Navn 001,Navn 002 (andre symboler, evt. &symboler=data/symboler-test.json), ?markerbredde=6,8, ?markerafstand=6 (mm)
-    // forsøg med sump: ?sump=Navn 001,Navn 002 (evt. &symboler=data/symboler-sumptest.json), ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
-    sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },
-    marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) } }, maal);
-  const { svg, stat } = res, papir = PAPIR[res.papir];
-  const t2 = performance.now();
-  document.getElementById('kort').innerHTML = svg;
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const t3 = performance.now();
-  const tid = { hent_ms: Math.round(t1 - t0), generer_ms: Math.round(t2 - t1), vis_ms: Math.round(t3 - t2) };
-  window.kortResultat = { svg, stat, tid, papir: res.papir };
-  status(`${stat.byer} byer · ${stat.floder} floder · generering ${tid.generer_ms} ms, visning ${tid.vis_ms} ms` +
-    (stat.navnekonflikter ? ` · ${stat.navnekonflikter} navne uden fri plads` : ''));
-  const navn = `${(q.get('titel') ?? 'kort').toLowerCase()}-${taethed}`;
-  const knap = (id, fn) => { const b = document.getElementById(id); b.disabled = false; b.onclick = async () => {
-    b.disabled = true; const s = performance.now(); status('Eksporterer …');
-    try { await fn(); status(`Eksport færdig på ${Math.round(performance.now() - s)} ms`); }
-    catch (e) { console.error(e); status('Fejl: ' + e.message); } finally { b.disabled = false; } }; };
-  knap('svg', async () => hent(await svgMedSkrifter(svg), `${navn}.svg`, 'image/svg+xml'));
-  knap('pdf', async () => hent(await lavPDF(svg, papir), `${navn}-A3.pdf`, 'application/pdf'));
-  knap('png', async () => hent(await lavPNG(svg, papir, 300), `${navn}-A3-300dpi.png`, 'image/png'));
+  tegnerNu = { hent: Math.round(performance.now() - t0) };
+  knapper();
+  trækOgZoom();
+  if (q.has('taethed') && !q.has('stil')) { q.set('stil', q.get('taethed')); q.delete('taethed'); saet('stil', q.get('stil'), 'taet'); }
+  if (q.has('land') && !q.has('x0')) { const r = landRamme(q.get('land')); if (r) saetRamme(r); }
+  await tegn();
+  $('gem').disabled = false;
 }
-main().catch(e => { console.error(e); status('Fejl: ' + e.message); });
+main().catch(e => { console.error(e); status('Fejl: ' + e.message); $('tegner').hidden = true; });

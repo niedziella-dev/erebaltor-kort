@@ -1,5 +1,6 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
-import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter } from './geometri.js';
+import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter, indeIPolygon } from './geometri.js';
+import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen } from './terraen.js';
 import { FELLES, SEJL } from './indstillinger.js';
 import { placerKompasOgMaalestok } from './kompas.js';
@@ -42,7 +43,9 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 /**
  * @param atlas    hele atlas-JSON
  * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
- * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel? }
+ * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel?, undertitel?, titelPos?:[x,y] (scan-px),
+ *                   byer?: [1,2,3,4] (bystørrelser med på kortet), navne?: [{id, pos?:[x,y] scan-px, vinkel?}], tekster?: [{tekst, pos?, vinkel?}],
+ *                   skovFaktor?, bjergFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
 export function lavKort(atlas, symboler, opt, maal) {
@@ -64,7 +67,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const K = { x0: U.x0 - ekstra, y0: U.y0 - ekstra, x1: U.x1 + ekstra, y1: U.y1 + ekstra };
 
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
-  const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U };
+  const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt };
 
   // ---------- Kyst ----------
   const ringe = atlas.kyst.ringe;
@@ -172,6 +175,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const byer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt')
     .map(b => ({ b, p: P([b.x, b.y]) }))
     .filter(({ p }) => p[0] >= felt.x0 && p[0] <= felt.x1 && p[1] >= felt.y0 && p[1] <= felt.y1)
+    .filter(({ b }) => !opt.byer || opt.byer.includes(b.stoerrelse ?? 1))
     .sort((a, b) => b.b.stoerrelse - a.b.stoerrelse || hash(a.b.id) - hash(b.b.id));
   stat.byer = byer.length;
 
@@ -247,7 +251,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   if (opt.sejlruter !== false) {
     const sOpt = opt.sejlruter ?? {};
     const stil = { ...SEJL.stile[sOpt.stil ?? SEJL.standardStil], ...(sOpt.stregmoenster ? { streg: sOpt.stregmoenster } : {}) };
-    const res = beregnSejlruter({ atlas, U, s, opt: sOpt.beregning });
+    const res = beregnSejlruter({ atlas, U, s, opt: { ...(opt.byer ? { byer: opt.byer } : {}), ...sOpt.beregning } });
     const t = tegnSejlruter(res, { P, felt, stil, blaek: STIL.blaek });
     lag[ruterPlads] = `<g id="sejlruter" clip-path="url(#vand)">${t.svg}</g>`;
     for (const l of t.linjer) for (let i = 0; i < l.mm.length; i += 2) { const [x, y] = l.mm[i]; ruteBokse.push({ x0: x - 0.6, x1: x + 0.6, y0: y - 0.6, y1: y + 0.6 }); }
@@ -300,34 +304,100 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
   stat.navnekonflikter = konflikter;
 
-  // ---------- Titel ----------
+  // ---------- Navne valgt på kortet (trin 10) ----------
+  const ekstraNavne = [], navneStat = [];
+  if (opt.navne?.length || opt.tekster?.length) {
+    const kat = navneKatalog(atlas);
+    const O = opt.navne?.length ? omraader(atlas) : null;
+    const farver = { papir: STIL.papir, blaek: STIL.blaek };
+    const iFelt = q => q[0] >= felt.x0 && q[0] <= felt.x1 && q[1] >= felt.y0 && q[1] <= felt.y1;
+    const saet = (id, m, stil, c, vinkel, auto, tekst) => {
+      for (const b of tekstBokse(m, c, vinkel)) { optaget.push(b); blaekBokse.push({ boks: b, blaek: 0.15 * (b.x1 - b.x0) * (b.y1 - b.y0) }); }
+      ekstraNavne.push(navnSvg(id, m, stil, c, vinkel, farver, esc, stil.fs > 5 ? 1.0 : 0.8));
+      const [px, py] = tilPx(c);
+      navneStat.push({ id, tekst, pos: [Math.round(px * 10) / 10, Math.round(py * 10) / 10], vinkel: Math.round(vinkel * 10) / 10, auto, w: m.w, h: m.h });
+    };
+    for (const v of opt.navne ?? []) {
+      const e = kat.get(v.id); if (!e) continue;
+      const stil = NAVNESTIL[e.stil], m = tekstMaal(e.navn, stil, maal);
+      let c = v.pos ? P(v.pos) : null, vinkel = v.vinkel ?? null;
+      if (!c) {
+        let res = null;
+        if (e.gruppe === 'flod') {
+          const stykker = O.floder.filter(f => f.id === e.id).flatMap(f => klipLinje(f.punkter, U).map(st => st.map(P)));
+          res = placerVedFlod({ stykker, felt, m, optaget, erLand: erLandMm });
+        } else {
+          let maske;
+          const o = O.oegrupper.filter(x => x.id === e.id);
+          if (o.length) maske = q => { const p = tilPx(q); return o.some(x => p[0] >= x.bb.x0 && p[0] <= x.bb.x1 && p[1] >= x.bb.y0 && p[1] <= x.bb.y1 && indeIPolygon(p, x.flade)); };
+          else {
+            const F = [O.pol, O.vand, O.geoLand].find(F => F.nrAf.has(e.id)), nk = F?.nrAf.get(e.id);
+            if (nk) { const lab = F.labs[nk.N]; maske = q => { const p = tilPx(q), i = Math.floor(p[0] / GRID), j = Math.floor(p[1] / GRID); return i >= 0 && j >= 0 && i < O.bw && j < O.bh && lab[j * O.bw + i] === nk.k; }; }
+          }
+          const bud = e.navn_pos && iFelt(P(e.navn_pos)) ? P(e.navn_pos) : null;
+          if (vinkel == null && bud) vinkel = e.navn_vinkel ?? 0;
+
+          if (maske) res = placerIOmraade({ maske, felt, m, vinkel, optaget, ruteBokse, bud });
+          else if (bud) res = { c: bud, vinkel: vinkel ?? 0 };
+        }
+        if (!res) { navneStat.push({ id: e.id, tekst: e.navn, ikkePlaceret: true }); continue; }
+        c = res.c; vinkel = res.vinkel;
+      }
+      saet(e.id, m, stil, c, vinkel ?? 0, !v.pos, e.navn);
+    }
+    (opt.tekster ?? []).forEach((t, i) => {
+      if (!t.tekst) return;
+      const stil = NAVNESTIL.tekst, m = tekstMaal(t.tekst, stil, maal);
+      let c = t.pos ? P(t.pos) : null, vinkel = t.vinkel ?? 0;
+      if (!c) { const res = placerIOmraade({ maske: () => true, felt, m, vinkel, optaget, ruteBokse }); c = res?.c ?? [(felt.x0 + felt.x1) / 2, (felt.y0 + felt.y1) / 2]; }
+      saet('tekst:' + i, m, stil, c, vinkel, !t.pos, t.tekst);
+    });
+  }
+  stat.navne = navneStat;
+
+  // ---------- Titel og undertitel ----------
   const titel = opt.titel ?? gaetTitel(atlas, byer);
   let titelSvg = '';
-  if (titel) {
-    const fs = 13, tekst = titel.toUpperCase(), sp = fs * 0.12;
-    const w = maal(tekst, STIL.font.sc, false, fs) + sp * (tekst.length - 1);
-    const op = fs * 0.72, ned = fs * 0.05, pad = 3;
-    let bedst = null;
-    for (let y = felt.y0 + pad + op; y <= felt.y1 - pad - ned; y += 4) for (let x = felt.x0 + pad; x + w <= felt.x1 - pad; x += 4) {
-      const bx = { x0: x - pad, x1: x + w + pad, y0: y - op - pad, y1: y + ned + pad };
-      if (optaget.some(o => overlapper(o, bx))) continue;
-      // ruter under titlen er tilladt, men koster: titlen foretrækker åbent vand uden ruter frem for land
-      let ruter = 0; for (const o of ruteBokse) if (overlapper(o, bx)) ruter++;
-      let land = 0, n = 0;
-      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 24, bx.y0 + (bx.y1 - bx.y0) * j / 6])) land++; }
-      const score = land / n * 3 + 0.15 * (y - felt.y0) / fh + (ruter ? Math.min(0.4, 0.1 + ruter * 0.01) : 0);
-      if (!bedst || score < bedst.score) bedst = { score, x, y };
+  if (titel || opt.undertitel) {
+    const st = { fam: STIL.font.sc, fs: 13, sp: 0.12, versal: true, kursiv: false };
+    const su = { fam: STIL.font.normal, fs: 5.5, sp: 0.03, versal: false, kursiv: true };
+    const mt = titel ? tekstMaal(titel, st, maal) : null, mu = opt.undertitel ? tekstMaal(opt.undertitel, su, maal) : null;
+    // blokken regnes fra titlens midtlinje (c): titlen fylder -0,45..+0,35 × størrelsen, undertitlen ligger under
+    const op = mt ? mt.h * 0.45 : mu.h * 0.45, subY = mt ? mt.h * 0.35 + 1.2 + mu?.h * 0.45 : 0;
+    const ned = mu ? subY + mu.h * 0.4 : mt.h * 0.35, w = Math.max(mt?.w ?? 0, mu?.w ?? 0), pad = 3;
+    const blok = c => ({ x0: c[0] - w / 2 - pad, x1: c[0] + w / 2 + pad, y0: c[1] - op - pad, y1: c[1] + ned + pad });
+    let c = opt.titelPos ? P(opt.titelPos) : null;
+    if (!c) {
+      let bedst = null;
+      for (let y = felt.y0 + pad + op; y <= felt.y1 - pad - ned; y += 4) for (let x = felt.x0 + pad + w / 2; x + w / 2 <= felt.x1 - pad; x += 4) {
+        const bx = blok([x, y]);
+        if (optaget.some(o => overlapper(o, bx))) continue;
+        // ruter under titlen er tilladt, men koster: titlen foretrækker åbent vand uden ruter frem for land
+        let ruter = 0; for (const o of ruteBokse) if (overlapper(o, bx)) ruter++;
+        let land = 0, n = 0;
+        for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 24, bx.y0 + (bx.y1 - bx.y0) * j / 6])) land++; }
+        const score = land / n * 3 + 0.15 * (y - felt.y0) / fh + (ruter ? Math.min(0.4, 0.1 + ruter * 0.01) : 0);
+        if (!bedst || score < bedst.score) bedst = { score, c: [x, y] };
+      }
+      c = bedst?.c ?? null;
+      stat.titel = bedst ? 'placeret' : 'ingen plads';
+    } else stat.titel = 'flyttet';
+    if (c) {
+      optaget.push(blok(c));
+      const farver = { papir: STIL.papir, blaek: STIL.blaek };
+      if (mt) titelSvg += navnSvg('titel', mt, st, c, 0, farver, esc, 1.2);
+      if (mu) titelSvg += navnSvg('titel', mu, su, [c[0], c[1] + subY], 0, farver, esc, 0.9);
+      const [px, py] = tilPx(c);
+      stat.titelPos = [Math.round(px * 10) / 10, Math.round(py * 10) / 10];
     }
-    if (bedst) optaget.push({ x0: bedst.x - pad, x1: bedst.x + w + pad, y0: bedst.y - op - pad, y1: bedst.y + ned + pad });
-    if (bedst) titelSvg = tekstMedGlorie(tekst, bedst.x, bedst.y, fs, STIL.font.sc, false, sp, 1.2);
-    stat.titel = bedst ? 'placeret' : 'ingen plads';
   }
+  stat.titeltekst = titel;
 
   // ---------- Terræn ----------
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
@@ -351,7 +421,8 @@ export function lavKort(atlas, symboler, opt, maal) {
 ${lag.join('\n')}
 <g id="kompas-og-maalestok">${kompasSvg}</g>
 <g id="bysymboler" fill="${STIL.blaek}">${symLag.join('')}</g>
-<g id="navne">${txtLag.join('')}${titelSvg}</g>
+<g id="navne">${txtLag.join('')}</g>
+<g id="kortnavne">${ekstraNavne.join('')}${titelSvg}</g>
 ${rammeSvg}
 </svg>`;
   stat.ms = Math.round(performance.now() - t0);
@@ -408,11 +479,14 @@ function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, sp = 0, glorie = 0.7) {
 }
 
 function gaetTitel(atlas, byer) {
+  // Lande-kanonen (felt "kanon" i den offentlige JSON, fra 14.12.2026): byens land følges op til riget.
+  const kanon = new Map((atlas.kanon?.lande ?? []).map(l => [l.id, l]));
+  const enh = atlas.temalag.find(t => t.id === 'politisk')?.enheder ?? [];
+  const rige = id => { let e = kanon.get(id), v = 0; while (e?.overordnet && kanon.has(e.overordnet) && v++ < 10) e = kanon.get(e.overordnet); return e?.id ?? id; };
   const tael = {};
-  for (const { b } of byer) if (b.land_id) tael[b.land_id] = (tael[b.land_id] ?? 0) + (b.stoerrelse ?? 1);
+  for (const { b } of byer) if (b.land_id) { const r = rige(b.land_id); tael[r] = (tael[r] ?? 0) + (b.stoerrelse ?? 1); }
   const id = Object.entries(tael).sort((a, b) => b[1] - a[1])[0]?.[0];
   if (!id) return null;
-  const enh = atlas.temalag.find(t => t.id === 'politisk')?.enheder ?? [];
-  const e = enh.find(e => e.id === id) ?? enh.find(e => e.id.startsWith(id + '_'));
+  const e = kanon.get(id) ?? enh.find(e => e.id === id) ?? enh.find(e => e.id.startsWith(id + '_'));
   return e?.navn ?? id[0].toUpperCase() + id.slice(1);
 }
