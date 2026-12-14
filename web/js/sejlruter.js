@@ -65,9 +65,32 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
 
   // 2. Havne
   const havne = [];
+  // Flodhavne: ruten starter ved flodens munding (den ende af flodens løb, der ligger nærmest havet)
+  const flodloeb = (atlas.temalag.find(t => t.id === 'geografisk')?.floder ?? []);
+  const munding = flodId => {
+    let bedst = null;
+    for (const f of flodloeb) {
+      if (f.enhed_id !== flodId || !(f.punkter?.length > 1)) continue;
+      for (const e of [f.punkter[0], f.punkter[f.punkter.length - 1]]) {
+        const k0 = g.idx(e[0], e[1]); if (k0 < 0) continue;
+        const k = vand[k0] ? k0 : naermesteVand(g, vand, k0, Math.ceil(cfg.mundingMaksPx / c));
+        if (k < 0) continue;
+        const d = Math.hypot(g.cx(k % nx) - e[0], g.cy(Math.floor(k / nx)) - e[1]);
+        if (!bedst || d < bedst.d) bedst = { d, k, px: [g.cx(k % nx), g.cy(Math.floor(k / nx))] };
+      }
+    }
+    return bedst;
+  };
   for (const b of atlas.byer?.byer ?? []) {
-    if (b.x == null || b.status === 'ikke_grundlagt' || !b.havneby || !b.havnepunkt) continue;
+    if (b.x == null || b.status === 'ikke_grundlagt') continue;
     if ((b.stoerrelse ?? 0) < cfg.mindsteBy) continue;
+    if (!(b.havneby && b.havnepunkt)) {
+      if (!cfg.flodhavne || !b.flodhavn?.flod_id) continue;
+      const m = munding(b.flodhavn.flod_id);
+      if (!m || m.px[0] < R.x0 || m.px[0] > R.x1 || m.px[1] < R.y0 || m.px[1] > R.y1) continue;
+      havne.push({ id: b.id, navn: b.navn, st: b.stoerrelse, k: m.k, px: m.px, flod: b.flodhavn.flod_id });
+      continue;
+    }
     const [hx, hy] = b.havnepunkt;
     if (hx < R.x0 || hx > R.x1 || hy < R.y0 || hy > R.y1) continue;
     let k = g.idx(hx, hy);
@@ -77,6 +100,8 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
     havne.push({ id: b.id, navn: b.navn, st: b.stoerrelse, k, px: [hx, hy] });
   }
 
+  // Havne med samme startpunkt (fx to flodhavne ved samme munding) slås sammen til ét knudepunkt
+  for (let i = havne.length - 1; i >= 0; i--) if (havne.findIndex(h => h.k === havne[i].k) < i) havne.splice(i, 1);
   const dist = new Float64Array(N).fill(Infinity), lab = new Int32Array(N).fill(-1), par = new Int32Array(N).fill(-1);
   const h = new Hob();
   havne.forEach((hv, i) => { dist[hv.k] = 0; lab[hv.k] = i; h.push(0, hv.k); });
