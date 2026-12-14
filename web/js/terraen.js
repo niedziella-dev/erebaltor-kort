@@ -5,7 +5,8 @@ import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
 const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'krat', 'steppe'];  // placeringsprioritet
-const AABNE = new Set(['sump', 'marker', 'krat', 'steppe']);   // åbent land (trin 03)
+const AABNE = new Set(['sump', 'marker', 'krat', 'steppe']);
+const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reglen   // åbent land (trin 03)
 // skovbakker = spredte bakkesymboler, hvor skov ligger oven på bakker
 
 /**
@@ -46,18 +47,52 @@ export function lavTerraen(ctx) {
     const z = FELLES.frizone;
     g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (opt[k] = 1));
   }
-  for (const fl of ctx.floder) {
+  // Floder i bjerge (forsøg ?flodbjerg=): hvert flodpunkt får en regel for bjergsymboler:
+  //   fuld = hele symbolet skal holde fri (som før), fod = kun symbolets fod, ingen = floden løber bag bjerget.
+  //   nu: fuld overalt · A: ingen i bjergzonen · B: fod i bjergzonen · C: udspringet i bjergzonen tegnes ikke (ingen), resten fod
+  //   D: udspring i bjergzonen ingen, gennembrud (floden løber ind i bjergzonen og ud igen) fuld
+  const fb = ctx.flodBjerg ?? FELLES.flodBjerg ?? 'nu';
+  const bjergZone = g.ny8();
+  for (let k = 0; k < N; k++) if (type[k] === TYPER.bjerge || type[k] === TYPER.hoejfjeld) bjergZone[k] = 1;
+  const optFlod = g.ny8(), optFod = g.ny8();
+  const flodKlip = [], flodStat = { udspring: 0, gennembrud: 0 };
+  ctx.floder.forEach((fl, fi) => {
+    const iZone = fl.map(([x, y]) => { const k = g.idx(x, y); return k >= 0 && bjergZone[k] === 1; });
+    // udspring: floden begynder i bjergzonen (kun hvis stykket begynder ved flodens egen ende, ikke ved kortkanten)
+    let kildeSlut = 0;
+    if (fl.kilde && iZone[0]) { while (kildeSlut < fl.length && iZone[kildeSlut]) kildeSlut++; flodStat.udspring++; }
+    let gb = false;
+    for (let i = kildeSlut; i < fl.length; i++) if (iZone[i] && i > 0 && !iZone[i - 1]) gb = true;
+    if (gb) flodStat.gennembrud++;
+    const regel = i => {
+      if (!iZone[i] || fb === 'nu') return 'fuld';
+      if (fb === 'A') return 'ingen';
+      if (fb === 'B') return 'fod';
+      if (fb === 'C') return i < kildeSlut ? 'ingen' : 'fod';
+      if (fb === 'D') return i < kildeSlut ? 'ingen' : 'fuld';
+      return 'fuld';
+    };
+    flodKlip[fi] = fb === 'C' ? Math.max(0, kildeSlut - 1) : 0;
     for (let i = 0; i < fl.length; i++) {
       const [x, y, w] = fl[i];
       const r = w / 2 + FELLES.flodFrizone;
-      g.disk(x, y, r, k => (opt[k] = 1));
+      const re = regel(i), saet = k => { opt[k] = 1; if (re === 'fuld') optFlod[k] = 1; else if (re === 'fod') optFod[k] = 1; };
+      if (fb === 'C' && i < flodKlip[fi]) continue;   // ikke tegnet: spærrer intet
+      g.disk(x, y, r, saet);
       if (i + 1 < fl.length) { // udfyld mellem punkter
         const [x2, y2] = fl[i + 1], d = Math.hypot(x2 - x, y2 - y), n = Math.floor(d / (g.c * 0.8));
-        for (let s = 1; s < n; s++) g.disk(x + (x2 - x) * s / n, y + (y2 - y) * s / n, r, k => (opt[k] = 1));
+        for (let s = 1; s < n; s++) g.disk(x + (x2 - x) * s / n, y + (y2 - y) * s / n, r, saet);
       }
     }
+  });
+  // opt = navne, byer, ankre og alle floder (for skov og åbent land); optBjerg = navne, byer, ankre + floder med reglen "fuld"
+  const optBjerg = g.ny8();
+  for (const b of ctx.optaget) {
+    const z = FELLES.frizone;
+    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (optBjerg[k] = 1));
   }
-  const optSum = sumTabel(g, opt);
+  for (let k = 0; k < N; k++) if (optFlod[k]) optBjerg[k] = 1;
+  const optSum = sumTabel(g, opt), optBjergSum = sumTabel(g, optBjerg), optFodSum = sumTabel(g, optFod);
   // vand: åbent land-symboler skal ligge helt inden for kysten (marker er høje og ville ellers stikke ud over den)
   const vand = g.ny8(); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
   const vandSum = sumTabel(g, vand);
@@ -148,7 +183,12 @@ export function lavTerraen(ctx) {
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
-      if (optSum(boks) > 0) return false;
+      if (BJERGTYPER.has(navn)) {
+        if (optBjergSum(boks) > 0) return false;
+        // fod: midterste del af bredden og nederste del af højden må ikke røre floden (FELLES.flodBjergFod)
+        const fod = FELLES.flodBjergFod;
+        if (optFodSum({ x0: x - w * fod.bredde / 2, x1: x + w * fod.bredde / 2, y0: yf - h * fod.hoejde, y1: yf }) > 0) return false;
+      } else if (optSum(boks) > 0) return false;
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;
@@ -242,7 +282,8 @@ export function lavTerraen(ctx) {
   stat.traesorter = placeret.filter(p => p.sort).reduce((a, p) => ((a[p.sort] = (a[p.sort] ?? 0) + 1), a), {});
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
-  return { defs, svg, stat, placeret };
+  stat.flodbjerg = { variant: fb, ...flodStat };
+  return { defs, svg, stat, placeret, flodKlip };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }

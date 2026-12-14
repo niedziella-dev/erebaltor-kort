@@ -93,6 +93,11 @@ export const FELLES = {
   budgetFelt: 20,      // blækbudget-felt i mm (2 × 2 cm)
   frizone: 0.8,        // fri afstand til navne, bysymboler og ankre
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
+  // Floder i bjerge og højfjeld (Søren valgte B "smal kløft" 14.12.2026): kun bjergets fod skal holde fri af floden,
+  // resten af symbolet må dække den (papirfyld), så floden ikke skærer en falsk dal gennem kæden.
+  // Forsøg: ?flodbjerg=nu|A|B|C|D (se rapporter/06-floder-i-bjerge-analyse.md)
+  flodBjerg: 'B',
+  flodBjergFod: { bredde: 0.4, hoejde: 0.2 },   // fodens andel af symbolets bredde (midterst) og højde (nederst)
   froe: 1,             // standardfrø
 };
 

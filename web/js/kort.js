@@ -126,17 +126,17 @@ export function lavKort(atlas, symboler, opt, maal) {
     const bredde = cum.map(c => STIL.flod.kilde + (wMax - STIL.flod.kilde) * Math.pow(c / tot, 0.7));
     const feltK = { x0: felt.x0 - 5, y0: felt.y0 - 5, x1: felt.x1 + 5, y1: felt.y1 + 5 };
     // klip i papir-mm og byg polygon med variabel bredde
-    let cur = [];
-    const flush = () => { if (cur.length > 1) { flodStier.push(flodPolygon(cur)); flodPunkter.push(cur.map(([p, w]) => [p[0], p[1], w])); } cur = []; };
+    let cur = [], kilde = false;
+    const flush = () => { if (cur.length > 1) { flodStier.push(flodPolygon(cur)); const fp = cur.map(([p, w]) => [p[0], p[1], w]); fp.kilde = kilde; flodPunkter.push(fp); } cur = []; };
     for (let j = 0; j < glat.length; j++) {
       const p = glat[j];
-      if (p[0] >= feltK.x0 && p[0] <= feltK.x1 && p[1] >= feltK.y0 && p[1] <= feltK.y1) cur.push([p, bredde[j]]);
+      if (p[0] >= feltK.x0 && p[0] <= feltK.x1 && p[1] >= feltK.y0 && p[1] <= feltK.y1) { if (!cur.length) kilde = j === 0; cur.push([p, bredde[j]]); }
       else flush();
     }
     flush();
   });
   stat.floder = floder.length;
-  lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${flodStier.join('')}"/></g>`);
+  const floderPlads = lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${flodStier.join('')}"/></g>`) - 1;
 
   // ---------- Grænser ----------
   const gr = { 1: [], 2: [] };
@@ -313,9 +313,14 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
+    // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
+    if (t.flodKlip.some(c => c > 0)) {
+      const d = flodPunkter.map((fp, i) => fp.length - (t.flodKlip[i] ?? 0) > 1 ? flodPolygon(fp.slice(t.flodKlip[i] ?? 0).map(([x, y, w]) => [[x, y], w])) : '').join('');
+      lag[floderPlads] = `<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${d}"/></g>`;
+    }
     stat.terraen = t.stat;
   }
 
