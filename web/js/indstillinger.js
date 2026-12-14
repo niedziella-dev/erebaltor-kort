@@ -233,6 +233,7 @@ const tmt = (fil) => ({
     skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5, kerne: { afstand: 3.0, dybde: 10, fast: true } }, skovBakker: { bredde: [10, 12] },
   },
   aabent: false,
+  aabentStil: ['M3', 'S2', 'U2'],   // åbent land i farve: C (furer, græstuer, sumpstreger), valgt af Søren 14.12.2026; ?aabentstil=nej slår det fra
   praefiks: '2MT ',
   by: {
     '4h': { navne: raekke('2MT Settlement city ', [1, 2, 3]), h: 9 },
@@ -256,9 +257,9 @@ const tmt = (fil) => ({
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
 SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');
 
-// ---------- Åbent land i farvestilen (forslag 14.12.2026, ikke valgt endnu) ----------
+// ---------- Åbent land i farvestilen (Søren valgte C = M3, S2, U2 med græstuer 12 mm fra hinanden, 14.12.2026) ----------
 // 2-Minute Tabletop har ingen sump, steppe eller marker. Forslag: bløde farveflader (programmet maler dem ud fra
-// de samme masker som i den sort/hvide stil) og evt. enkle symboler oven på. Forsøg: ?aabentstil=M2,S2,U2
+// de samme masker som i den sort/hvide stil) og enkle symboler oven på. Andre kombinationer: ?aabentstil=M1,S1,U1 osv.
 //   M1 marker: kun gul flade · M2: flade + gårde fra 2MT · M3: flade + tegnede furer
 //   S1 steppe: kun okker flade · S2: flade + tegnede græstuer
 //   U1 sump:   kun blågrøn flade · U2: flade + tegnede sumpstreger med siv
@@ -280,7 +281,7 @@ export const AABENT_FARVE = {
   M2: { type: 'marker', flade: '#ecd263', symboler: ['2MT Settlement town farm', '2MT Settlement building 7'], maal: { bredde: [7, 9], afstand: 16, kant: 2 } },
   M3: { type: 'marker', flade: '#ecd263', symboler: ['Tegnet Fure 1', 'Tegnet Fure 2'], maal: { bredde: [5, 6.5], afstand: 7, kant: 1.5 } },
   S1: { type: 'steppe', flade: '#d8c69c' },
-  S2: { type: 'steppe', flade: '#d8c69c', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 6, kant: 1.5 } },
+  S2: { type: 'steppe', flade: '#d8c69c', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 12, kant: 1.5 } },   // 12 mm (T3, valgt af Søren 14.12.2026)
   U1: { type: 'sump', flade: '#a6c6b2' },
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
 };

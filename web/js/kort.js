@@ -70,7 +70,8 @@ export function lavKort(atlas, symboler, opt, maal) {
 
   // symbolsæt (trin 12): ?saet=wuggy; standard (Janssonius) når intet er valgt
   const saetKode = SYMBOLSAET[opt.saet] && opt.saet !== 'janssonius' ? opt.saet : null;
-  const saet = aabentFarve(saetKode ? SYMBOLSAET[saetKode] : {}, opt.aabentStil);
+  const grundSaet = saetKode ? SYMBOLSAET[saetKode] : {};
+  const saet = aabentFarve(grundSaet, opt.aabentStil ?? grundSaet.aabentStil);
   const bySymbol = saet.by ?? BYSYMBOL;
   // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)
   const STIL = saet.farver ? { ...STANDARD_STIL, ...saet.farver } : STANDARD_STIL;
@@ -503,7 +504,7 @@ function flodPolygon(pkt) {
   return sti([...V, ...H.reverse()], true);
 }
 
-// Farvestil: åbent land som bløde farveflader (forslag ?aabentstil=M1–M3,S1–S2,U1–U2). Sættet får de valgte flader,
+// Farvestil: åbent land som bløde farveflader (standard i 2mt: M3, S2, U2; ?aabentstil=M1–M3,S1–S2,U1–U2 eller nej). Sættet får de valgte flader,
 // symboler og størrelser; typer uden symboler får kun fladen.
 function aabentFarve(saet, valg) {
   if (!saet.farver || !valg?.length) return saet;
