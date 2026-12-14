@@ -37,17 +37,19 @@ export function aabentLand(ctx, type, zoneAt) {
 
   // ---------- Marker: zone om byer + bånd langs floder nær byer ----------
   const marker = g.ny8(), bakke = g.ny8(), naerBy = g.ny8();
-  const ekstra = AABENT.flodMaksAfstand * AABENT.pxPrMil;
+  // udbredelse (?opdyrket=): markzonens radius, flodbåndets bredde og flodbåndets rækkevidde skaleres med samme tal
+  const ms = ctx.markSkala ?? AABENT.markSkala ?? 1;
+  const ekstra = AABENT.flodMaksAfstand * ms * AABENT.pxPrMil;
   const byer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt' &&
     b.x > K.x0 - ekstra && b.x < K.x1 + ekstra && b.y > K.y0 - ekstra && b.y < K.y1 + ekstra);
   const zone = g.ny8();
   for (const b of byer) {
     const [x, y] = P([b.x, b.y]);
-    const r = (AABENT.markRadius[b.stoerrelse ?? 1] ?? AABENT.markRadius[1]) * mil;
+    const r = (AABENT.markRadius[b.stoerrelse ?? 1] ?? AABENT.markRadius[1]) * ms * mil;
     g.disk(x, y, r, k => (zone[k] = 1));
-    g.disk(x, y, AABENT.flodMaksAfstand * mil, k => (naerBy[k] = 1));
+    g.disk(x, y, AABENT.flodMaksAfstand * ms * mil, k => (naerBy[k] = 1));
   }
-  const fb = AABENT.flodBaand * mil;
+  const fb = AABENT.flodBaand * ms * mil;
   for (const fl of ctx.floder) {
     for (let i = 0; i < fl.length; i++) {
       const [x, y] = fl[i];

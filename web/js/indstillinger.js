@@ -33,6 +33,7 @@ export const AABENT = {
   markRadius: { 4: 10, 3: 7, 2: 4, 1: 2 },   // markzone om by efter størrelse (mil)
   flodBaand: 2,                               // marker 2 mil på hver side af en flod ...
   flodMaksAfstand: 15,                        // ... højst 15 mil fra en by
+  markSkala: 1,                               // udbredelse af opdyrket land: alle tre afstande ovenfor ganges med dette tal (?opdyrket=)
   bakkeTaethed: 0.5,                          // marker på bakker: halv tæthed
   kratSkovkant: 3,                            // krat på åbent land op til 3 mil fra skovkanten
   kratBjergfod: 3,                            // og op til 3 mil fra foden af bakker, bjerge og højfjeld
