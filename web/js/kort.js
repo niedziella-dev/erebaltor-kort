@@ -73,7 +73,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const grundSaet = saetKode ? SYMBOLSAET[saetKode] : {};
   let saet = aabentFarve(grundSaet, opt.aabentStil ?? grundSaet.aabentStil);
   // forsøg: bjergkæder i farvestilen (?bjergstil=K1–K4)
-  const bjergStil = saet.farver ? BJERG_FARVE[opt.bjergStil] : null;
+  const bjergStil = saet.farver ? BJERG_FARVE[opt.bjergStil ?? saet.bjergStil] : null;
   if (bjergStil) saet = { ...saet, symboler: { ...saet.symboler, ...bjergStil.symboler }, maal: { ...saet.maal, ...Object.fromEntries(Object.entries(bjergStil.maal ?? {}).map(([t, m]) => [t, { ...saet.maal?.[t], ...m }])) }, kaede: bjergStil.kaede, lodret: bjergStil.lodret, kerneSym: bjergStil.kerneSym, udfyld: bjergStil.udfyld };
   const bySymbol = saet.by ?? BYSYMBOL;
   // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)

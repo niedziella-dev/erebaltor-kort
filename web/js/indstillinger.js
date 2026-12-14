@@ -99,6 +99,7 @@ export const TAETHED = {
 export const FELLES = {
   celle: 0.5,          // gitteropløsning i mm
   budgetFelt: 20,      // blækbudget-felt i mm (2 × 2 cm)
+  bynavnBjerg: 'side',   // bynavne lægges på den side af byen, hvor de dækker mindst bjerg (B, Søren 14.12.2026); ?bynavnbjerg=nu = gammel
   frizone: 0.8,        // fri afstand til navne, bysymboler og ankre
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
   // Floder i bjerge og højfjeld (Søren valgte B "smal kløft" 14.12.2026): kun bjergets fod skal holde fri af floden,
@@ -233,6 +234,7 @@ const tmt = (fil) => ({
     skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5, kerne: { afstand: 3.0, dybde: 10, fast: true } }, skovBakker: { bredde: [10, 12] },
   },
   aabent: false,
+  bjergStil: 'U1',   // uden "rugged grey 10" + huller i kæden fyldes, valgt af Søren 14.12.2026; ?bjergstil=K0 giver den gamle
   aabentStil: ['M3', 'S2', 'U2'],   // åbent land i farve: C (furer, græstuer, sumpstreger), valgt af Søren 14.12.2026; ?aabentstil=nej slår det fra
   praefiks: '2MT ',
   by: {
