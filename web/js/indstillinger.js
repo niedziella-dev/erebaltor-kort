@@ -104,6 +104,10 @@ export const SEJL = {
   kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
   kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
   fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten
+  afrundingMm: 0,        // knæk rundes af med en bue, der begynder op til så mange mm før knækket (0 = kun let glatning)
+  afrundingFri: 0.4,     // buen må komme ned til 0,4 × kystafstand fra kysten (ellers gøres den mindre)
+  krumning: 0,           // lange lige stræk bøjes svagt: midten flyttes denne andel af længden til siden (0 = lige)
+  krumningMinMm: 25,     // kun stræk længere end dette
   udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
   mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
   // Stregtyper til afprøvning (A–D); bredde og streg i mm

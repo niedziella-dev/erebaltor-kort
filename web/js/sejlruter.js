@@ -133,7 +133,9 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
     const celler = op.reverse().concat(ned);
     const pts = celler.map(k => [g.cx(k % nx), g.cy(Math.floor(k / nx))]);
     pts[0] = havne[e.a].px; pts[pts.length - 1] = havne[e.b].px;
-    const glat = chaikin(traek(pts, g, vand, D, D0 * cfg.fritVand), 3);
+    let lige = traek(pts, g, vand, D, D0 * cfg.fritVand);
+    if (cfg.krumning > 0) lige = krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, e.a * 31 + e.b);
+    const glat = chaikin(cfg.afrundingMm > 0 ? afrund(lige, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : lige, 3);
     ruter.push({ a: havne[e.a].id, b: havne[e.b].id, px: glat, laengde_px: laengde(glat), d: e.d });
   }
   return { havne, ruter, R };
@@ -169,6 +171,60 @@ function traek(pts, g, vand, D, fri) {
   }
   return ud;
 }
+// Afrunding: hvert knæk erstattes af en bue (kvadratisk Bézier), der starter op til R før knækket og slutter
+// op til R efter (højst halvdelen af hvert stræk). Hvis buen kommer for tæt på land, halveres R (op til 4 gange).
+function afrund(pts, R, g, vand, D, fri) {
+  if (pts.length < 3) return pts;
+  const dPaa = p => { const k = g.idx(p[0], p[1]); return k < 0 ? Infinity : vand[k] ? D[k] : -1; };
+  const ud = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = ud[ud.length - 1], b = pts[i], c = pts[i + 1];
+    const lab = Math.hypot(b[0] - a[0], b[1] - a[1]), lbc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (lab < 1e-6 || lbc < 1e-6) continue;
+    let bue = null;
+    for (let r = R, n = 0; n < 5 && !bue; r /= 2, n++) {
+      const t1 = Math.min(r, lab * 0.5), t2 = Math.min(r, lbc * (i === pts.length - 2 ? 0.9 : 0.5));
+      const p1 = [b[0] - (b[0] - a[0]) * t1 / lab, b[1] - (b[1] - a[1]) * t1 / lab];
+      const p2 = [b[0] + (c[0] - b[0]) * t2 / lbc, b[1] + (c[1] - b[1]) * t2 / lbc];
+      const m = Math.max(4, Math.ceil((t1 + t2) / 3)), kurve = [];
+      let ok = true;
+      for (let k = 0; k <= m; k++) {
+        const t = k / m, u = 1 - t;
+        const q = [u * u * p1[0] + 2 * u * t * b[0] + t * t * p2[0], u * u * p1[1] + 2 * u * t * b[1] + t * t * p2[1]];
+        const d = dPaa(q); if (d < 0 || d < Math.min(fri, dPaa(b))) { ok = false; break; }
+        kurve.push(q);
+      }
+      if (ok) bue = kurve;
+    }
+    if (bue) ud.push(...bue); else ud.push(b);
+  }
+  ud.push(pts[pts.length - 1]);
+  return ud;
+}
+
+// Krumning: lange lige stræk får et midtpunkt skubbet lidt til siden (andel k af længden), så linjen bliver
+// en svag bue som på håndtegnede kort. Siden vælges efter, hvor der er mest vand; ellers skiftes der.
+function krum(pts, k, minL, g, vand, D, fri, froe) {
+  const dPaa = p => { const q = g.idx(p[0], p[1]); return q < 0 ? Infinity : vand[q] ? D[q] : -1; };
+  const ud = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L >= minL) {
+      const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      let bedst = null;
+      for (const side of ((froe + i) % 2 ? [1, -1] : [-1, 1])) for (const f of [1, 0.6, 0.3]) {
+        const m = [mx + nx * side * k * L * f, my + ny * side * k * L * f];
+        // hele buen (to halvdele) skal holde sig fri af land
+        if (fri_linje(a, m, dPaa, fri, 1) && fri_linje(m, b, dPaa, fri, 1)) { bedst = m; break; }
+        if (bedst) break;
+      }
+      if (bedst) ud.push(bedst);
+    }
+    ud.push(b);
+  }
+  return ud;
+}
+
 function fri_linje(a, b, dPaa, krav, trin) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / trin));
   for (let s = 1; s < n; s++) {
