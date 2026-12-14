@@ -95,3 +95,30 @@ export const FELLES = {
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
   froe: 1,             // standardfrø
 };
+
+// Sejlruter (trin 04). Afstande i papir-mm, medmindre andet står.
+export const SEJL = {
+  mindsteBy: 2,          // havne = havnebyer og flodhavne af størrelse 2–4 (Søren 14.12.2026; før str. 3–4)
+  flodhavne: true,       // flodhavne (byer med flodhavn) får ruter fra flodens munding (ønsket af Søren 14.12.2026)
+  mundingMaksPx: 25,     // flodens ende må højst ligge så langt fra havet (scan-px), ellers er den ikke en munding
+  margenMm: 60,          // havne op til 60 mm uden for kortet tages med, så ruter kan løbe ud over kanten
+  cellePx: 1.5,          // gitter til vejsøgning (scan-px)
+  kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
+  kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
+  fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten
+  afrundingMm: 999,      // valgt 14.12.2026 (bløde kurver hele vejen); knæk rundes af med en bue, der begynder op til så mange mm før knækket (0 = kun let glatning)
+  afrundingFri: 0.4,     // buen må komme ned til 0,4 × kystafstand fra kysten (ellers gøres den mindre)
+  krumning: 0.1,         // valgt 14.12.2026 (tydelig bue); lange lige stræk bøjes svagt: midten flyttes denne andel af længden til siden (0 = lige)
+  krumningMinMm: 25,     // kun stræk længere end dette
+  udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
+  mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
+  // Stregtyper til afprøvning (A–D); bredde og streg i mm
+  stile: {
+    A: { navn: 'stiplet', bredde: 0.3, streg: '1.6 1.0', ender: 'butt' },
+    B: { navn: 'prikket', bredde: 0.45, streg: '0.01 1.1', ender: 'round' },
+    C: { navn: 'streg-prik', bredde: 0.3, streg: '2.2 0.8 0.01 0.8', ender: 'round' },
+    D: { navn: 'fin stiplet med skibe', bredde: 0.25, streg: '1.2 0.9', ender: 'butt', skibe: true },
+  },
+  standardStil: 'D',     // valgt af Søren 14.12.2026
+};
+SEJL.skib = { navne: ['Ship 001', 'Ship 002', 'Ship 005', 'Ship 006'], hoejde: 9, maks: 4, mindsteRute: 70, afstand: 70 };

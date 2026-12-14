@@ -3,6 +3,7 @@ import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 
 // Udsnit kan gives i adressen: ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin
 // Terræn: ?taethed=let|taet&froe=1 (frø), ?terraen=nej slår terrænsymboler fra, ?aabent=nej slår åbent land (marker, krat, steppe, sump) fra.
+// Sejlruter: ?sejlruter=A|B|C|D vælger stregtype (se SEJL.stile i indstillinger.js), ?sejlruter=nej slår dem fra, ?afrunding=15 (mm) runder knæk af, ?krumning=0.06 bøjer lange lige stræk, ?havne=3 begrænser til havne fra str. 3.
 // Atlas: ?atlas=<adresse>. Standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json.
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
@@ -44,7 +45,9 @@ async function main() {
   const t1 = performance.now();
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
-    terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
+    terraen: q.get('terraen') !== 'nej',
+    // sejlruter: ?sejlruter=A|B|C|D (stregtype) eller nej
+    sejlruter: q.get('sejlruter') === 'nej' ? false : { ...(q.has('sejlruter') ? { stil: q.get('sejlruter') } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } }, aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     // forsøg med marker: ?marker=Navn 001,Navn 002 (andre symboler, evt. &symboler=data/symboler-test.json), ?markerbredde=6,8, ?markerafstand=6 (mm)
     marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) } }, maal);
   const t2 = performance.now();
