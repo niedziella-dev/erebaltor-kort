@@ -19,12 +19,7 @@ export const SYMBOLER = {
     graes: ['Hill 006'],                                        // nærmeste: lave tuer
   },
   // Åbent land (trin 03)
-  marker: ['Vischer Hedge 003', 'Vischer Hedge 004', 'Vischer Hedge 008', 'Vischer Hedge 009', 'Vischer Hedge 010', 'Vischer Hedge 011'],  // Vischer 2.0 hegn (valgt 14.12.2026)
-  // hegn delt efter diagonalernes retning; med AABENT.retningPrBy vender alle hegn om en by samme vej
-  markerRetning: {
-    ned: ['Vischer Hedge 003', 'Vischer Hedge 004', 'Vischer Hedge 005', 'Vischer Hedge 006', 'Vischer Hedge 014'],    // \
-    op: ['Vischer Hedge 008', 'Vischer Hedge 009', 'Vischer Hedge 010', 'Vischer Hedge 011', 'Vischer Hedge 017', 'Vischer Hedge 019'],  // /
-  },
+  marker: ['Vischer Hedge 008', 'Vischer Hedge 009', 'Vischer Hedge 010', 'Vischer Hedge 011', 'Vischer Hedge 017', 'Vischer Hedge 019'],  // Vischer 2.0 hegn, kun retning / (valgt 14.12.2026)
   krat: ['Blaeu Scrub 001', 'Blaeu Scrub 002', 'Blaeu Scrub 003', 'Blaeu Scrub 004', 'Blaeu Scrub 005', 'Blaeu Scrub 006', 'Blaeu Scrub 007',
     'Blaeu Scrub 008', 'Blaeu Scrub 009', 'Blaeu Scrub 010', 'Blaeu Scrub 011', 'Blaeu Scrub 012', 'Blaeu Scrub 013', 'Blaeu Scrub 014', 'Blaeu Scrub 015'],  // Blaeu 2.1
   steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
@@ -44,7 +39,6 @@ export const AABENT = {
   steppeZoner: ['kobberhav', 'subtropisk'],   // steppe: resten af det åbne land i disse klimazoner
   zoneOpsl: 2,                                // klimazone slås op pr. 2 × 2 mm (hastighed)
   frirum: 0.3,                                // åbent land-symboler holder denne afstand (mm) til terræn og hinanden
-  retningPrBy: false,                         // marker: én hegnsretning pr. by (valgt fast ud fra byens id)
   kerne: 0.3,                                 // åbent land-symboler spærrer kun ± 30 % af bredden og 60 % af højden for hinanden
   streg: { marker: 0.05, steppe: 0.1, sump: 0.05 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge
 };
