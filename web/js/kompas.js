@@ -41,7 +41,7 @@ export function placerKompasOgMaalestok(ctx) {
 
   const ud = [];
   let roseOk = false, skalaOk = false;
-  const rose = S[KOMPAS.symbol];
+  const rose = S[ctx.rose ?? KOMPAS.symbol] ?? S[KOMPAS.symbol];
 
   // ---------- Kompasrose: det sted i havet, der er længst fra alt andet ----------
   if (rose && iHav) {
@@ -107,6 +107,7 @@ export function placerKompasOgMaalestok(ctx) {
 
 function tegnRose(sy, cx, cy, h, stil) {
   // symbolets anker er bund-midte; centreres lodret i boksen
+  if (sy.img) return `<image href="${sy.img}" x="${f2(cx - sy.w * h / 2)}" y="${f2(cy - h / 2)}" width="${f2(sy.w * h)}" height="${f2(h)}" preserveAspectRatio="none"/>`;
   return `<path transform="translate(${f2(cx)} ${f2(cy + h / 2)}) scale(${f2(h)})" fill="${stil.blaek}" fill-rule="evenodd" d="${sy.d}"/>`;
 }
 

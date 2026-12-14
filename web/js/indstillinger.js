@@ -158,3 +158,100 @@ export const MAALESTOK = {
   // Placering: tæt ved kortets kant i frit hav (Søren 14.12.2026). Er der ikke plads, kommer den i en kartusche.
 };
 export const KARTUSCHE = { margen: 5, rose: 22, ramme: [0.6, 0.25], rammeAfstand: 1.6 };
+
+// ---------- Symbolsæt (trin 12) ----------
+// Standard er Janssonius m.fl. (K.M. Alexander, CC0) som ovenfor. Et andet sæt vælges med ?saet=<navn> og lægger
+// sine egne symbolnavne, størrelser og bysymboler oven på standarden. Alt, der ikke står i sættet, er som standard
+// (fx kompasrose, anker, sabel, cypres, palme og akacie, som Wuggy ikke har).
+const raekke = (praefiks, numre) => [...numre].map(n => praefiks + n);
+const tal = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+export const SYMBOLSAET = {
+  janssonius: { navn: 'Janssonius (K.M. Alexander)' },
+  wuggy: {
+    navn: "Wuggy's Classic Cartography Set (prøve)",
+    fil: 'data/symboler-wuggy.json',
+    // CC BY 4.0: kreditlinjen skal stå på kortet, når sættet bruges
+    kredit: 'Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0',
+    symboler: {
+      hoejfjeld: [...raekke('Wuggy Mountain L', tal(0, 3)), ...raekke('Wuggy Mountain M', tal(0, 4))],
+      bjerge: raekke('Wuggy Mountain S', tal(0, 11)),
+      bakker: raekke('Wuggy Hill ', tal(0, 17)),
+      trae: {
+        loev: raekke('Wuggy Maple ', tal(0, 30)),
+        naale: raekke('Wuggy Pine ', tal(0, 35)),
+        graes: raekke('Wuggy Grass ', tal(0, 59)),
+        // cypres, akacie og palme: findes ikke i Wuggy, standardsymbolerne bruges
+      },
+      // marker: almindelige marker to gange + én med vindmølle og én med gård (ca. 1 ud af 9 har en bygning)
+      marker: [...raekke('Wuggy Field ', tal(0, 7)), ...raekke('Wuggy Field ', tal(0, 7)), 'Wuggy Field B0', 'Wuggy Field B4'],
+      krat: raekke('Wuggy Tall Grass ', tal(0, 19)),   // nødløsning: Wuggy har intet krat
+      steppe: raekke('Wuggy Grass Field ', tal(0, 10)),
+      sump: raekke('Wuggy Swamp ', tal(0, 41)),
+    },
+    // Symbolernes størrelse på papiret (mm), lagt oven på TAETHED (afstande og regler er uændrede).
+    // Wuggy er tegnet med tyk pensel og tegnes derfor mindre end Janssonius.
+    maal: {
+      hoejfjeld: { bredde: [14, 17] }, bjerge: { bredde: [10.5, 13] }, bakker: { bredde: [7, 9] },
+      skov: { hoejde: [2.3, 2.8] }, skovBakker: { bredde: [9, 11] },
+      marker: { bredde: [6, 8] }, krat: { bredde: [3.5, 4.5] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },
+    },
+    praefiks: 'Wuggy ',
+    ingenStreg: true,   // ingen ekstra streg om træer og åbent land (Wuggy-stregen er kraftig nok i sig selv)
+    by: {
+      '4h': { navne: raekke('Wuggy Castle ', tal(0, 7)), h: 7.5 },
+      '4l': { navne: raekke('Wuggy Castle ', tal(0, 7)), h: 7.5 },
+      '3': { navne: raekke('Wuggy Settlement ', tal(0, 7)), h: 5.5 },
+      '2': { navne: raekke('Wuggy House ', tal(0, 11)), h: 4 },
+    },
+    skibe: ['Wuggy Boat 1'],
+  },
+};
+
+// Farveudgave (trin 13): 2-Minute Tabletop "World Map Assets" (CC BY-NC 4.0, ikke til salg). Farvede rastersymboler,
+// farvet land og hav. ?saet=2mt (uden kant) og ?saet=2mt-kant (hvid klistermærke-kant). Marker, krat, steppe og sump
+// findes ikke i sættet og udelades; anker og sabel er K.M. Alexander-vektorer i blækfarven.
+const tmt = (fil) => ({
+  navn: fil.includes('kant') ? '2-Minute Tabletop, farve, hvid kant (prøve)' : '2-Minute Tabletop, farve (prøve)',
+  fil,
+  kredit: 'Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0',
+  kreditKma: 'anker og sabel: K.M. Alexander (CC0)',
+  symboler: {
+    hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 10)),
+    bjerge: raekke('2MT Mountain grey ', tal(1, 10)),
+    bakker: raekke('2MT Hill ', tal(1, 7)),
+    trae: {
+      loev: raekke('2MT Forest ', [1, 3, 6, 8, 9]),          // små løvskovsgrupper (de brede grupper ville kræve anden placering)
+      naale: raekke('2MT Forest pine ', [1, 2, 3, 4]),
+      cypres: ['2MT Forest pine 4', '2MT Forest 9'],         // ingen cypres i sættet: enkelt spidst træ og lille busk
+      akacie: ['2MT Tree small'],
+      palme: ['2MT Bamboo 2', '2MT Bamboo 3 1', '2MT Bamboo 3 2', '2MT Bamboo 3 3'],
+      graes: ['2MT Bamboo 4'],
+    },
+  },
+  maal: {
+    hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
+    skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5, kerne: { afstand: 3.0, dybde: 10, fast: true } }, skovBakker: { bredde: [10, 12] },
+  },
+  aabent: false,
+  praefiks: '2MT ',
+  by: {
+    '4h': { navne: raekke('2MT Settlement city ', [1, 2, 3]), h: 9 },
+    '4l': { navne: [...raekke('2MT Settlement city ', [1, 2, 3]), '2MT Settlement castle 1', '2MT Settlement castle 2'], h: 9 },
+    '3': { navne: raekke('2MT Settlement town ', [1, 2, 3, 4]), h: 7 },
+    '2': { navne: [...raekke('2MT Settlement building ', tal(1, 8)), '2MT Settlement village'], h: 5 },
+  },
+  skibe: ['2MT Ship 1', '2MT Ship 2'],
+  kompas: '2MT Compass Rose',
+  // farver (samlet her, så de er nemme at justere): lysegrønt land, blåligt hav, mørkebrun "blæk", blå floder
+  farver: {
+    papir: '#f4eedb',          // papiret uden for kortet og glorien om navne
+    land: '#dfe4b4',           // land uden terrænflade
+    hav: '#a8c8d2',            // hav
+    boelge: '#7a9fae',         // vandlinjer langs kysten
+    blaek: '#3a2b1e',          // kyst, grænser, navne, sejlruter, ramme
+    flodFarve: '#3f6f8c',      // floder
+    terraen: { bakker: '#cfd7a0', skov: '#b9cf94', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0' },   // atlassets terrænflader (tegnes i denne rækkefølge)
+  },
+});
+SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
+SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');

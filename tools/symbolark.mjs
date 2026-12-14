@@ -9,7 +9,7 @@ await page.goto(url);
 await page.waitForFunction(() => window.arkResultat, null, { timeout: 60000 });
 const r = await page.evaluate(async () => {
   const m = await import('./js/eksport.js'); const { PAPIR } = await import('./js/kort.js');
-  const u8 = await m.lavPNG(window.arkResultat.svg, PAPIR.A3L, 300);
+  const u8 = await m.lavPNG(window.arkResultat.svg, PAPIR[window.arkResultat.papir ?? 'A3L'], 300);
   let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   return { png: btoa(s), y: window.arkResultat.hoejde_brugt_mm, fejl: window.arkResultat.fejl };
 });
