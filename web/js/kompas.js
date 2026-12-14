@@ -49,8 +49,7 @@ export function placerKompasOgMaalestok(ctx) {
     const fri = g.ny8(); for (let k = 0; k < fri.length; k++) fri[k] = M[k] ? 0 : 1;
     const D = afstandsfelt(g, fri);
     let bk = -1; for (let k = 0; k < D.length; k++) if (bk < 0 || D[k] > D[bk]) bk = k;
-    // rosens omrids er en cirkel med liljen over: den skal kunne ligge i en cirkel med radius ca. 0,55 × højden
-    const h = Math.min(KOMPAS.hoejde[1], D[bk] / 0.55);
+    const h = Math.min(KOMPAS.hoejde[1], D[bk] / KOMPAS.radius);
     if (bk >= 0 && h >= KOMPAS.hoejde[0]) {
       const cx = g.cx(bk % g.nx), cy = g.cy(Math.floor(bk / g.nx));
       ud.push(tegnRose(rose, cx, cy, h, stil));

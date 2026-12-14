@@ -125,7 +125,8 @@ SEJL.skib = { navne: ['Ship 001', 'Ship 002', 'Ship 005', 'Ship 006'], hoejde: 9
 
 // Kompasrose og målestok (trin 05, valgt af Søren 14.12.2026). Mål i papir-mm.
 export const KOMPAS = {
-  symbol: 'Kompasrose',  // Van der Aa 2.0 (CC0), drejet så liljen peger mod nord; kun én pr. kort, ingen vindstreger
+  symbol: 'Kompasrose',  // de Fer 2.0 med "Nord" (CC0, rose E, valgt 14.12.2026); kun én pr. kort, ingen vindstreger
+  radius: 0.62,          // rosen (med "Nord" over) skal kunne ligge i en cirkel med denne radius × højden
   hoejde: [24, 40],      // rosens højde: så stor som der er plads til i det frie hav, men inden for dette spænd
   kystFri: 5.5,          // fri afstand til land (uden for vandlinjerne ved 5,2 mm)
   kantFri: 4,            // fri afstand til kortets ramme

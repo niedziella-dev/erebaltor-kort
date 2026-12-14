@@ -1,6 +1,6 @@
 """Vektoriserer udvalgte K.M. Alexander-PNG'er (CC0) til SVG-stier.
 
-Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json <blaeu-mappe> <de-fer-mappe> <popple-mappe> <vischer-mappe> <van-der-aa-mappe>
+Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json <blaeu-mappe> <de-fer-mappe> <popple-mappe> <vischer-mappe>
 
 Hvert symbol gemmes som én SVG-sti (fill-rule evenodd) i et koordinatsystem,
 hvor højden er 1 enhed, x=0 er symbolets midte og y=0 er bunden (anker = bund-midte).
@@ -66,7 +66,7 @@ def trace(path, silhuet=False, maks_px=None, drej=0):
     return res
 
 
-def main(jans, hom, out, blaeu, defer, popple, vischer, vanderaa):
+def main(jans, hom, out, blaeu, defer, popple, vischer):
     S = os.path.join(jans, 'Settlements')
     N = os.path.join(jans, 'Nautical Marks', 'Anchorages')
     res = {}
@@ -106,12 +106,12 @@ def main(jans, hom, out, blaeu, defer, popple, vischer, vanderaa):
     # Sejlruter (trin 04): europæiske skibe fra Janssonius (003/004 er dsjunker og er udeladt)
     for n in [1, 2, 5, 6]:
         res[f'Ship {n:03d}'] = trace(os.path.join(jans, 'Cartouches', 'Ships', f'Ship {n:03d}.png'), silhuet=True, maks_px=300)
-    # Kompasrose (trin 05, valgt 14.12.2026): Van der Aa. Tegnet skråt i pakken; drejet 65° med uret, så liljen peger mod nord.
-    res['Kompasrose'] = trace(os.path.join(vanderaa, 'Cartouches', 'Compass.png'), drej=-65)
-    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0 og Van der Aa 2.0 PNG-pakker (CC0)',
+    # Kompasrose (trin 05): de Fer med "Nord" (Søren valgte E 14.12.2026 i stedet for Van der Aa)
+    res['Kompasrose'] = trace(os.path.join(defer, 'Map Elements', 'Elements', 'Compass.png'))
+    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1 og Vischer 2.0 PNG-pakker (CC0)',
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd'}
     json.dump({'meta': meta, 'symboler': res}, open(out, 'w'), separators=(',', ':'))
     print(len(res), 'symboler,', os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__':
-    main(*sys.argv[1:9])
+    main(*sys.argv[1:8])
