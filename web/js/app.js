@@ -4,6 +4,7 @@ import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 // Udsnit kan gives i adressen: ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin
 // Terræn: ?taethed=let|taet&froe=1 (frø), ?terraen=nej slår terrænsymboler fra, ?aabent=nej slår åbent land (marker, krat, steppe, sump) fra.
 // Sejlruter: ?sejlruter=A|B|C|D vælger stregtype (se SEJL.stile i indstillinger.js), ?sejlruter=nej slår dem fra, ?afrunding=15 (mm) runder knæk af, ?krumning=0.06 bøjer lange lige stræk, ?havne=3 begrænser til havne fra str. 3.
+// Veje (forsøg, standard ingen): ?veje=hoved|fuld, ?vejstil=V1..V4 (hovedveje), ?stikstil=V1..V4 (stikveje til små byer).
 // Atlas: ?atlas=<adresse>. Standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json.
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
@@ -46,6 +47,7 @@ async function main() {
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
     terraen: q.get('terraen') !== 'nej',
+    veje: ['hoved', 'fuld'].includes(q.get('veje')) ? { net: q.get('veje'), ...(q.has('vejstil') ? { stil: q.get('vejstil') } : {}), ...(q.has('stikstil') ? { stikStil: q.get('stikstil') } : {}) } : undefined,
     // kompasrose og målestok: ?kompas=nej slår dem fra, ?kompas=kartusche lægger dem i kartuschen
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     // sejlruter: ?sejlruter=A|B|C|D (stregtype) eller nej

@@ -1,7 +1,8 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter } from './geometri.js';
 import { lavTerraen } from './terraen.js';
-import { FELLES, SEJL } from './indstillinger.js';
+import { FELLES, SEJL, VEJE } from './indstillinger.js';
+import { beregnVeje, tegnVeje } from './veje.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
@@ -104,6 +105,18 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
   lag.push(`<g id="vandlinjer" clip-path="url(#vand)">${bl.join('')}</g>`);
   const ruterPlads = lag.push('') - 1;   // sejlruter (udfyldes efter byerne)
+
+  // ---------- Veje (forsøg; under floderne, så floden løber hen over vejen ved et vadested) ----------
+  let vejLinjer = [];
+  const vOpt = opt.veje ?? (VEJE.standard || null);
+  if (vOpt && vOpt.net) {
+    const res = beregnVeje({ atlas, U, s, net: vOpt.net, opt: vOpt.beregning });
+    const stil = VEJE.stile[vOpt.stil ?? VEJE.standardStil], stikStil = VEJE.stile[vOpt.stikStil ?? VEJE.standardStikStil];
+    const t = tegnVeje(res, { P, felt, stil, stikStil, blaek: STIL.blaek, papir: STIL.papir });
+    lag.push(`<g id="veje" clip-path="url(#land)">${t.svg}</g>`);
+    vejLinjer = t.linjer;
+    stat.veje = { ...res.stat, stil: stil.navn, stikstil: stikStil.navn };
+  }
 
   // ---------- Floder ----------
   const kystGitter = new PunktGitter(10);
@@ -314,7 +327,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '';
   if (opt.terraen !== false) {
-    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter, veje: vejLinjer,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;

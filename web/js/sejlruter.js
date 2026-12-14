@@ -15,7 +15,7 @@ import { SEJL } from './indstillinger.js';
 const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
 /** Mindste binære hob på (prioritet, celle). */
-class Hob {
+export class Hob {
   constructor() { this.p = []; this.k = []; }
   get size() { return this.p.length; }
   push(p, k) {
