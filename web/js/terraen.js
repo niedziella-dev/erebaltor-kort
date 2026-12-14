@@ -135,6 +135,7 @@ export function lavTerraen(ctx) {
   // ---------- 5. Placering ----------
   const placeret = [];
   const skovBakkeBokse = [];   // bakker i skov: træer holder fri af dem (hvis friTraeer)
+  const lodretPkt = [];        // lodrette bjerge (saet.lodret): holdes fra hinanden
   const stat = { taethed: ctx.taethed, froe, antal: {}, kaeder: [] };
   for (const navn of RAEKKEFOELGE) {
     const sb = navn === 'skovbakker', aaben = AABNE.has(navn);
@@ -186,6 +187,13 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYM.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
+      if (saet.lodret && BJERGTYPER.has(navn) && !sb) {
+        // lodrette bjerge må ikke stå samlet: inden for afstanden vælges kun blandt de øvrige
+        const L = saet.lodret, a2 = L.afstand * L.afstand;
+        const liste0 = SYM[navn], naer = lodretPkt.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < a2);
+        const l = naer ? liste0.filter(n => !L.symboler.includes(n)) : liste0;
+        return { sym: l[Math.floor(R() * l.length)] };
+      }
       liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYM[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
@@ -217,6 +225,7 @@ export function lavTerraen(ctx) {
       const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
       const p = [x, y]; pkt.push(p);
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
+      if (saet.lodret?.symboler.includes(valg.sym)) lodretPkt.push(p);
       placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn),
         fast: !!kerne?.fast });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
       if (sb) skovBakkeBokse.push(boks);

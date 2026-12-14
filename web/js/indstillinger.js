@@ -294,7 +294,15 @@ export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // flad
 //   K4: som K3, og kædens ryg får den lange vandrette kæde ("Mountain range, horizontal")
 const GRUPPER = ['2MT Mountain range grey 1', '2MT Mountain range grey 2', '2MT Mountain range grey 1', '2MT Mountain range grey 2',
   ...raekke('2MT Mountain rugged grey ', tal(1, 10))];   // ca. halvdelen grupper, halvdelen enkelte takkede bjerge
+// L1–L2 (14.12.2026): Søren beholder K0 (tæt kerne), men vil have færre af de meget lodrette bjerge (især samlet).
+//   L1: lodrette bjerge (rugged 9/10, grey 4) vælges 1/3 så ofte · L2: som L1, og to lodrette bjerge står aldrig
+//   inden for 25 mm af hinanden. (En højdegrænse blev afprøvet og fravalgt: smallere symboler passer ind oftere.)
+const LODRET = ['2MT Mountain rugged grey 9', '2MT Mountain rugged grey 10', '2MT Mountain grey 4'];
+const vaegt = (navne) => navne.flatMap(n => LODRET.includes(n) ? [n] : [n, n, n]);
+const L_SYM = { hoejfjeld: vaegt(raekke('2MT Mountain rugged grey ', tal(1, 10))), bjerge: vaegt(raekke('2MT Mountain grey ', tal(1, 10))) };
 export const BJERG_FARVE = {
+  L1: { symboler: L_SYM },
+  L2: { symboler: L_SYM, lodret: { symboler: LODRET, afstand: 25 } },
   K1: { kerne: false },
   K2: { kerne: false, faktor: 0.7 },
   K3: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } } },
