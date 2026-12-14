@@ -34,7 +34,8 @@ function afstand(froe, W, H) {
 
 /**
  * @param pal  palet fra FARVEPALETTER
- * @param c    { felt, kystD, graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}], boelger, boelgeBredde }
+ * @param c    { felt, kystD, soeD (søernes ringe), graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}],
+ *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, krat} på g, fra terrænet), traer ([{p, naal}]) }
  * @returns    { svg: <image> der dækker feltet, stat }
  */
 export function farveLag(pal, c) {
@@ -109,8 +110,35 @@ export function farveLag(pal, c) {
     if (!c.terraenD[type]) continue;
     const [cv] = laerred(); const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fill(new Path2D(c.terraenD[type]));
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.drawImage(cv, 0, 0);
-    terr.push({ a: alfa(bl), t: gennem(farve), styrke });
+    terr.push({ a: alfa(bl), t: gennem(farve), styrke, type });
   }
+
+  // åbent land fra terrænets masker (0,5 mm-gitter), blødt skaleret op
+  const aaben = [];
+  for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
+    const M = c.masker?.[type]; if (!M || !c.g) continue;
+    const g = c.g, m = document.createElement('canvas'); m.width = g.nx; m.height = g.ny;
+    const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny); let ant = 0;
+    for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4 + 3] = 255; ant++; }
+    if (!ant) continue;
+    mc.putImageData(id, 0, 0);
+    const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.imageSmoothingEnabled = true;
+    bl.drawImage(m, 0, 0, g.nx * g.c * k, g.ny * g.c * k);
+    aaben.push({ a: alfa(bl), t: gennem(farve), styrke });
+  }
+  // nåleskov: andelen af nåletræer omkring hvert punkt blander skovfarven mellem løv- og nåleskov
+  let naal = null;
+  if (pal.naaleskov && c.traer?.length) {
+    const prik = (hvilke) => { const [, x] = laerred(); x.fillStyle = '#000'; for (const t of hvilke) { x.beginPath(); x.arc(t.p[0], t.p[1], 1.2, 0, 2 * Math.PI); x.fill(); }
+      const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${3 * k}px)`; bl.drawImage(x.canvas, 0, 0); return alfa(bl); };
+    const an = prik(c.traer.filter(t => t.naal)), al = prik(c.traer.filter(t => !t.naal));
+    naal = new Float32Array(N); for (let i = 0; i < N; i++) naal[i] = an[i] + al[i] ? an[i] / (an[i] + al[i]) : 0;
+  }
+  const naalT = pal.naaleskov ? gennem(pal.naaleskov) : null;
+  // søer
+  let soe = null;
+  if (c.soeD) { const [, sx] = laerred(); sx.fillStyle = '#000'; sx.fill(new Path2D(c.soeD), 'evenodd'); soe = alfa(sx); }
+  const soeT = pal.soe ? gennem(pal.soe) : null;
 
   // vandlinjer langs kysten (ringe) i rasteret, så havets farve ikke dækker dem
   const [, rx] = laerred(); rx.lineJoin = 'round'; const kystSti = new Path2D(c.kystD);
@@ -133,9 +161,14 @@ export function farveLag(pal, c) {
       const t = regT[farveNr.get(enhed[lab[i]]) ?? 0];
       const d = dLand[i] / k;
       laeg(Math.max(R.flade, R.kant * Math.pow(Math.max(0, 1 - d / R.bredde), R.fald)), t);
-      for (const tr of terr) laeg(tr.a[i] / 255 * tr.styrke, tr.t);
+      for (const ab of aaben) laeg(ab.a[i] / 255 * ab.styrke, ab.t);
+      for (const tr of terr) {
+        let t = tr.t;
+        if (tr.type === 'skov' && naal && naal[i] > 0) { const f = naal[i]; t = [0, 1, 2].map(j => tr.t[j] * (1 - f) + naalT[j] * f); }
+        laeg(tr.a[i] / 255 * tr.styrke, t);
+      }
     } else {
-      if (hv) { const d = dHav[i] / k; laeg(hv.flade + hv.kyst * Math.pow(Math.max(0, 1 - d / hv.bredde), 1.6), havT); }
+      if (hv) { const d = dHav[i] / k; laeg(hv.flade + hv.kyst * Math.pow(Math.max(0, 1 - d / hv.bredde), 1.6), soeT && soe && soe[i] > 127 ? soeT : havT); }
       if (ring[i]) { const a = ring[i] / 255; for (let j = 0; j < 3; j++) T[j] *= 1 - a * (1 - ringT[j]); }
     }
     o[i * 4] = p[0] * T[0]; o[i * 4 + 1] = p[1] * T[1]; o[i * 4 + 2] = p[2] * T[2]; o[i * 4 + 3] = 255;

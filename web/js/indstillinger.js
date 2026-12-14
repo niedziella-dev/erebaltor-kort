@@ -331,6 +331,7 @@ export const BJERG_FARVE = {
 //   hav:      flade = styrke på åbent hav, kyst = ekstra styrke ved kysten (negativ: lysere ved kysten), bredde (mm)
 //   terraen:  [farve, styrke] pr. terrænflade fra atlasset, blødt afrundet (blur mm)
 //   by:       udfyldning af bysymbolerne (ellers papirfarve)
+//   aaben:    [farve, styrke] for marker/steppe/sump/krat (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
 export const FARVEPALETTER = {
@@ -363,6 +364,10 @@ export const FARVEPALETTER = {
     hav: { farve: ['#557bc6', HVID], flade: 0.9, kyst: -0.8, bredde: 3 },
     terraen: { bakker: [['#7a8030', HVID], 0.7], skov: [['#5c7442', HVID], 0.85], bjerge: [['#a8896a', HVID], 0.85], hoejfjeld: [['#b9a184', HVID], 0.9] }, blur: 0.6,
     by: ['#c9b9a0', HVID], flod: '#4d6fb0', graense: '#8c2a1e',
+    // signaturforklaringen: odlad mark #e0b233, stäpp #d99227, träsk #493b2f (lysnet, så sumpstregerne kan ses), sjö #7999d7,
+    // barrskog #161c20 (lysnet og gjort grønnere som løvskoven, ellers forsvinder de sorte træer)
+    aaben: { marker: [['#e0b233', HVID], 0.85], steppe: [['#d99227', HVID], 0.8], sump: [['#7a6a55', HVID], 0.85] },
+    naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
   },
 };
 export const FARVELAG = { pxPrMm: 6, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };

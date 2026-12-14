@@ -191,14 +191,15 @@ export function lavKort(atlas, symboler, opt, maal) {
     for (const st of klipLinje(l.punkter, K)) (gr[l.niveau] ?? gr[2]).push(sti(chaikin(st.map(P), 2)));
   }
   stat.graenser = gr[1].length + gr[2].length;
+  let farveCtx = null;   // farvepalet: males efter terrænet (bruger dets masker for marker/steppe/sump og træsorterne)
   if (pal) {
     const fl = (T.terraen?.flader ?? []).filter(f => f.til == null && pal.terraen?.[f.type] && overlapper(bbox(f.punkter), K));
     const terraenD = {};
     for (const f of fl) { const pg = klipPolygon(f.punkter, K); if (pg.length >= 3) terraenD[f.type] = (terraenD[f.type] ?? '') + sti(pg.map(P), true); }
     const froe = (T.politisk?.froe ?? []).filter(f => f.til == null).map(f => ({ enhed: f.enhed_id, p: P(f.punkt) }));
     const byP = (atlas.byer?.byer ?? []).filter(b => b.x != null).map(b => ({ land: b.land_id, p: P([b.x, b.y]) }));
-    const fl2 = farveLag(pal, { felt, kystD, graenseD: gr[1].join('') + gr[2].join(''), terraenD, froe, byer: byP, boelger: STIL.boelger, boelgeBredde: STIL.boelgeBredde });
-    lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
+    const soeD = synlige.filter(v => v.r.type === 'vand').map(v => sti(v.mm, true)).join('');
+    farveCtx = { felt, kystD, soeD, graenseD: gr[1].join('') + gr[2].join(''), terraenD, froe, byer: byP, boelger: STIL.boelger, boelgeBredde: STIL.boelgeBredde, g };
   }
   lag.push(`<g id="graenser" clip-path="url(#land)" fill="none" stroke="${STIL.graenseFarve ?? STIL.blaek}" stroke-linecap="round">` +
     [2, 1].map(n => gr[n].length ? `<path d="${gr[n].join('')}" stroke-width="${STIL.graense[n].w}" stroke-dasharray="${STIL.graense[n].dash}"/>` : '').join('') + `</g>`);
@@ -462,11 +463,11 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.titeltekst = titel;
 
   // ---------- Terræn ----------
-  let terraenDefs = '';
+  let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
-    terraenDefs = t.defs;
+    terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
@@ -478,6 +479,13 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
 
   if (terraenDefs || rasterDefs.size) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}</defs>`;
+  // ---------- Farvelag (palet) ----------
+  if (pal && farveCtx) {
+    const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer });
+    lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
+  }
+
   // ---------- Ramme og kolofon ----------
   const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? `${esc(saet.kredit)} · ${esc(saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)')}` : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
