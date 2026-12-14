@@ -36,7 +36,7 @@ async function main() {
     raekke('Marker (opdyrket)', `bredde ${m(t.marker.bredde)} · Vischer Hedgerowed Fields${st(AABENT.streg.marker)}`, SYMBOLER.marker, t.marker, AABENT.streg.marker);
     raekke('Krat', `bredde ${m(t.krat.bredde)} · Blaeu Scrub`, SYMBOLER.krat, t.krat, AABENT.streg.krat);
     raekke('Steppe', `bredde ${m(t.steppe.bredde)} · Popple Scrub (spredt græs)${st(AABENT.streg.steppe)}`, SYMBOLER.steppe, t.steppe, AABENT.streg.steppe);
-    raekke('Sump', `bredde ${m(t.sump.bredde)} · Popple Swamps${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);
+    raekke('Sump', `bredde ${m(t.sump.bredde)} · Harrewyn Marshland${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);
   } else {
   raekke('Højfjeld', `bredde ${m(c.hoejfjeld.bredde)}`, SYMBOLER.hoejfjeld, c.hoejfjeld);
   raekke('Bjerge', `bredde ${m(c.bjerge.bredde)}`, SYMBOLER.bjerge, c.bjerge);
