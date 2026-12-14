@@ -6,7 +6,7 @@
 //   Udsnit:  ?x0&y0&x1&y1 (scan-px) eller ?land=<id> (landets udstrækning beregnes)
 //   Titel:   &titel=…  &undertitel=…  &titelpos=x,y (scan-px, når titlen er flyttet)
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
-//   Symbolsæt: &saet=wuggy (standard: Janssonius)
+//   Symbolsæt: &saet=wuggy (standard: Janssonius)   Farver: &farve=A|B|C|ereb (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 //   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
@@ -16,7 +16,7 @@
 import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
-import { TAETHED, AABENT, SYMBOLSAET } from './indstillinger.js';
+import { TAETHED, AABENT, SYMBOLSAET, FARVEPALETTER } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
@@ -152,7 +152,7 @@ function kortValg() {
   const o = {
     ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
     titelPos: q.has('titelpos') ? q.get('titelpos').split(',').map(Number) : undefined,
-    saet: saetKode(), aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
+    saet: saetKode(), farve: FARVEPALETTER[q.get('farve')] ? q.get('farve') : undefined, aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
@@ -247,6 +247,7 @@ function opdaterVaerktoej() {
   $('sejlstil').value = ['A', 'B', 'C', 'D'].includes(q.get('sejlruter')) ? q.get('sejlruter') : 'D';
   $('flodbjerg').value = q.get('flodbjerg') ?? 'B';
   $('symbolsaet').value = saetKode();
+  $('farvepalet').value = FARVEPALETTER[q.get('farve')] ? q.get('farve') : '';
   $('bakkekerne').checked = q.get('bakkekerne') === 'ja';
   $('froe').value = num('froe', 1);
 }
@@ -313,6 +314,7 @@ function knapper() {
   $('medKartusche').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? 'kartusche' : null)));
   $('sejlstil').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.value, 'D')));
   $('symbolsaet').addEventListener('change', e => aendr(() => saet('saet', e.target.value, 'janssonius')));
+  $('farvepalet').addEventListener('change', e => aendr(() => saet('farve', e.target.value, '')));
   $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
   $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.checked ? 'ja' : null)));
   $('froe').addEventListener('change', e => aendr(() => saet('froe', Math.max(1, Math.round(Number(e.target.value) || 1)), 1)));

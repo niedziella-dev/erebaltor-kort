@@ -320,3 +320,55 @@ export const BJERG_FARVE = {
   K4: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } },
     kaede: { hoejfjeld: { symboler: ['2MT Mountain range horizontal grey'], bredde: [22, 28], afstandFaktor: 1.2 }, bjerge: { symboler: ['2MT Mountain range horizontal grey'], bredde: [20, 25], afstandFaktor: 1.2 } } },
 };
+
+// ---------- Farvepaletter (trin 17, 14.12.2026): &farve=A|B|C|ereb – virker på alle symbolsæt ----------
+// Farverne er målt på scanninger (rapporter/17-historiske-farvepaletter-research.md). Hver farve står som [farve, papir]:
+// den målte farve og papirfarven på samme scanning. Forholdet farve/papir bruges som vaskens gennemskinnelighed,
+// så scannerens hvidbalance ikke flytter farven, når den lægges på vores papir.
+// type 'vask' = gennemsigtig vandfarve (lagene ganges sammen) · 'daek' = dækfarve (det øverste lag erstatter det under).
+//   regioner: 4 farver; naboområder (adskilt af grænser) får aldrig samme farve.
+//   region:   kant = styrke ved grænsen/kysten, bredde = båndets bredde (mm), fald = hvor hurtigt det toner ud, flade = styrke inde i landet
+//   hav:      flade = styrke på åbent hav, kyst = ekstra styrke ved kysten (negativ: lysere ved kysten), bredde (mm)
+//   terraen:  [farve, styrke] pr. terrænflade fra atlasset, blødt afrundet (blur mm)
+//   by:       udfyldning af bysymbolerne (ellers papirfarve)
+//   aaben:    [farve, styrke] for marker/steppe/sump/krat (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
+//   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
+const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
+export const FARVEPALETTER = {
+  A: {
+    navn: 'A: Blaeu-kontur (1630–1670)', type: 'vask', papir: '#ede1c5', blaek: '#1e1812', glorie: 0.6,
+    regioner: [['#e3c267', SCOT], ['#cd9a95', SCOT], ['#a0b595', SCOT], ['#c67961', SCOT]],
+    region: { kant: 1.0, bredde: 4.0, fald: 1.4, flade: 0.05 },
+  },
+  B: {
+    navn: 'B: Ortelius-fuldfarve (1570–1600)', type: 'vask', papir: '#efe1c3', blaek: '#1e1812', glorie: 0.6,
+    regioner: [['#d8c06e', TURC], ['#afbf88', MERC], ['#e29665', MERC], ['#c38760', ERYN]],
+    region: { kant: 1.0, bredde: 2.0, fald: 1.0, flade: 0.55 },
+    hav: { farve: ['#8b969a', TURC], flade: 0.6, kyst: 0.35, bredde: 5 },
+    terraen: { skov: [['#768853', MERC], 0.35], bjerge: [['#ae704a', ERYN], 0.45], hoejfjeld: [['#ae704a', ERYN], 0.6] }, blur: 1.0,
+    by: ['#c95343', MERC],
+  },
+  C: {
+    navn: 'C: Van Santen-luksus (1660–1700)', type: 'vask', papir: '#ebdcc6', blaek: '#1e1812', glorie: 0.6,
+    regioner: [['#d4c290', LANG], ['#cca9b1', VDHT], ['#c2bb87', THUR], ['#b87474', THUR]],
+    region: { kant: 0.9, bredde: 2.6, fald: 1.6, flade: 0 },
+    hav: { farve: ['#97afbd', LANG], flade: 0.45, kyst: 0.55, bredde: 7 },
+    terraen: { bakker: [['#c7c896', LANG], 0.9], skov: [['#7b9674', LANG], 0.55], bjerge: [['#d8b481', LANG], 0.85], hoejfjeld: [['#ad7f51', LANG], 0.55] }, blur: 1.0,
+    by: ['#b5503c', LANG],
+  },
+  // Erebaltors eget oversigtskort (Äventyrsspels Erebaltor, gouache), målt på Sørens scanning 14.12.2026.
+  ereb: {
+    navn: 'Ereb: det oprindelige Erebaltor-kort', type: 'daek', papir: '#eeeadb', blaek: '#1c1d19', glorie: 0.45,
+    regioner: [['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID]],
+    region: { kant: 0, bredde: 1, fald: 1, flade: 0.8 },
+    hav: { farve: ['#557bc6', HVID], flade: 0.9, kyst: -0.8, bredde: 3 },
+    terraen: { bakker: [['#7a8030', HVID], 0.7], skov: [['#5c7442', HVID], 0.85], bjerge: [['#a8896a', HVID], 0.85], hoejfjeld: [['#b9a184', HVID], 0.9] }, blur: 0.6,
+    by: ['#c9b9a0', HVID], flod: '#4d6fb0', graense: '#8c2a1e',
+    // signaturforklaringen: odlad mark #e0b233, stäpp #d99227, träsk #493b2f (lysnet, så sumpstregerne kan ses), sjö #7999d7,
+    // barrskog #161c20 (lysnet og gjort grønnere som løvskoven, ellers forsvinder de sorte træer)
+    // steppe (stäpp #d99227) får landets grønne farve (Søren 14.12.2026): kun markerne skiller sig ud
+    aaben: { marker: [['#e0b233', HVID], 0.85], sump: [['#7a6a55', HVID], 0.85] },
+    naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
+  },
+};
+export const FARVELAG = { pxPrMm: 6, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };

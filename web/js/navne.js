@@ -241,7 +241,7 @@ export function navnSvg(id, m, stil, c, vinkel, farver, esc, glorie = 0.8) {
   const y = f2(m.fs * 0.3);
   const glo = dele.map(g => `<text x="${f2(g.x)}" y="${y}">${esc(g.c)}</text>`).join('');
   return `<g class="kortnavn" data-id="${esc(id)}" transform="translate(${f2(c[0])} ${f2(c[1])})${vinkel ? ` rotate(${f2(vinkel)})` : ''}" ${a}>` +
-    `<g fill="none" stroke="${farver.papir}" stroke-width="${glorie}" stroke-linejoin="round">${glo}</g><g fill="${farver.blaek}">${glo}</g></g>`;
+    `<g fill="none" stroke="${farver.papir}"${farver.glorieOpacitet != null ? ` stroke-opacity="${farver.glorieOpacitet}"` : ''} stroke-width="${glorie}" stroke-linejoin="round">${glo}</g><g fill="${farver.blaek}">${glo}</g></g>`;
 }
 
 /**

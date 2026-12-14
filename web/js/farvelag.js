@@ -1,0 +1,182 @@
+// Farvepaletter (trin 17): kortet farvelægges som et håndkoloreret kobberstik. Farven males som ét rasterbillede under
+// stregerne: regioner (land skåret op langs grænserne) med bånd, der toner ud fra grænser og kyst, hav, terrænflader
+// og vandlinjerne langs kysten. Kræver en browser (canvas).
+import { FARVELAG } from './indstillinger.js';
+import { hash } from './geometri.js';
+
+const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+/** Gennemskinnelighed (0–1 pr. kanal) for en farve målt på et kort med papirfarven ref. */
+const gennem = ([farve, ref]) => { const a = rgb(farve), b = rgb(ref); return a.map((v, i) => Math.min(1, v / b[i])); };
+
+/** Farven, som en vask giver på paletpapiret (til bysymboler og lignende). */
+export function vaskFarve(pal, f) { const t = gennem(f), p = rgb(pal.papir); return hex(p.map((v, i) => v * t[i])); }
+
+/** Kvadreret euklidisk afstand (Felzenszwalb & Huttenlocher) til nærmeste frø, i pixels. */
+function afstand(froe, W, H) {
+  const INF = 1e20, d = new Float32Array(W * H);
+  for (let i = 0; i < d.length; i++) d[i] = froe[i] ? 0 : INF;
+  const n = Math.max(W, H), f = new Float64Array(n), z = new Float64Array(n + 1), v = new Int32Array(n), ud = new Float64Array(n);
+  const en = (len) => {
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < len; q++) {
+      let s;
+      do { const r = v[k]; s = ((f[q] + q * q) - (f[r] + r * r)) / (2 * q - 2 * r); } while (s <= z[k] && --k >= 0);
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const r = v[k]; ud[q] = (q - r) * (q - r) + f[r]; }
+  };
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) f[y] = d[y * W + x]; en(H); for (let y = 0; y < H; y++) d[y * W + x] = ud[y]; }
+  for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) f[x] = d[o + x]; en(W); for (let x = 0; x < W; x++) d[o + x] = Math.sqrt(ud[x]); }
+  return d;
+}
+
+/**
+ * @param pal  palet fra FARVEPALETTER
+ * @param c    { felt, kystD, soeD (søernes ringe), graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}],
+ *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, krat} på g, fra terrænet), traer ([{p, naal}]) }
+ * @returns    { svg: <image> der dækker feltet, stat }
+ */
+export function farveLag(pal, c) {
+  if (typeof document === 'undefined') return { svg: '', stat: null };
+  const k = FARVELAG.pxPrMm, { felt } = c;
+  const W = Math.round((felt.x1 - felt.x0) * k), H = Math.round((felt.y1 - felt.y0) * k), N = W * H;
+  const laerred = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, -felt.x0 * k, -felt.y0 * k); return [cv, x]; };
+  const alfa = (x) => { const d = x.getImageData(0, 0, W, H).data, a = new Uint8Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + 3]; return a; };
+
+  // land og grænser
+  const [, lx] = laerred(); lx.fillStyle = '#000'; lx.fill(new Path2D(c.kystD), 'evenodd');
+  const landA = alfa(lx), land = new Uint8Array(N); for (let i = 0; i < N; i++) land[i] = landA[i] > 127;
+  const [, bx] = laerred(); bx.strokeStyle = '#000'; bx.lineWidth = FARVELAG.grBarriere; bx.lineCap = 'round'; bx.lineJoin = 'round';
+  if (c.graenseD) bx.stroke(new Path2D(c.graenseD));
+  const bar = alfa(bx);
+
+  // regioner: sammenhængende land mellem grænserne (4-naboskab)
+  const lab = new Int32Array(N); let n = 0; const areal = [0], stak = new Int32Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!land[i] || bar[i] > 60 || lab[i]) continue;
+    n++; let sp = 0, a = 0; stak[sp++] = i; lab[i] = n;
+    while (sp) {
+      const j = stak[--sp]; a++; const x = j % W;
+      const nb = [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W];
+      for (const q of nb) if (q >= 0 && q < N && land[q] && bar[q] <= 60 && !lab[q]) { lab[q] = n; stak[sp++] = q; }
+    }
+    areal.push(a);
+  }
+  // grænsepixels overtager nabolabel, og naboskaber noteres
+  const naboer = new Map(); const par = (a, b) => { if (a === b) return; (naboer.get(a) ?? naboer.set(a, new Set()).get(a)).add(b); };
+  for (let gang = 0; gang < 6; gang++) {
+    const ny = lab.slice();
+    for (let i = 0; i < N; i++) {
+      if (!land[i] || lab[i]) continue;
+      const x = i % W;
+      for (const q of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (q >= 0 && q < N && lab[q]) { ny[i] = lab[q]; break; }
+    }
+    lab.set(ny);
+  }
+  for (let i = 0; i < N; i++) { if (!lab[i]) continue; const x = i % W; if (x < W - 1 && lab[i + 1]) par(lab[i], lab[i + 1]); if (i + W < N && lab[i + W]) par(lab[i], lab[i + W]); }
+
+  // enhed pr. region (frø, ellers byernes land), farve pr. enhed (naboer forskellige)
+  const labAt = p => { const x = Math.floor((p[0] - felt.x0) * k), y = Math.floor((p[1] - felt.y0) * k); return x >= 0 && y >= 0 && x < W && y < H ? lab[y * W + x] : 0; };
+  const enhed = new Array(n + 1).fill(null);
+  for (const f of c.froe) { const r = labAt(f.p); if (r && !enhed[r]) enhed[r] = f.enhed; }
+  for (const b of c.byer) { const r = labAt(b.p); if (r && !enhed[r] && b.land) enhed[r] = b.land; }
+  for (let r = 1; r <= n; r++) enhed[r] ??= 'r' + r;
+  const enhNabo = new Map(), enhAreal = new Map();
+  for (let r = 1; r <= n; r++) {
+    enhAreal.set(enhed[r], (enhAreal.get(enhed[r]) ?? 0) + areal[r]);
+    for (const q of naboer.get(r) ?? []) if (enhed[q] !== enhed[r]) { (enhNabo.get(enhed[r]) ?? enhNabo.set(enhed[r], new Set()).get(enhed[r])).add(enhed[q]); }
+  }
+  const farveNr = new Map(), antal = pal.regioner.length;
+  for (const e of [...enhAreal.keys()].sort((a, b) => enhAreal.get(b) - enhAreal.get(a) || (a < b ? -1 : 1))) {
+    const brugt = new Set([...(enhNabo.get(e) ?? [])].map(q => farveNr.get(q)));
+    const fri = [...Array(antal).keys()].filter(i => !brugt.has(i));
+    farveNr.set(e, fri.length ? fri[hash(String(e)) % fri.length] : hash(String(e)) % antal);
+  }
+  const regT = pal.regioner.map(gennem);
+
+  // afstande: i land til regionens kant (grænse/kyst), i havet til kysten
+  const kant = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!land[i]) continue; const x = i % W, l = lab[i];
+    if ((x > 0 && lab[i - 1] !== l) || (x < W - 1 && lab[i + 1] !== l) || (i >= W && lab[i - W] !== l) || (i + W < N && lab[i + W] !== l)) kant[i] = 1;
+  }
+  const dLand = afstand(kant, W, H), dHav = afstand(land, W, H);
+
+  // terrænflader (bløde)
+  const terr = [];
+  for (const [type, [farve, styrke]] of Object.entries(pal.terraen ?? {})) {
+    if (!c.terraenD[type]) continue;
+    const [cv] = laerred(); const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fill(new Path2D(c.terraenD[type]));
+    const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.drawImage(cv, 0, 0);
+    terr.push({ a: alfa(bl), t: gennem(farve), styrke, type });
+  }
+
+  // åbent land fra terrænets masker (0,5 mm-gitter), blødt skaleret op
+  const aaben = [];
+  for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
+    const M = c.masker?.[type]; if (!M || !c.g) continue;
+    const g = c.g, m = document.createElement('canvas'); m.width = g.nx; m.height = g.ny;
+    const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny); let ant = 0;
+    for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4 + 3] = 255; ant++; }
+    if (!ant) continue;
+    mc.putImageData(id, 0, 0);
+    const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.imageSmoothingEnabled = true;
+    bl.drawImage(m, 0, 0, g.nx * g.c * k, g.ny * g.c * k);
+    aaben.push({ a: alfa(bl), t: gennem(farve), styrke });
+  }
+  // nåleskov: andelen af nåletræer omkring hvert punkt blander skovfarven mellem løv- og nåleskov
+  let naal = null;
+  if (pal.naaleskov && c.traer?.length) {
+    const prik = (hvilke) => { const [, x] = laerred(); x.fillStyle = '#000'; for (const t of hvilke) { x.beginPath(); x.arc(t.p[0], t.p[1], 1.2, 0, 2 * Math.PI); x.fill(); }
+      const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${3 * k}px)`; bl.drawImage(x.canvas, 0, 0); return alfa(bl); };
+    const an = prik(c.traer.filter(t => t.naal)), al = prik(c.traer.filter(t => !t.naal));
+    naal = new Float32Array(N); for (let i = 0; i < N; i++) naal[i] = an[i] + al[i] ? an[i] / (an[i] + al[i]) : 0;
+  }
+  const naalT = pal.naaleskov ? gennem(pal.naaleskov) : null;
+  // søer
+  let soe = null;
+  if (c.soeD) { const [, sx] = laerred(); sx.fillStyle = '#000'; sx.fill(new Path2D(c.soeD), 'evenodd'); soe = alfa(sx); }
+  const soeT = pal.soe ? gennem(pal.soe) : null;
+
+  // vandlinjer langs kysten (ringe) i rasteret, så havets farve ikke dækker dem
+  const [, rx] = laerred(); rx.lineJoin = 'round'; const kystSti = new Path2D(c.kystD);
+  for (let i = c.boelger.length - 1; i >= 0; i--) {
+    const a = c.boelger[i], w = c.boelgeBredde[i];
+    rx.globalCompositeOperation = 'source-over'; rx.strokeStyle = '#000'; rx.lineWidth = 2 * a + w; rx.stroke(kystSti);
+    rx.globalCompositeOperation = 'destination-out'; rx.lineWidth = 2 * a - w; rx.stroke(kystSti);
+  }
+  const ring = alfa(rx), ringT = gennem([pal.boelge ?? FARVELAG.boelge, pal.papir]);
+
+  // sammensætning
+  const daek = pal.type === 'daek', p = rgb(pal.papir), R = pal.region, hv = pal.hav;
+  const havT = hv ? gennem(hv.farve) : null;
+  const ud = new ImageData(W, H), o = ud.data;
+  const T = [1, 1, 1];
+  const laeg = (a, t) => { if (a <= 0) return; if (a > 1) a = 1; for (let j = 0; j < 3; j++) T[j] = daek ? T[j] * (1 - a) + t[j] * a : T[j] * (1 - a * (1 - t[j])); };
+  for (let i = 0; i < N; i++) {
+    T[0] = T[1] = T[2] = 1;
+    if (land[i]) {
+      const t = regT[farveNr.get(enhed[lab[i]]) ?? 0];
+      const d = dLand[i] / k;
+      laeg(Math.max(R.flade, R.kant * Math.pow(Math.max(0, 1 - d / R.bredde), R.fald)), t);
+      for (const ab of aaben) laeg(ab.a[i] / 255 * ab.styrke, ab.t);
+      for (const tr of terr) {
+        let t = tr.t;
+        if (tr.type === 'skov' && naal && naal[i] > 0) { const f = naal[i]; t = [0, 1, 2].map(j => tr.t[j] * (1 - f) + naalT[j] * f); }
+        laeg(tr.a[i] / 255 * tr.styrke, t);
+      }
+    } else {
+      if (hv) { const d = dHav[i] / k; laeg(hv.flade + hv.kyst * Math.pow(Math.max(0, 1 - d / hv.bredde), 1.6), soeT && soe && soe[i] > 127 ? soeT : havT); }
+      if (ring[i]) { const a = ring[i] / 255; for (let j = 0; j < 3; j++) T[j] *= 1 - a * (1 - ringT[j]); }
+    }
+    o[i * 4] = p[0] * T[0]; o[i * 4 + 1] = p[1] * T[1]; o[i * 4 + 2] = p[2] * T[2]; o[i * 4 + 3] = 255;
+  }
+  const uc = document.createElement('canvas'); uc.width = W; uc.height = H; uc.getContext('2d').putImageData(ud, 0, 0);
+  const f2 = v => Math.round(v * 100) / 100;
+  return {
+    svg: `<image id="farvelag" href="${uc.toDataURL('image/jpeg', FARVELAG.jpeg)}" x="${felt.x0}" y="${felt.y0}" width="${f2(felt.x1 - felt.x0)}" height="${f2(felt.y1 - felt.y0)}" preserveAspectRatio="none"/>`,
+    stat: { regioner: n, enheder: farveNr.size, px: [W, H] },
+  };
+}
