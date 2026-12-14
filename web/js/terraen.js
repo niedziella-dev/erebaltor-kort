@@ -51,7 +51,7 @@ export function lavTerraen(ctx) {
   //   fuld = hele symbolet skal holde fri (som før), fod = kun symbolets fod, ingen = floden løber bag bjerget.
   //   nu: fuld overalt · A: ingen i bjergzonen · B: fod i bjergzonen · C: udspringet i bjergzonen tegnes ikke (ingen), resten fod
   //   D: udspring i bjergzonen ingen, gennembrud (floden løber ind i bjergzonen og ud igen) fuld
-  const fb = ctx.flodBjerg ?? 'nu';
+  const fb = ctx.flodBjerg ?? FELLES.flodBjerg ?? 'nu';
   const bjergZone = g.ny8();
   for (let k = 0; k < N; k++) if (type[k] === TYPER.bjerge || type[k] === TYPER.hoejfjeld) bjergZone[k] = 1;
   const optFlod = g.ny8(), optFod = g.ny8();
@@ -185,8 +185,9 @@ export function lavTerraen(ctx) {
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
       if (BJERGTYPER.has(navn)) {
         if (optBjergSum(boks) > 0) return false;
-        // fod: midterste 40 % af bredden og nederste 20 % af højden må ikke røre floden
-        if (optFodSum({ x0: x - w * 0.2, x1: x + w * 0.2, y0: yf - h * 0.2, y1: yf }) > 0) return false;
+        // fod: midterste del af bredden og nederste del af højden må ikke røre floden (FELLES.flodBjergFod)
+        const fod = FELLES.flodBjergFod;
+        if (optFodSum({ x0: x - w * fod.bredde / 2, x1: x + w * fod.bredde / 2, y0: yf - h * fod.hoejde, y1: yf }) > 0) return false;
       } else if (optSum(boks) > 0) return false;
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
