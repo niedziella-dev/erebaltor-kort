@@ -2,7 +2,7 @@
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter, indeIPolygon } from './geometri.js';
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen } from './terraen.js';
-import { FELLES, SEJL, SYMBOLSAET, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER } from './indstillinger.js';
+import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER } from './indstillinger.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
@@ -71,7 +71,10 @@ export function lavKort(atlas, symboler, opt, maal) {
   // symbolsæt (trin 12): ?saet=wuggy; standard (Janssonius) når intet er valgt
   const saetKode = SYMBOLSAET[opt.saet] && opt.saet !== 'janssonius' ? opt.saet : null;
   const grundSaet = saetKode ? SYMBOLSAET[saetKode] : {};
-  const saet = aabentFarve(grundSaet, opt.aabentStil ?? grundSaet.aabentStil);
+  let saet = aabentFarve(grundSaet, opt.aabentStil ?? grundSaet.aabentStil);
+  // forsøg: bjergkæder i farvestilen (?bjergstil=K1–K4)
+  const bjergStil = saet.farver ? BJERG_FARVE[opt.bjergStil] : null;
+  if (bjergStil) saet = { ...saet, symboler: { ...saet.symboler, ...bjergStil.symboler }, maal: { ...saet.maal, ...Object.fromEntries(Object.entries(bjergStil.maal ?? {}).map(([t, m]) => [t, { ...saet.maal?.[t], ...m }])) }, kaede: bjergStil.kaede };
   const bySymbol = saet.by ?? BYSYMBOL;
   // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)
   const STIL = saet.farver ? { ...STANDARD_STIL, ...saet.farver } : STANDARD_STIL;
@@ -428,7 +431,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;

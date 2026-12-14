@@ -173,7 +173,10 @@ export function lavTerraen(ctx) {
       return false;
     };
     const zoneCache = new Map();
+    let iRyg = false;   // forsøg (bjergkæder i farvestil): på kædens ryg kan sættet bruge egne kædesymboler
     const vaelgSymbol = (x, y) => {
+      const kd = iRyg && saet.kaede?.[navn];
+      if (kd) return { sym: kd.symboler[Math.floor(R() * kd.symboler.length)], bredde: kd.bredde };
       let liste;
       if (navn === 'skov') {
         const z = zoneAt([x, y], ctx);
@@ -193,7 +196,7 @@ export function lavTerraen(ctx) {
       const t = R();
       let h, w;
       if (c.hoejde) { h = c.hoejde[0] + (c.hoejde[1] - c.hoejde[0]) * t; w = sy.w * h; }
-      else { w = c.bredde[0] + (c.bredde[1] - c.bredde[0]) * t; h = w / sy.w; }
+      else { const b = valg.bredde ?? c.bredde; w = b[0] + (b[1] - b[0]) * t; h = w / sy.w; }
       const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
@@ -235,7 +238,9 @@ export function lavTerraen(ctx) {
         if (f.forhold < cfg.kaede.forhold || f.laengde < 30) continue;
         stat.kaeder.push({ type: navn, laengde_mm: Math.round(f.laengde), forhold: Math.round(f.forhold * 10) / 10 });
         const ryg = komp.filter(k => erRyg(g, D, k) && D[k] >= 1.0).sort((a, b) => D[b] - D[a]);
-        for (const k of ryg) proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * cfg.kaede.afstandFaktor);
+        iRyg = true;
+        for (const k of ryg) proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * (saet.kaede?.[navn]?.afstandFaktor ?? cfg.kaede.afstandFaktor));
+        iRyg = false;
       }
     }
 

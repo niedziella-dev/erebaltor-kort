@@ -286,3 +286,18 @@ export const AABENT_FARVE = {
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
 };
 export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning
+
+// ---------- Bjergkæder i farvestilen (forsøg 14.12.2026, intet valgt endnu): ?bjergstil=K1–K4 ----------
+// Bjergene i 2mt er tunge, fordi enkeltbjerge står meget tæt (tæt bjergkerne). Varianter:
+//   K1: samme symboler, uden tæt kerne · K2: som K1 og 30 % færre bjerge
+//   K3: højfjeld = 2MT "Mountain range" 1–2 (grupper af 2–3 tinder) blandet med takkede enkeltbjerge, uden kerne
+//   K4: som K3, og kædens ryg får den lange vandrette kæde ("Mountain range, horizontal")
+const GRUPPER = ['2MT Mountain range grey 1', '2MT Mountain range grey 2', '2MT Mountain range grey 1', '2MT Mountain range grey 2',
+  ...raekke('2MT Mountain rugged grey ', tal(1, 10))];   // ca. halvdelen grupper, halvdelen enkelte takkede bjerge
+export const BJERG_FARVE = {
+  K1: { kerne: false },
+  K2: { kerne: false, faktor: 0.7 },
+  K3: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } } },
+  K4: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } },
+    kaede: { hoejfjeld: { symboler: ['2MT Mountain range horizontal grey'], bredde: [22, 28], afstandFaktor: 1.2 }, bjerge: { symboler: ['2MT Mountain range horizontal grey'], bredde: [20, 25], afstandFaktor: 1.2 } } },
+};
