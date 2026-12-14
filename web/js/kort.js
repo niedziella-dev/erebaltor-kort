@@ -223,8 +223,11 @@ export function lavKort(atlas, symboler, opt, maal) {
     const sa = S['Anchorage ' + String(1 + hash(b.id + 'a') % 3).padStart(3, '0')];
     const aw = sa.w * ANKER_H;
     let bedst = null;
-    // prøv retninger omkring havnepunktets retning og et par afstande; kræv vand under ankeret
-    for (const dr of [4.5, 6, 7.5]) for (let k = 0; k < 24; k++) {
+    // prøv retninger omkring havnepunktets retning og et par afstande; kræv vand under ankeret.
+    // Ved stor forstørrelse kan havnepunktet ligge længere ude end 7,5 mm: så prøves også afstande ved og lidt forbi havnepunktet.
+    const afst = [4.5, 6, 7.5];
+    if (l0 > 6) for (const e of [0, 1.5, 3]) afst.push(l0 + e);
+    for (const dr of afst) for (let k = 0; k < 24; k++) {
       const vin = grund + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;
       const c = [p[0] + Math.cos(vin) * dr, p[1] + Math.sin(vin) * dr];
       const bx = { x0: c[0] - aw / 2, x1: c[0] + aw / 2, y0: c[1] - ANKER_H / 2, y1: c[1] + ANKER_H / 2 };
@@ -324,7 +327,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
