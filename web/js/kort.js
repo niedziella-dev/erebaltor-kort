@@ -340,7 +340,7 @@ export function lavKort(atlas, symboler, opt, maal) {
 
   if (terraenDefs) lag[defsPlads] = `<defs>${terraenDefs}</defs>`;
   // ---------- Ramme og kolofon ----------
-  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''} · symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer og Harrewyn (CC0) · skrift: IM Fell English (OFL)`;
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''} · symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0) · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
 <rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>

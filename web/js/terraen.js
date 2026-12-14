@@ -1,6 +1,6 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG } from './indstillinger.js';
 import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
@@ -277,8 +277,8 @@ export function lavTerraen(ctx) {
   const id = s => 't-' + s.replace(/ /g, '');
   // tynde streger (fx Popple) kan gøres kraftigere med en streg om symbolet (AABENT.streg, mm på papiret ved gennemsnitshøjden)
   const hSum = new Map();
-  for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
-  const streg = s => { const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
+  for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
+  const streg = s => { const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
   const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');

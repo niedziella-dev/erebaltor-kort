@@ -13,7 +13,9 @@ export const SYMBOLER = {
     loev: ['Blaeu Tree 001', 'Blaeu Tree 002', 'Blaeu Tree 003', 'Blaeu Tree 004', 'Blaeu Tree 005', 'Blaeu Tree 006', 'Blaeu Tree 007', 'Blaeu Tree 008', 'Blaeu Tree 009',
       'Blaeu Tree 010', 'Blaeu Tree 011', 'Blaeu Tree 012', 'Blaeu Tree 013', 'Blaeu Tree 014', 'Blaeu Tree 015', 'Blaeu Tree 016', 'Blaeu Tree 017'],  // Blaeu 2.1 (valgt 13.12.2026)
     cypres: ['de Fer Tree 007', 'de Fer Tree 011', 'de Fer Tree 013', 'de Fer Tree 016', 'de Fer Tree 024', 'de Fer Tree 026', 'de Fer Tree 036', 'de Fer Tree 050'],  // smalle de Fer-træer (valgt 13.12.2026)
-    naale: ['de Fer Tree 007', 'de Fer Tree 011', 'de Fer Tree 013', 'de Fer Tree 016', 'de Fer Tree 024', 'de Fer Tree 026', 'de Fer Tree 036', 'de Fer Tree 050'],  // nærmeste: samme smalle træer (ingen nåletræer i samme stil)
+    naale: ['Ogilby Evergreen 001', 'Ogilby Evergreen 002', 'Ogilby Evergreen 003', 'Ogilby Evergreen 004', 'Ogilby Evergreen 005', 'Ogilby Evergreen 006', 'Ogilby Evergreen 007', 'Ogilby Evergreen 008',
+      'Ogilby Evergreen 009', 'Ogilby Evergreen 012', 'Ogilby Evergreen 013', 'Ogilby Evergreen 014', 'Ogilby Evergreen 015', 'Ogilby Evergreen 021', 'Ogilby Evergreen 022', 'Ogilby Evergreen 023',
+      'Ogilby Evergreen 024', 'Ogilby Evergreen 025', 'Ogilby Evergreen 026', 'Ogilby Evergreen 027', 'Ogilby Evergreen 028', 'Ogilby Evergreen 029', 'Ogilby Evergreen 030'],  // Ogilby 2.0 Evergreen Trees (valgt af Søren 14.12.2026; de halvt sorte 010, 011, 016–020 udeladt)
     akacie: ['Tree 001', 'Tree 002'],                           // nærmeste: brede, flade kroner
     palme: ['Palm Tree 001', 'Palm Tree 002', 'Palm Tree 003', 'Palm Tree 004', 'Palm Tree 005', 'Palm Tree 006', 'Palm Tree 007', 'Palm Tree 008'],
     graes: ['Hill 006'],                                        // nærmeste: lave tuer
@@ -28,6 +30,9 @@ export const SYMBOLER = {
 };
 
 // Regler for åbent land (trin 03). Afstande i mil; omregnes med målestokken 3,3 scan-px pr. mil.
+// Ekstra stregtykkelse (mm) pr. træsort, så lette træer matcher Blaeu-løvtræerne
+export const TRAE_STREG = { naale: 0.06 };   // Ogilby +0,06 mm (valgt af Søren 14.12.2026)
+
 export const AABENT = {
   pxPrMil: 3.3,
   markRadius: { 4: 10, 3: 7, 2: 4, 1: 2 },   // markzone om by efter størrelse (mil)
