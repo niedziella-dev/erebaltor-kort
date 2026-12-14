@@ -2,6 +2,7 @@
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter } from './geometri.js';
 import { lavTerraen } from './terraen.js';
 import { FELLES, SEJL } from './indstillinger.js';
+import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
 export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 } };
@@ -244,6 +245,13 @@ export function lavKort(atlas, symboler, opt, maal) {
       forbindelser: res.ruter.map(r => `${r.a}–${r.b}`) };
   }
 
+  // ---------- Kompasrose og målestok (trin 05) ----------
+  let kompasSvg = '';
+  if (opt.kompas !== false) {
+    const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font } });
+    kompasSvg = k.svg; Object.assign(stat, k.stat);
+  }
+
   // ---------- Navne ----------
   const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
   const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
@@ -327,6 +335,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">
 <rect width="${papir.w}" height="${papir.h}" fill="${STIL.papir}"/>
 ${lag.join('\n')}
+<g id="kompas-og-maalestok">${kompasSvg}</g>
 <g id="bysymboler" fill="${STIL.blaek}">${symLag.join('')}</g>
 <g id="navne">${txtLag.join('')}${titelSvg}</g>
 ${rammeSvg}

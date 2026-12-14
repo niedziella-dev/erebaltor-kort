@@ -26,12 +26,14 @@ def _sti(p, f):
     return ''.join(d)
 
 
-def trace(path, silhuet=False, maks_px=None):
+def trace(path, silhuet=False, maks_px=None, drej=0):
     """Returnerer {'d', 'w', 'blaek', 'kilde_px'} og evt. 'fyld' (silhuet til overlapning).
 
     blaek = blækareal i enheder af højde², så areal i mm² = blaek * h_mm**2.
     """
     im = Image.open(path).convert('RGBA')
+    if drej:   # grader mod uret (PIL), gennemsigtige hjørner
+        im = im.rotate(drej, expand=True, resample=Image.BICUBIC)
     if maks_px and max(im.size) > maks_px:   # store PNG'er giver unødigt tunge stier (symbolet er kun få mm på papiret)
         f = maks_px / max(im.size)
         im = im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS)
@@ -104,6 +106,8 @@ def main(jans, hom, out, blaeu, defer, popple, vischer):
     # Sejlruter (trin 04): europæiske skibe fra Janssonius (003/004 er dsjunker og er udeladt)
     for n in [1, 2, 5, 6]:
         res[f'Ship {n:03d}'] = trace(os.path.join(jans, 'Cartouches', 'Ships', f'Ship {n:03d}.png'), silhuet=True, maks_px=300)
+    # Kompasrose (trin 05): de Fer med "Nord" (Søren valgte E 14.12.2026 i stedet for Van der Aa)
+    res['Kompasrose'] = trace(os.path.join(defer, 'Map Elements', 'Elements', 'Compass.png'))
     meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1 og Vischer 2.0 PNG-pakker (CC0)',
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd'}
     json.dump({'meta': meta, 'symboler': res}, open(out, 'w'), separators=(',', ':'))
