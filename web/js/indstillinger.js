@@ -104,9 +104,9 @@ export const SEJL = {
   kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
   kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
   fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten
-  afrundingMm: 0,        // knæk rundes af med en bue, der begynder op til så mange mm før knækket (0 = kun let glatning)
+  afrundingMm: 999,      // valgt 14.12.2026 (bløde kurver hele vejen); knæk rundes af med en bue, der begynder op til så mange mm før knækket (0 = kun let glatning)
   afrundingFri: 0.4,     // buen må komme ned til 0,4 × kystafstand fra kysten (ellers gøres den mindre)
-  krumning: 0,           // lange lige stræk bøjes svagt: midten flyttes denne andel af længden til siden (0 = lige)
+  krumning: 0.1,         // valgt 14.12.2026 (tydelig bue); lange lige stræk bøjes svagt: midten flyttes denne andel af længden til siden (0 = lige)
   krumningMinMm: 25,     // kun stræk længere end dette
   udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
   mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
@@ -117,6 +117,6 @@ export const SEJL = {
     C: { navn: 'streg-prik', bredde: 0.3, streg: '2.2 0.8 0.01 0.8', ender: 'round' },
     D: { navn: 'fin stiplet med skibe', bredde: 0.25, streg: '1.2 0.9', ender: 'butt', skibe: true },
   },
-  standardStil: 'A',
+  standardStil: 'D',     // valgt af Søren 14.12.2026
 };
 SEJL.skib = { navne: ['Ship 001', 'Ship 002', 'Ship 005', 'Ship 006'], hoejde: 9, maks: 4, mindsteRute: 70, afstand: 70 };
