@@ -366,7 +366,8 @@ export const FARVEPALETTER = {
     by: ['#c9b9a0', HVID], flod: '#4d6fb0', graense: '#8c2a1e',
     // signaturforklaringen: odlad mark #e0b233, stäpp #d99227, träsk #493b2f (lysnet, så sumpstregerne kan ses), sjö #7999d7,
     // barrskog #161c20 (lysnet og gjort grønnere som løvskoven, ellers forsvinder de sorte træer)
-    aaben: { marker: [['#e0b233', HVID], 0.85], steppe: [['#d99227', HVID], 0.8], sump: [['#7a6a55', HVID], 0.85] },
+    // steppe (stäpp #d99227) får landets grønne farve (Søren 14.12.2026): kun markerne skiller sig ud
+    aaben: { marker: [['#e0b233', HVID], 0.85], sump: [['#7a6a55', HVID], 0.85] },
     naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
   },
 };
