@@ -98,7 +98,7 @@ export const FELLES = {
 
 // Sejlruter (trin 04). Afstande i papir-mm, medmindre andet står.
 export const SEJL = {
-  mindsteBy: 3,          // havne = havnebyer af størrelse 3 og 4 (godkendt regel)
+  mindsteBy: 2,          // havne = havnebyer og flodhavne af størrelse 2–4 (Søren 14.12.2026; før str. 3–4)
   flodhavne: true,       // flodhavne (byer med flodhavn) får ruter fra flodens munding (ønsket af Søren 14.12.2026)
   mundingMaksPx: 25,     // flodens ende må højst ligge så langt fra havet (scan-px), ellers er den ikke en munding
   margenMm: 60,          // havne op til 60 mm uden for kortet tages med, så ruter kan løbe ud over kanten
