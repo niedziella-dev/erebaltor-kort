@@ -306,6 +306,19 @@ export function lavKort(atlas, symboler, opt, maal) {
   const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
   const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
   let konflikter = 0;
+  // Bynavne i bjerge (forsøg 14.12.2026, ?bynavnbjerg=): nu = som før · side = navnet lægges på den side af byen,
+  // hvor det dækker mindst bjerg · fod = kun bjergenes fod holder fri af navnet · sidefod = begge
+  const bnb = opt.bynavnBjerg ?? FELLES.bynavnBjerg ?? 'nu';
+  let bjergAreal = null;
+  if (bnb === 'side' || bnb === 'sidefod') {
+    const M = g.ny8(), TL = atlas.temalag.find(t => t.id === 'terraen');
+    for (const f of TL?.flader ?? []) {
+      if ((f.type !== 'bjerge' && f.type !== 'hoejfjeld') || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
+      const pg = klipPolygon(f.punkter, K); if (pg.length >= 3) g.fyld([pg.map(P)], k => (M[k] = 1));
+    }
+    const r = FELLES.bynavnBjergRand ?? 4;   // et bjerg, hvis boks rører navnet, fjernes: regn med en rand om navnet
+    bjergAreal = bx => { let n = 0; g.rekt({ x0: bx.x0 - r, y0: bx.y0 - r, x1: bx.x1 + r, y1: bx.y1 + r }, k => { n += M[k]; }); return n * g.c * g.c; };
+  }
   for (const by of byer) {
     const { b } = by;
     const st = b.stoerrelse ?? 1;
@@ -323,16 +336,21 @@ export function lavKort(atlas, symboler, opt, maal) {
       [B.x0 - g * 0.5 - w, B.y0 + op * 0.5], [B.x0 - g * 0.5 - w, B.y1 + op * 0.6],
     ];
     let valg = null;
-    for (const [x, y] of kand) {
+    for (const [i, [x, y]] of kand.entries()) {
       const bx = { x0: x, x1: x + w, y0: y - op, y1: y + ned };
       if (!inde(bx)) continue;
       const ov = optaget.reduce((a, o) => a + overlapAreal(o, bx), 0);
+      if (bjergAreal) {   // fri plads først, så mindst bjerg (lille tillæg for rækkefølgen, så højre side vinder ved lige)
+        const score = (ov > 0 ? 1e6 + ov : 0) + bjergAreal(bx) + i * 2;
+        if (!valg || score < valg.score) valg = { x, y, bx, ov, score };
+        continue;
+      }
       if (ov === 0) { valg = { x, y, bx, ov }; break; }
       if (!valg || ov < valg.ov) valg = { x, y, bx, ov };
     }
     if (!valg) { const [x, y] = kand[0]; valg = { x, y, bx: { x0: x, x1: x + w, y0: y - op, y1: y + ned }, ov: 1 }; }
     if (valg.ov > 0) { konflikter++; by.navnekonflikt = true; }
-    optaget.push(valg.bx);
+    optaget.push(bnb === 'nu' || bnb === 'side' ? valg.bx : { ...valg.bx, navn: true });
     blaekBokse.push({ boks: valg.bx, blaek: 0.2 * w * (op + ned) });
     txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv, STIL));
   }
@@ -430,7 +448,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '';
   if (opt.terraen !== false) {
-    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);

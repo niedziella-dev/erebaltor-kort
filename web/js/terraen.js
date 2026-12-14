@@ -103,7 +103,9 @@ export function lavTerraen(ctx) {
   const optBjerg = g.ny8();
   for (const b of ctx.optaget) {
     const z = FELLES.frizone;
-    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (optBjerg[k] = 1));
+    // bynavne i bjerge (forsøg ?bynavnbjerg=fod|sidefod): kun bjergets fod holder fri af navnet, resten står bag det
+    const M = ctx.navneFod && b.navn ? optFod : optBjerg;
+    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (M[k] = 1));
   }
   for (let k = 0; k < N; k++) if (optFlod[k]) optBjerg[k] = 1;
   const optSum = sumTabel(g, opt), optBjergSum = sumTabel(g, optBjerg), optFodSum = sumTabel(g, optFod);
