@@ -150,28 +150,3 @@ export const MAALESTOK = {
   // Placering: tæt ved kortets kant i frit hav (Søren 14.12.2026). Er der ikke plads, kommer den i en kartusche.
 };
 export const KARTUSCHE = { margen: 5, rose: 22, ramme: [0.6, 0.25], rammeAfstand: 1.6 };
-
-// Veje (FORSØG 14.12.2026, ikke standard): slås til med ?veje=hoved|fuld. Søren har ikke valgt veje til endnu.
-// Afstande i papir-mm, medmindre andet står. Se rapporter/07-veje-forslag.md.
-export const VEJE = {
-  standard: false,       // ingen veje, medmindre ?veje= er sat
-  hovedBy: 3,            // hovedveje = naboforbindelser mellem byer str. 3–4 (beslutning 13.12.2026)
-  margenMm: 40,          // byer op til 40 mm uden for kortet tages med, så veje kan løbe ud over kanten
-  cellePx: 1.5,          // gitter til vejsøgning (scan-px)
-  // pris pr. længde efter terræn; flod = ekstra pris for at krydse en flodcelle (vadested/bro)
-  pris: { aabent: 1, bakker: 1.6, skov: 1.4, bjerge: 5, hoejfjeld: 30, flod: 12 },
-  genbrug: 0.5,          // eksisterende vej koster halvt, så veje løber sammen (genbrugsrabat)
-  udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
-  maksVejMm: 160,        // hovedveje længere end dette (vejlængde på papiret) laves ikke
-  maksStikMm: 120,       // stikvej fra lille by: højst så lang
-  forenklPx: 1.6,        // forenkling af gittervejen før glatning (scan-px)
-  frizone: 0.4,          // terrænsymboler holder denne afstand ud over vejens halve bredde
-  // Stregtyper til afprøvning; bredde og streg i mm. dobbelt = stregtykkelse for hver af de to kanter.
-  stile: {
-    V1: { navn: 'dobbeltstreg (Morden 1695)', bredde: 0.6, dobbelt: 0.12 },
-    V2: { navn: 'stiplet dobbeltstreg', bredde: 0.6, dobbelt: 0.12, streg: '1.4 0.7' },
-    V3: { navn: 'prikket', bredde: 0.38, streg: '0.01 0.85', ender: 'round' },
-    V4: { navn: 'smal dobbeltstreg', bredde: 0.42, dobbelt: 0.1 },
-  },
-  standardStil: 'V1', standardStikStil: 'V4',
-};

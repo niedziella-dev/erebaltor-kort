@@ -1,6 +1,6 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, VEJE } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT } from './indstillinger.js';
 import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
@@ -85,15 +85,6 @@ export function lavTerraen(ctx) {
       }
     }
   });
-  // Veje (forsøg): hele terrænsymbolet holder fri af vejen, også i bjerge (vejen går gennem et pas)
-  for (const v of ctx.veje ?? []) {
-    const r = v.halv + VEJE.frizone, saet = k => { opt[k] = 1; optFlod[k] = 1; };
-    for (let i = 0; i < v.mm.length; i++) {
-      const [x, y] = v.mm[i]; g.disk(x, y, r, saet);
-      if (i + 1 < v.mm.length) { const [x2, y2] = v.mm[i + 1], d = Math.hypot(x2 - x, y2 - y), n = Math.floor(d / (g.c * 0.8));
-        for (let s = 1; s < n; s++) g.disk(x + (x2 - x) * s / n, y + (y2 - y) * s / n, r, saet); }
-    }
-  }
   // opt = navne, byer, ankre og alle floder (for skov og åbent land); optBjerg = navne, byer, ankre + floder med reglen "fuld"
   const optBjerg = g.ny8();
   for (const b of ctx.optaget) {
