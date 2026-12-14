@@ -8,7 +8,7 @@ En statisk side (HTML + JavaScript, ingen serverkode), der læser atlas-JSON fra
 tools/hent-atlas.sh          # udviklingskopi af atlasset -> web/data/atlas.json
 npm run serve                # http://localhost:8765/
 ```
-Udsnit og titel gives i adressen: `?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin` (scan-pixel fra atlasset). Uden parametre vises Zorakin. Terræn: `&taethed=let|taet&froe=1` (samme frø giver samme kort), `&terraen=nej` slår terrænsymboler fra. Sejlruter: `&sejlruter=nej` slår dem fra, `&sejlruter=A|B|C|D` vælger stregtype, `&afrunding=`, `&krumning=` og `&havne=3` til forsøg. Symbolarket ligger på `symbolark.html`. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php`; `?atlas=<adresse>` overstyrer.
+Udsnit og titel gives i adressen: `?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin` (scan-pixel fra atlasset). Uden parametre vises Zorakin. Terræn: `&taethed=let|taet&froe=1` (samme frø giver samme kort), `&terraen=nej` slår terrænsymboler fra. Sejlruter: `&sejlruter=nej` slår dem fra, `&sejlruter=A|B|C|D` vælger stregtype, `&afrunding=`, `&krumning=` og `&havne=3` til forsøg. Kompasrose og målestok: `&kompas=nej` slår dem fra, `&kompas=kartusche` lægger dem i kartuschen i et hjørne. Symbolarket ligger på `symbolark.html`. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php`; `?atlas=<adresse>` overstyrer.
 
 ## Læg på erebaltor.dk
 Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/kort/`.
@@ -19,6 +19,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/kort.js` | Kortmotoren: atlas + udsnit -> SVG |
 | `web/js/terraen.js` | Terrænsymboler: lagdeling, klimazoner, Poisson-disk, optaget-gitter, blækbudget |
 | `web/js/sejlruter.js` | Sejlruter: vejsøgning over vand mellem havne, udtynding, glatning |
+| `web/js/kompas.js` | Kompasrose (største frie havområde) og målestok i km (frit hav nær kanten), ellers kartusche i et hjørne |
 | `web/js/indstillinger.js` | Alle justerbare tal og symbolvalg for terrænet (let og tæt) |
 | `web/js/geometri.js` | Klipning, udglatning, gitter, afstandsfelt, frøstyret tilfældighed |
 | `web/js/eksport.js` | SVG/PDF/PNG-eksport |
@@ -29,6 +30,6 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `tools/symbolark.mjs` | Gemmer symbolarket som PNG 300 dpi |
 
 ## Licenser for indhold
-- Symboler: K.M. Alexander, Janssonius 2.0 og Homann 2.0 (CC0).
+- Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0 og Van der Aa 2.0 (CC0).
 - Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).
 - jsPDF og svg2pdf.js: MIT.
