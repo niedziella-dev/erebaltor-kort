@@ -14,7 +14,7 @@ async function main() {
     `<text x="${x}" y="${y}" font-family="IM Fell English" font-size="${fs}"${kursiv ? ' font-style="italic"' : ''} fill="${STIL.blaek}">${t}</text>`;
   const sym = (navn, x, yBund, h, streg = 0) =>
     `<g transform="translate(${x} ${yBund}) scale(${h})">${S[navn].fyld ? `<path fill="${STIL.papir}" d="${S[navn].fyld}"/>` : ''}<path fill="${STIL.blaek}" fill-rule="evenodd"${streg ? ` stroke="${STIL.blaek}" stroke-width="${streg / h}" stroke-linejoin="round"` : ''} d="${S[navn].d}"/></g>`;
-  out.push(tekst(15, 20, visAabent ? 'Åbent land · K.M. Alexander: Janssonius 2.0, Blaeu 2.1 og Popple 2.1 (CC0)' : 'Terrænsymboler · K.M. Alexander: Janssonius 2.0, Blaeu 2.1 og de Fer 2.0 (CC0)', 7));
+  out.push(tekst(15, 20, visAabent ? 'Åbent land · K.M. Alexander: Vischer 2.0, Blaeu 2.1 og Popple 2.1 (CC0)' : 'Terrænsymboler · K.M. Alexander: Janssonius 2.0, Blaeu 2.1 og de Fer 2.0 (CC0)', 7));
   out.push(tekst(15, 27, visAabent ? 'Vist i størrelse på papiret (A3, 1:1), mellemstørrelsen af hver type (tæt variant), med den ekstra streg som på kortet.'
     : 'Vist i størrelse på papiret (A3, 1:1), mellemstørrelsen af hver type. Bjerge og bakker er angivet ved bredde, træer ved højde.', 3.2, true));
   let y = 40;
@@ -33,7 +33,7 @@ async function main() {
   const m = x => `${x[0]}–${x[1]} mm`;
   if (visAabent) {
     const t = TAETHED.taet, st = w => (w ? ` · streg + ${String(w).replace('.', ',')} mm` : '');
-    raekke('Marker (opdyrket)', `bredde ${m(t.marker.bredde)} · Janssonius Fields${st(AABENT.streg.marker)}`, SYMBOLER.marker, t.marker, AABENT.streg.marker);
+    raekke('Marker (opdyrket)', `bredde ${m(t.marker.bredde)} · Vischer Hedgerowed Fields${st(AABENT.streg.marker)}`, SYMBOLER.marker, t.marker, AABENT.streg.marker);
     raekke('Krat', `bredde ${m(t.krat.bredde)} · Blaeu Scrub`, SYMBOLER.krat, t.krat, AABENT.streg.krat);
     raekke('Steppe', `bredde ${m(t.steppe.bredde)} · Popple Scrub (spredt græs)${st(AABENT.streg.steppe)}`, SYMBOLER.steppe, t.steppe, AABENT.streg.steppe);
     raekke('Sump', `bredde ${m(t.sump.bredde)} · Popple Swamps${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);

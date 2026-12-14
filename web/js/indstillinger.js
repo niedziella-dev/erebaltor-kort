@@ -19,7 +19,7 @@ export const SYMBOLER = {
     graes: ['Hill 006'],                                        // nærmeste: lave tuer
   },
   // Åbent land (trin 03)
-  marker: ['Field 001', 'Field 002', 'Field 003', 'Field 004', 'Field 005'],          // Janssonius 2.0
+  marker: ['Vischer Hedge 003', 'Vischer Hedge 004', 'Vischer Hedge 008', 'Vischer Hedge 009', 'Vischer Hedge 010', 'Vischer Hedge 011'],  // Vischer 2.0 hegn (valgt 14.12.2026)
   krat: ['Blaeu Scrub 001', 'Blaeu Scrub 002', 'Blaeu Scrub 003', 'Blaeu Scrub 004', 'Blaeu Scrub 005', 'Blaeu Scrub 006', 'Blaeu Scrub 007',
     'Blaeu Scrub 008', 'Blaeu Scrub 009', 'Blaeu Scrub 010', 'Blaeu Scrub 011', 'Blaeu Scrub 012', 'Blaeu Scrub 013', 'Blaeu Scrub 014', 'Blaeu Scrub 015'],  // Blaeu 2.1
   steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
@@ -63,7 +63,7 @@ export const TAETHED = {
     skovBakker: { bredde: [11, 13], afstand: 24, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
     sump: { bredde: [7, 9], afstand: 7, kant: 1.5 },
-    marker: { bredde: [5, 6.5], afstand: 6.5, kant: 2.0 },
+    marker: { bredde: [6, 8], afstand: 7, kant: 2.0 },
     krat: { bredde: [6, 8], afstand: 8.5, kant: 1.2 },
     steppe: { bredde: [9, 12], afstand: 16, kant: 3.0 },
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
@@ -81,7 +81,7 @@ export const TAETHED = {
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
     // åbent land (trin 03): bredde på papiret, afstand mellem symbolerne og kantafstand (mm)
     sump: { bredde: [7, 9], afstand: 5, kant: 1.2 },
-    marker: { bredde: [5, 6.5], afstand: 4.5, kant: 1.5 },
+    marker: { bredde: [6, 8], afstand: 4.5, kant: 1.5 },
     krat: { bredde: [6, 8], afstand: 6, kant: 1.0 },
     steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
     blaekbudget: 0.22,

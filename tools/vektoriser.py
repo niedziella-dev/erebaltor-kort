@@ -1,6 +1,6 @@
 """Vektoriserer udvalgte K.M. Alexander-PNG'er (CC0) til SVG-stier.
 
-Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json <blaeu-mappe> <de-fer-mappe> <popple-mappe>
+Brug: python3 tools/vektoriser.py <janssonius-mappe> <homann-mappe> web/data/symboler.json <blaeu-mappe> <de-fer-mappe> <popple-mappe> <vischer-mappe>
 
 Hvert symbol gemmes som én SVG-sti (fill-rule evenodd) i et koordinatsystem,
 hvor højden er 1 enhed, x=0 er symbolets midte og y=0 er bunden (anker = bund-midte).
@@ -64,7 +64,7 @@ def trace(path, silhuet=False, maks_px=None):
     return res
 
 
-def main(jans, hom, out, blaeu, defer, popple):
+def main(jans, hom, out, blaeu, defer, popple, vischer):
     S = os.path.join(jans, 'Settlements')
     N = os.path.join(jans, 'Nautical Marks', 'Anchorages')
     res = {}
@@ -91,19 +91,20 @@ def main(jans, hom, out, blaeu, defer, popple):
     DF = os.path.join(defer, 'Flora', 'Individual Trees')
     for n in ['007', '011', '013', '016', '024', '026', '036', '050']:
         res[f'de Fer Tree {n}'] = trace(os.path.join(DF, f'Tree {n}.png'), silhuet=True)
-    # Åbent land (trin 03): marker (Janssonius), krat (Blaeu), steppe og sump (Popple)
-    for n in range(1, 6):
-        res[f'Field {n:03d}'] = trace(os.path.join(F, 'Fields', f'Field {n:03d}.png'), silhuet=True, maks_px=130)
+    # Åbent land (trin 03): marker (Vischer-hegn, valgt 14.12.2026), krat (Blaeu), steppe og sump (Popple)
+    VH = os.path.join(vischer, 'Flora', 'Fields', 'Hedgerowed Fields', 'Groups')
+    for n in [3, 4, 8, 9, 10, 11]:
+        res[f'Vischer Hedge {n:03d}'] = trace(os.path.join(VH, f'Grouped Hedgerows {n:03d}.png'), silhuet=True, maks_px=160)
     for n in range(1, 16):
         res[f'Blaeu Scrub {n:03d}'] = trace(os.path.join(blaeu, 'Flora', 'Scrub', f'Scrub {n:03d}.png'), silhuet=True, maks_px=200)
     for n in [3, 7, 8, 10, 11, 21, 25, 26]:
         res[f'Popple Scrub {n:03d}'] = trace(os.path.join(popple, 'Flora', 'Scrub', f'Scrub {n:03d}.png'), silhuet=True)
     for n in [1, 5, 8, 9, 10, 14, 18, 19, 22, 27, 28, 29]:   # de enkleste (mindste stier)
         res[f'Popple Swamp {n:03d}'] = trace(os.path.join(popple, 'Landforms', 'Swamps', f'Swamp {n:03d}.png'), silhuet=True, maks_px=300)
-    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0 og Popple 2.1 PNG-pakker (CC0)',
+    meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1 og Vischer 2.0 PNG-pakker (CC0)',
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd'}
     json.dump({'meta': meta, 'symboler': res}, open(out, 'w'), separators=(',', ':'))
     print(len(res), 'symboler,', os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__':
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:8])
