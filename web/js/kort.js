@@ -1,7 +1,8 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter } from './geometri.js';
 import { lavTerraen } from './terraen.js';
-import { FELLES } from './indstillinger.js';
+import { FELLES, SEJL } from './indstillinger.js';
+import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
 export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 } };
 
@@ -101,6 +102,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     bl.push(`<path d="${kystD}" fill="none" stroke="${STIL.hav}" stroke-width="${f2(2 * k - w)}" stroke-linejoin="round"/>`);
   }
   lag.push(`<g id="vandlinjer" clip-path="url(#vand)">${bl.join('')}</g>`);
+  const ruterPlads = lag.push('') - 1;   // sejlruter (udfyldes efter byerne)
 
   // ---------- Floder ----------
   const kystGitter = new PunktGitter(10);
@@ -227,6 +229,21 @@ export function lavKort(atlas, symboler, opt, maal) {
     optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H));
   }
 
+  // ---------- Sejlruter ----------
+  const ruteBokse = [];   // små bokse langs ruterne: titlen undgår dem, bynavne må gerne ligge over (glorie)
+  if (opt.sejlruter !== false) {
+    const sOpt = opt.sejlruter ?? {};
+    const stil = { ...SEJL.stile[sOpt.stil ?? SEJL.standardStil], ...(sOpt.stregmoenster ? { streg: sOpt.stregmoenster } : {}) };
+    const res = beregnSejlruter({ atlas, U, s, opt: sOpt.beregning });
+    const t = tegnSejlruter(res, { P, felt, stil, blaek: STIL.blaek });
+    lag[ruterPlads] = `<g id="sejlruter" clip-path="url(#vand)">${t.svg}</g>`;
+    for (const l of t.linjer) for (let i = 0; i < l.mm.length; i += 2) { const [x, y] = l.mm[i]; ruteBokse.push({ x0: x - 0.6, x1: x + 0.6, y0: y - 0.6, y1: y + 0.6 }); }
+    let skibe = 0;
+    if (stil.skibe) skibe = placerSkibe(t.linjer, { S, felt, erLandMm, optaget, tegnSymbol, hoejde: sOpt.skibshoejde ?? SEJL.skib.hoejde });
+    stat.sejlruter = { stil: stil.navn, havne: res.havne.length, ruter: res.ruter.length, synlige_stykker: t.linjer.length, skibe,
+      forbindelser: res.ruter.map(r => `${r.a}–${r.b}`) };
+  }
+
   // ---------- Navne ----------
   const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
   const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
@@ -273,7 +290,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     let bedst = null;
     for (let y = felt.y0 + pad + op; y <= felt.y1 - pad - ned; y += 4) for (let x = felt.x0 + pad; x + w <= felt.x1 - pad; x += 4) {
       const bx = { x0: x - pad, x1: x + w + pad, y0: y - op - pad, y1: y + ned + pad };
-      if (optaget.some(o => overlapper(o, bx))) continue;
+      if (optaget.some(o => overlapper(o, bx)) || ruteBokse.some(o => overlapper(o, bx))) continue;
       let land = 0, n = 0;
       for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 6, bx.y0 + (bx.y1 - bx.y0) * j / 2])) land++; }
       const score = land / n * 3 + 0.15 * (y - felt.y0) / fh;
@@ -312,6 +329,36 @@ ${rammeSvg}
   stat.ms = Math.round(performance.now() - t0);
   stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
   return { svg, stat };
+}
+
+// Skibe på de længste ruter: midt på et frit stræk af åbent vand, mindst SEJL.skib.afstand fra hinanden.
+function placerSkibe(linjer, { S, felt, erLandMm, optaget, tegnSymbol, hoejde }) {
+  const navne = SEJL.skib.navne.filter(n => S[n]);
+  const sorteret = [...linjer].map(l => ({ l, L: laengde(l.mm) })).filter(x => x.L >= SEJL.skib.mindsteRute).sort((a, b) => b.L - a.L);
+  const placeret = [];
+  for (const { l, L } of sorteret) {
+    if (placeret.length >= SEJL.skib.maks) break;
+    // kandidater langs linjen, bedst nær midten
+    const cum = [0]; for (let i = 1; i < l.mm.length; i++) cum.push(cum[i - 1] + Math.hypot(l.mm[i][0] - l.mm[i - 1][0], l.mm[i][1] - l.mm[i - 1][1]));
+    let bedst = null;
+    for (let i = 1; i < l.mm.length - 1; i++) {
+      const [x, y] = l.mm[i];
+      const navn = navne[(placeret.length + (l.a.length * 7)) % navne.length];
+      const w = S[navn].w * hoejde;
+      const bx = { x0: x - w / 2, x1: x + w / 2, y0: y - hoejde * 0.85, y1: y + hoejde * 0.15 };
+      if (bx.x0 < felt.x0 + 2 || bx.x1 > felt.x1 - 2 || bx.y0 < felt.y0 + 2 || bx.y1 > felt.y1 - 2) continue;
+      let ok = true;
+      for (let a = 0; a <= 4 && ok; a++) for (let b = 0; b <= 3 && ok; b++) if (erLandMm([bx.x0 - 1.5 + (bx.x1 - bx.x0 + 3) * a / 4, bx.y0 - 1.5 + (bx.y1 - bx.y0 + 3) * b / 3])) ok = false;
+      if (!ok || optaget.some(o => overlapper(o, bx))) continue;
+      if (placeret.some(p => Math.hypot(p[0] - x, p[1] - y) < SEJL.skib.afstand)) continue;
+      const score = Math.abs(cum[i] / L - 0.5);
+      if (!bedst || score < bedst.score) bedst = { score, x, y, navn, bx };
+    }
+    if (!bedst) continue;
+    optaget.push(tegnSymbol(bedst.navn, bedst.x, bedst.y + hoejde * 0.15, hoejde));
+    placeret.push([bedst.x, bedst.y]);
+  }
+  return placeret.length;
 }
 
 function flodPolygon(pkt) {

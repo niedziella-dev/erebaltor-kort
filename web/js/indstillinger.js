@@ -95,3 +95,24 @@ export const FELLES = {
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
   froe: 1,             // standardfrø
 };
+
+// Sejlruter (trin 04). Afstande i papir-mm, medmindre andet står.
+export const SEJL = {
+  mindsteBy: 3,          // havne = havnebyer af størrelse 3 og 4 (godkendt regel)
+  margenMm: 60,          // havne op til 60 mm uden for kortet tages med, så ruter kan løbe ud over kanten
+  cellePx: 1.5,          // gitter til vejsøgning (scan-px)
+  kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
+  kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
+  fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten
+  udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
+  mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
+  // Stregtyper til afprøvning (A–D); bredde og streg i mm
+  stile: {
+    A: { navn: 'stiplet', bredde: 0.3, streg: '1.6 1.0', ender: 'butt' },
+    B: { navn: 'prikket', bredde: 0.45, streg: '0.01 1.1', ender: 'round' },
+    C: { navn: 'streg-prik', bredde: 0.3, streg: '2.2 0.8 0.01 0.8', ender: 'round' },
+    D: { navn: 'fin stiplet med skibe', bredde: 0.25, streg: '1.2 0.9', ender: 'butt', skibe: true },
+  },
+  standardStil: 'A',
+};
+SEJL.skib = { navne: ['Ship 001', 'Ship 002', 'Ship 005', 'Ship 006'], hoejde: 9, maks: 4, mindsteRute: 70, afstand: 70 };

@@ -101,6 +101,9 @@ def main(jans, hom, out, blaeu, defer, popple, vischer):
         res[f'Popple Scrub {n:03d}'] = trace(os.path.join(popple, 'Flora', 'Scrub', f'Scrub {n:03d}.png'), silhuet=True)
     for n in [1, 5, 8, 9, 10, 14, 18, 19, 22, 27, 28, 29]:   # de enkleste (mindste stier)
         res[f'Popple Swamp {n:03d}'] = trace(os.path.join(popple, 'Landforms', 'Swamps', f'Swamp {n:03d}.png'), silhuet=True, maks_px=300)
+    # Sejlruter (trin 04): europæiske skibe fra Janssonius (003/004 er dsjunker og er udeladt)
+    for n in [1, 2, 5, 6]:
+        res[f'Ship {n:03d}'] = trace(os.path.join(jans, 'Cartouches', 'Ships', f'Ship {n:03d}.png'), silhuet=True, maks_px=300)
     meta = {'kilde': 'K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1 og Vischer 2.0 PNG-pakker (CC0)',
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd'}
     json.dump({'meta': meta, 'symboler': res}, open(out, 'w'), separators=(',', ':'))
