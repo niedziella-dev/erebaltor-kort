@@ -1,8 +1,8 @@
 // Symbolark: alle terrænsymboler i deres størrelse på papiret (A3 liggende, 1:1). ?ark=aabent viser åbent land (trin 03).
-import { SYMBOLER, SKOV_SAET, TAETHED, AABENT } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, AABENT, TRAE_STREG } from './indstillinger.js';
 import { STIL, PAPIR } from './kort.js';
 
-const NAERMESTE = { cypres: true, naale: true, akacie: true, graes: true };
+const NAERMESTE = { cypres: true, akacie: true, graes: true };
 const SORTNAVN = { loev: 'løvtræ', cypres: 'cypres', naale: 'nåletræ', akacie: 'akacie', palme: 'palme', graes: 'græs' };
 
 async function main() {
@@ -36,14 +36,14 @@ async function main() {
     raekke('Marker (opdyrket)', `bredde ${m(t.marker.bredde)} · Vischer Hedgerowed Fields${st(AABENT.streg.marker)}`, SYMBOLER.marker, t.marker, AABENT.streg.marker);
     raekke('Krat', `bredde ${m(t.krat.bredde)} · Blaeu Scrub`, SYMBOLER.krat, t.krat, AABENT.streg.krat);
     raekke('Steppe', `bredde ${m(t.steppe.bredde)} · Popple Scrub (spredt græs)${st(AABENT.streg.steppe)}`, SYMBOLER.steppe, t.steppe, AABENT.streg.steppe);
-    raekke('Sump', `bredde ${m(t.sump.bredde)} · Popple Swamps${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);
+    raekke('Sump', `bredde ${m(t.sump.bredde)} · Harrewyn Marshland${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);
   } else {
   raekke('Højfjeld', `bredde ${m(c.hoejfjeld.bredde)}`, SYMBOLER.hoejfjeld, c.hoejfjeld);
   raekke('Bjerge', `bredde ${m(c.bjerge.bredde)}`, SYMBOLER.bjerge, c.bjerge);
   raekke('Bakker', `bredde ${m(c.bakker.bredde)}`, SYMBOLER.bakker, c.bakker);
   for (const [sort, navne] of Object.entries(SYMBOLER.trae)) {
     const zoner = Object.entries(SKOV_SAET).filter(([, s]) => s[sort]).map(([z]) => z).join(', ');
-    raekke(`Skov: ${SORTNAVN[sort]}`, `højde ${m(c.skov.hoejde)} · zoner: ${zoner}${NAERMESTE[sort] ? ' · nærmeste symbol (findes ikke i sættet)' : ''}`, navne, c.skov);
+    raekke(`Skov: ${SORTNAVN[sort]}`, `højde ${m(c.skov.hoejde)} · zoner: ${zoner}${NAERMESTE[sort] ? ' · nærmeste symbol (findes ikke i sættet)' : ''}`, navne, c.skov, TRAE_STREG[sort]);
   }
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">

@@ -45,6 +45,6 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `tools/symbolark.mjs` | Gemmer symbolarket som PNG 300 dpi |
 
 ## Licenser for indhold
-- Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1 og Vischer 2.0 (CC0).
+- Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0, Harrewyn 2.0 og Ogilby 2.0 (CC0).
 - Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).
 - jsPDF og svg2pdf.js: MIT.

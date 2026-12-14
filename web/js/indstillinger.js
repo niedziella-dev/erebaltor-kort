@@ -13,7 +13,9 @@ export const SYMBOLER = {
     loev: ['Blaeu Tree 001', 'Blaeu Tree 002', 'Blaeu Tree 003', 'Blaeu Tree 004', 'Blaeu Tree 005', 'Blaeu Tree 006', 'Blaeu Tree 007', 'Blaeu Tree 008', 'Blaeu Tree 009',
       'Blaeu Tree 010', 'Blaeu Tree 011', 'Blaeu Tree 012', 'Blaeu Tree 013', 'Blaeu Tree 014', 'Blaeu Tree 015', 'Blaeu Tree 016', 'Blaeu Tree 017'],  // Blaeu 2.1 (valgt 13.12.2026)
     cypres: ['de Fer Tree 007', 'de Fer Tree 011', 'de Fer Tree 013', 'de Fer Tree 016', 'de Fer Tree 024', 'de Fer Tree 026', 'de Fer Tree 036', 'de Fer Tree 050'],  // smalle de Fer-træer (valgt 13.12.2026)
-    naale: ['de Fer Tree 007', 'de Fer Tree 011', 'de Fer Tree 013', 'de Fer Tree 016', 'de Fer Tree 024', 'de Fer Tree 026', 'de Fer Tree 036', 'de Fer Tree 050'],  // nærmeste: samme smalle træer (ingen nåletræer i samme stil)
+    naale: ['Ogilby Evergreen 001', 'Ogilby Evergreen 002', 'Ogilby Evergreen 003', 'Ogilby Evergreen 004', 'Ogilby Evergreen 005', 'Ogilby Evergreen 006', 'Ogilby Evergreen 007', 'Ogilby Evergreen 008',
+      'Ogilby Evergreen 009', 'Ogilby Evergreen 012', 'Ogilby Evergreen 013', 'Ogilby Evergreen 014', 'Ogilby Evergreen 015', 'Ogilby Evergreen 021', 'Ogilby Evergreen 022', 'Ogilby Evergreen 023',
+      'Ogilby Evergreen 024', 'Ogilby Evergreen 025', 'Ogilby Evergreen 026', 'Ogilby Evergreen 027', 'Ogilby Evergreen 028', 'Ogilby Evergreen 029', 'Ogilby Evergreen 030'],  // Ogilby 2.0 Evergreen Trees (valgt af Søren 14.12.2026; de halvt sorte 010, 011, 016–020 udeladt)
     akacie: ['Tree 001', 'Tree 002'],                           // nærmeste: brede, flade kroner
     palme: ['Palm Tree 001', 'Palm Tree 002', 'Palm Tree 003', 'Palm Tree 004', 'Palm Tree 005', 'Palm Tree 006', 'Palm Tree 007', 'Palm Tree 008'],
     graes: ['Hill 006'],                                        // nærmeste: lave tuer
@@ -23,11 +25,14 @@ export const SYMBOLER = {
   krat: ['Blaeu Scrub 001', 'Blaeu Scrub 002', 'Blaeu Scrub 003', 'Blaeu Scrub 004', 'Blaeu Scrub 005', 'Blaeu Scrub 006', 'Blaeu Scrub 007',
     'Blaeu Scrub 008', 'Blaeu Scrub 009', 'Blaeu Scrub 010', 'Blaeu Scrub 011', 'Blaeu Scrub 012', 'Blaeu Scrub 013', 'Blaeu Scrub 014', 'Blaeu Scrub 015'],  // Blaeu 2.1
   steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
-  sump: ['Popple Swamp 001', 'Popple Swamp 005', 'Popple Swamp 008', 'Popple Swamp 009', 'Popple Swamp 010', 'Popple Swamp 014',
-    'Popple Swamp 018', 'Popple Swamp 019', 'Popple Swamp 022', 'Popple Swamp 027', 'Popple Swamp 028', 'Popple Swamp 029'],  // Popple 2.1 (godkendt til sump)
+  sump: ['Harrewyn Swamp 001', 'Harrewyn Swamp 002', 'Harrewyn Swamp 003', 'Harrewyn Swamp 004', 'Harrewyn Swamp 005', 'Harrewyn Swamp 006', 'Harrewyn Swamp 007', 'Harrewyn Swamp 008',
+    'Harrewyn Swamp 010', 'Harrewyn Swamp 011', 'Harrewyn Swamp 012', 'Harrewyn Swamp 013', 'Harrewyn Swamp 014', 'Harrewyn Swamp 015', 'Harrewyn Swamp 016', 'Harrewyn Swamp 017'],  // Harrewyn 2.0 Marshland (valgt af Søren 14.12.2026; 009, 018, 019, 020 udeladt)
 };
 
 // Regler for åbent land (trin 03). Afstande i mil; omregnes med målestokken 3,3 scan-px pr. mil.
+// Ekstra stregtykkelse (mm) pr. træsort, så lette træer matcher Blaeu-løvtræerne
+export const TRAE_STREG = { naale: 0.06 };   // Ogilby +0,06 mm (valgt af Søren 14.12.2026)
+
 export const AABENT = {
   pxPrMil: 3.3,
   markRadius: { 4: 10, 3: 7, 2: 4, 1: 2 },   // markzone om by efter størrelse (mil)
@@ -41,7 +46,7 @@ export const AABENT = {
   zoneOpsl: 2,                                // klimazone slås op pr. 2 × 2 mm (hastighed)
   frirum: 0.3,                                // åbent land-symboler holder denne afstand (mm) til terræn og hinanden
   kerne: 0.3,                                 // åbent land-symboler spærrer kun ± 30 % af bredden og 60 % af højden for hinanden
-  streg: { marker: 0.05, steppe: 0.1, sump: 0.05 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge
+  streg: { marker: 0.05, steppe: 0.1 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge; sump (Harrewyn) får ingen
 };
 
 // Træsort pr. klimazone (samme fordeling som atlasets KLIMA_ZONER/SKOV_SAET).
@@ -63,7 +68,7 @@ export const TAETHED = {
     skov: { hoejde: [2.5, 3.1], afstand: 3.4, kant: 1.2 },
     skovBakker: { bredde: [11, 13], afstand: 24, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
-    sump: { bredde: [7, 9], afstand: 7, kant: 1.5 },
+    sump: { bredde: [5, 6.5], afstand: 7, kant: 1.5 },
     marker: { bredde: [6, 8], afstand: 11, kant: 2.0 },
     krat: { bredde: [6, 8], afstand: 8.5, kant: 1.2 },
     steppe: { bredde: [9, 12], afstand: 16, kant: 3.0 },
@@ -83,7 +88,7 @@ export const TAETHED = {
     skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
     // åbent land (trin 03): bredde på papiret, afstand mellem symbolerne og kantafstand (mm)
-    sump: { bredde: [7, 9], afstand: 5, kant: 1.2 },
+    sump: { bredde: [5, 6.5], afstand: 5, kant: 1.2 },   // Harrewyn, 5 mm afstand (valgt af Søren 14.12.2026)
     marker: { bredde: [6, 8], afstand: 8, kant: 1.5 },     // 8 mm valgt af Søren 14.12.2026
     krat: { bredde: [6, 8], afstand: 6, kant: 1.0 },
     steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
