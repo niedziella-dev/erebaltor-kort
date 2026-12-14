@@ -1,0 +1,85 @@
+@font-face { font-family: 'IM Fell English'; font-style: normal; src: url(fonts/IMFellEnglish-Regular.ttf); }
+@font-face { font-family: 'IM Fell English'; font-style: italic; src: url(fonts/IMFellEnglish-Italic.ttf); }
+@font-face { font-family: 'IM Fell English SC'; font-style: normal; src: url(fonts/IMFellEnglishSC-Regular.ttf); }
+
+:root { --moerk: #2a241d; --papir: #efe8d7; --lys: #f6f1e6; --kant: #cfc5b0; --daempet: #8a7d68; --bord: #6b645a; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: var(--bord); color: var(--moerk);
+  font: 15px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+header#top { display: flex; align-items: center; justify-content: space-between; padding: .55rem 1.1rem; background: var(--moerk); color: var(--papir); }
+header#top h1 { margin: 0; font: normal 1.45rem 'IM Fell English', Georgia, serif; }
+header#top a { color: var(--papir); opacity: .85; text-decoration: none; }
+header#top a:hover { opacity: 1; text-decoration: underline; }
+
+#vaerktoej { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1.1rem; background: var(--lys); border-bottom: 1px solid var(--kant); }
+#vaerktoej .felt { display: flex; align-items: center; gap: .4rem; color: var(--daempet); }
+#vaerktoej .fyld { flex: 1; }
+input[type=text], input[type=number], select { font: inherit; padding: .3rem .5rem; border: 1px solid var(--kant); border-radius: 6px; background: #fff; color: var(--moerk); }
+#titel { width: 11rem; }
+button { font: inherit; padding: .3rem .75rem; border: 1px solid var(--kant); border-radius: 6px; background: #fff; color: var(--moerk); cursor: pointer; }
+button:hover { border-color: var(--daempet); }
+button:disabled { opacity: .5; cursor: wait; }
+button.moerk { background: var(--moerk); color: var(--papir); border-color: var(--moerk); }
+.knapper { display: inline-flex; }
+.knapper button { border-radius: 0; margin-left: -1px; }
+.knapper button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.knapper button:last-child { border-radius: 0 6px 6px 0; }
+.knapper button.til, button.panelknap.til { background: var(--moerk); color: var(--papir); border-color: var(--moerk); }
+#byer { display: inline-flex; gap: .25rem; }
+button.rund { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; }
+button.rund.til { background: var(--moerk); color: var(--papir); border-color: var(--moerk); }
+.menu { position: relative; }
+#gemMenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: #fff; border: 1px solid var(--kant); border-radius: 8px; box-shadow: 0 6px 20px #0003; padding: .3rem; min-width: 14rem; }
+#gemMenu button { display: block; width: 100%; text-align: left; border: 0; padding: .45rem .6rem; }
+#gemMenu button:hover { background: var(--lys); }
+#gemMenu hr { border: 0; border-top: 1px solid var(--kant); margin: .25rem 0; }
+
+main { flex: 1; display: flex; min-height: 0; }
+#bord { position: relative; flex: 1; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+#bord.traekker { cursor: grabbing; }
+#flade { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#flade svg { display: block; box-shadow: 0 2px 14px #0007; background: var(--papir); }
+#tegner { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); background: var(--moerk); color: var(--papir); padding: .35rem .9rem; border-radius: 999px; font-size: .9rem; }
+#hjaelp { position: absolute; left: 50%; bottom: .5rem; transform: translateX(-50%); color: #efe8d7cc; font-size: .8rem; pointer-events: none; white-space: nowrap; }
+
+#panel { width: 22rem; flex: none; overflow-y: auto; background: var(--lys); border-left: 1px solid var(--kant); padding: .9rem 1.1rem 2rem; }
+#panel h2 { margin: 0 0 .6rem; font-size: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
+#panel h3 { margin: 1rem 0 .4rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--daempet); }
+#panel .luk { border: 0; background: none; font-size: 1.3rem; padding: 0 .3rem; }
+#panel .note { color: var(--daempet); font-size: .85rem; margin: .3rem 0; }
+#panel input[type=text] { width: 100%; margin-bottom: .35rem; }
+.skyder { display: grid; grid-template-columns: 7.5rem 1fr 2.6rem; align-items: center; gap: .4rem; margin: .25rem 0; }
+.skyder output { font-size: .82rem; color: var(--daempet); text-align: right; }
+.flueben { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.flueben label { white-space: nowrap; }
+details#avanceret { margin-top: 1rem; }
+details#avanceret summary { cursor: pointer; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--daempet); }
+.valg { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .4rem 0; }
+.valg select, .valg input[type=number] { max-width: 13rem; }
+#navneliste .gruppe { margin-top: .2rem; }
+#navneliste label { display: inline-flex; align-items: center; gap: .25rem; margin: .1rem .8rem .1rem 0; white-space: nowrap; }
+#navneliste label.ikke { color: var(--daempet); text-decoration: line-through; }
+#navneliste button.mere { border: 0; background: none; color: var(--daempet); padding: 0; text-decoration: underline; }
+#nyTekst { display: flex; gap: .3rem; }
+#nyTekst input { margin: 0 !important; }
+#tekster { list-style: none; padding: 0; margin: .4rem 0; }
+#tekster li { display: flex; justify-content: space-between; align-items: center; padding: .15rem 0; }
+#tekster li button { border: 0; background: none; font-size: 1.1rem; }
+#valgt { margin: .6rem 0; padding: .5rem .6rem; border: 1px dashed #b33; border-radius: 6px; background: #fff; font-size: .9rem; }
+#valgt .raekke { display: flex; gap: .4rem; align-items: center; margin-top: .3rem; }
+#valgt input[type=number] { width: 5rem; }
+
+footer { padding: .25rem 1.1rem; background: var(--moerk); color: #efe8d7bb; font-size: .8rem; }
+
+/* markering af valgt navn (kun på skærmen, kommer ikke med i det gemte kort) */
+.kortnavn { cursor: move; }
+.markering { pointer-events: none; }
+.drejeknap { cursor: alias; }
+
+@media (max-width: 800px) {
+  #panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(22rem, 92vw); z-index: 30; box-shadow: -4px 0 18px #0005; }
+  main { position: relative; }
+  #hjaelp { display: none; }
+}
+input[type=range], input[type=checkbox] { accent-color: var(--moerk); }

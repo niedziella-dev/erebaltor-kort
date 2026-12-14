@@ -2,32 +2,103 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<title>Erebaltor – kort</title>
+<title>Ereb Altor · Kortskriver</title>
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-@font-face { font-family: 'IM Fell English'; font-style: normal; src: url(fonts/IMFellEnglish-Regular.ttf); }
-@font-face { font-family: 'IM Fell English'; font-style: italic; src: url(fonts/IMFellEnglish-Italic.ttf); }
-@font-face { font-family: 'IM Fell English SC'; font-style: normal; src: url(fonts/IMFellEnglishSC-Regular.ttf); }
-body { margin: 0; background: #6b645a; font-family: 'IM Fell English', Georgia, serif; }
-header { display: flex; gap: .6rem; align-items: center; padding: .5rem 1rem; background: #2a241d; color: #efe8d7; flex-wrap: wrap; }
-header h1 { font-size: 1.2rem; margin: 0 1rem 0 0; font-weight: normal; }
-button { font: inherit; padding: .25rem .8rem; background: #efe8d7; border: 1px solid #1c1610; cursor: pointer; }
-button:disabled { opacity: .5; cursor: wait; }
-#status { font-size: .9rem; opacity: .85; }
-#kort { padding: 1rem; display: flex; justify-content: center; }
-#kort svg { max-width: min(100%, 1600px); height: auto; box-shadow: 0 2px 12px #0006; background: #efe8d7; }
-</style>
+<link rel="stylesheet" href="kortside.css">
 </head>
 <body>
-<header>
-  <h1>Erebaltor · kort</h1>
-  <button id="svg" disabled>Gem SVG</button>
-  <button id="pdf" disabled>Gem PDF (A3)</button>
-  <button id="png" disabled>Gem PNG (300 dpi)</button>
-  <span id="status">Henter atlas …</span>
+<header id="top">
+  <h1>Ereb Altor · Kortskriver</h1>
+  <a id="tilAtlas" href="/voresverden/atlas/">‹ Til atlasset</a>
 </header>
-<div id="kort"></div>
+<nav id="vaerktoej" aria-label="Kortets indstillinger">
+  <label class="felt">Titel <input id="titel" type="text" placeholder="Titel" autocomplete="off"></label>
+  <div class="felt"><span>Papir A3</span>
+    <div class="knapper" id="papir" role="group">
+      <button data-v="auto" title="Den retning, der giver størst kort">Auto</button><button data-v="A3L">Liggende</button><button data-v="A3S">Stående</button>
+    </div>
+  </div>
+  <div class="felt"><span>Stil</span>
+    <div class="knapper" id="stil" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button></div>
+  </div>
+  <div class="felt"><span>Byer</span>
+    <div id="byer" role="group" title="Hvilke bystørrelser kommer med (4 = storstad, 1 = flække)">
+      <button class="rund" data-v="1">1</button><button class="rund" data-v="2">2</button><button class="rund" data-v="3">3</button><button class="rund" data-v="4">4</button>
+    </div>
+  </div>
+  <button id="nyOpstilling" title="Samme kort med symbolerne placeret på en ny måde (nyt frø)">↻ Ny opstilling</button>
+  <button id="visFlere" class="panelknap" data-panel="flere">⚙ Flere</button>
+  <button id="visNavne" class="panelknap" data-panel="navne" title="Sidste trin før du gemmer: navne og titel">Aa Navne</button>
+  <span class="fyld"></span>
+  <button id="kopier">🔗 Kopiér link</button>
+  <div class="menu">
+    <button id="gem" class="moerk" disabled>⬇ Gem ▾</button>
+    <div id="gemMenu" hidden>
+      <button data-navne>Aa Navne på kortet først …</button>
+      <hr>
+      <button data-gem="pdf">PDF (A3, til tryk)</button>
+      <button data-gem="png">PNG (300 dpi)</button>
+      <button data-gem="svg">SVG (vektor)</button>
+    </div>
+  </div>
+</nav>
+<main>
+  <section id="bord">
+    <div id="flade"></div>
+    <div id="tegner" hidden>Tegner …</div>
+    <div id="hjaelp">Træk for at flytte udsnittet · rul for at zoome · kortet tegnes om, når du slipper</div>
+  </section>
+  <aside id="panel" hidden>
+    <div id="panelFlere" hidden>
+      <h2>Flere indstillinger <button class="luk" aria-label="Luk">×</button></h2>
+      <h3>Forudindstilling</h3>
+      <div class="knapper" id="forud" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button><button data-v="egen" title="Dine egne justeringer (huskes i browseren)">Min egen</button></div>
+      <h3>Landskab</h3>
+      <label class="skyder">Skovtæthed <input type="range" id="skovtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
+      <label class="skyder">Bjergtæthed <input type="range" id="bjergtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
+      <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
+      <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
+      <h3>Med på kortet</h3>
+      <div class="flueben">
+        <label><input type="checkbox" id="medTerraen"> Terræn</label>
+        <label><input type="checkbox" id="medAabent"> Marker, krat og steppe</label>
+        <label><input type="checkbox" id="medSejlruter"> Sejlruter</label>
+        <label><input type="checkbox" id="medKompas"> Kompasrose og målestok</label>
+        <label><input type="checkbox" id="medKartusche"> … i kartusche</label>
+      </div>
+      <details id="avanceret">
+        <summary>Avanceret</summary>
+        <label class="valg">Tæt skovkerne <select id="skovkerne">
+          <option value="A">A: ingen</option><option value="B">B: 1,8 mm fra 10 mm inde</option><option value="C">C: 1,6 mm fra 8 mm inde</option><option value="D">D: 1,2 mm fra 6 mm inde</option></select></label>
+        <label class="valg">Tæt bjergkerne <select id="bjergkerne">
+          <option value="A">A: ingen</option><option value="B">B: afstand × 0,7</option><option value="C">C: afstand × 0,5</option></select></label>
+        <label class="valg">Bakker i skov <select id="skovbakker">
+          <option value="">standard</option><option value="0">ingen</option><option value="16">tætte (16 mm)</option><option value="20">20 mm</option><option value="24">spredte (24 mm)</option></select></label>
+        <label class="valg">Sejlruter <select id="sejlstil">
+          <option value="A">A: stiplet</option><option value="B">B: prikket</option><option value="C">C: streg-prik</option><option value="D">D: fin stiplet med skibe</option></select></label>
+        <label class="valg">Floder i bjerge <select id="flodbjerg">
+          <option value="nu">fri af hele bjerget</option><option value="A">A: bag bjergene</option><option value="B">B: smal kløft</option><option value="C">C: udspring skjult</option><option value="D">D: kun gennembrud</option></select></label>
+        <label class="valg"><input type="checkbox" id="bakkekerne"> Tæt kerne også i bakker</label>
+        <label class="valg">Frø <input type="number" id="froe" min="1" max="99999" step="1"></label>
+        <p class="note">Alle mål er i mm på A3. Hvert valg står i adressen, så et kopieret link tegner præcis det samme kort.</p>
+      </details>
+    </div>
+    <div id="panelNavne" hidden>
+      <h2>Navne på kortet <button class="luk" aria-label="Luk">×</button></h2>
+      <p class="note">Navne fundet i udsnittet. Sæt flueben, så foreslår programmet en plads. Træk i navnet på kortet for at flytte det, og i den lille cirkel for at dreje det (Shift: 15°-trin).</p>
+      <h3>Titel</h3>
+      <input id="titel2" type="text" placeholder="Titel">
+      <input id="undertitel" type="text" placeholder="Undertitel (valgfri)">
+      <div id="valgt" hidden></div>
+      <div id="navneliste"><p class="note">Finder navne …</p></div>
+      <h3>Egen tekst</h3>
+      <form id="nyTekst"><input id="tekstFelt" type="text" placeholder="+ Tilføj tekst på kortet"><button>Tilføj</button></form>
+      <ul id="tekster"></ul>
+    </div>
+  </aside>
+</main>
+<footer><span id="status">Henter atlas …</span></footer>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/svg2pdf.umd.min.js"></script>
 <script type="module" src="js/app.js"></script>

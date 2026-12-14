@@ -84,6 +84,7 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   for (const b of atlas.byer?.byer ?? []) {
     if (b.x == null || b.status === 'ikke_grundlagt') continue;
     if ((b.stoerrelse ?? 0) < cfg.mindsteBy) continue;
+    if (cfg.byer && !cfg.byer.includes(b.stoerrelse ?? 1)) continue;   // kortsidens valg af bystørrelser
     if (!(b.havneby && b.havnepunkt)) {
       if (!cfg.flodhavne || !b.flodhavn?.flod_id) continue;
       const m = munding(b.flodhavn.flod_id);
