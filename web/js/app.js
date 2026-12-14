@@ -45,8 +45,8 @@ async function main() {
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
-    // forsøg med andre markersymboler: ?marker=Navn 001,Navn 002&markerbredde=5,6.5 (evt. &symboler=data/symboler-test.json)
-    marker: q.has('marker') ? { navne: q.get('marker').split(','), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}) } : undefined }, maal);
+    // forsøg med marker: ?marker=Navn 001,Navn 002 (andre symboler, evt. &symboler=data/symboler-test.json), ?markerbredde=6,8, ?markerafstand=6 (mm)
+    marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) } }, maal);
   const t2 = performance.now();
   document.getElementById('kort').innerHTML = svg;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

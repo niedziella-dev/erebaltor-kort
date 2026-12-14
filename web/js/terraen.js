@@ -22,6 +22,7 @@ export function lavTerraen(ctx) {
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
   if (ctx.marker?.bredde) cfg.marker = { ...cfg.marker, bredde: ctx.marker.bredde };
+  if (ctx.marker?.afstand) cfg.marker = { ...cfg.marker, afstand: ctx.marker.afstand };
   // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
   if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
     cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
