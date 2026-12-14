@@ -265,7 +265,7 @@ SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');
 // Tegnede symboler: højde 1, x = 0 midte, y = 0 bund; tegnes som streg (farve, bredde i enheder af højden).
 const tue = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#7d7f45', bredde: 0.13 } });
 const sumpS = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#3f6f73', bredde: 0.11 } });
-const fure = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#9c8240', bredde: 0.07 } });
+const fure = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#86672a', bredde: 0.1 } });
 export const TEGNEDE_SYMBOLER = {
   'Tegnet Tue 1': tue('M-0.55 0L-0.75 -0.65M-0.2 0L-0.28 -1M0.15 0L0.3 -0.85M0.5 0L0.78 -0.55', 1.7),
   'Tegnet Tue 2': tue('M-0.4 0L-0.62 -0.8M0 0L0.02 -1M0.38 0L0.62 -0.7', 1.4),
@@ -276,11 +276,11 @@ export const TEGNEDE_SYMBOLER = {
   'Tegnet Fure 2': fure('M-0.75 0L-0.25 -1M-0.38 0L0.12 -1M0 0L0.5 -1M0.37 0L0.75 -0.76', 1.5),
 };
 export const AABENT_FARVE = {
-  M1: { type: 'marker', flade: '#ead98e' },
-  M2: { type: 'marker', flade: '#ead98e', symboler: ['2MT Settlement town farm', '2MT Settlement building 7'], maal: { bredde: [7, 9], afstand: 16, kant: 2 } },
-  M3: { type: 'marker', flade: '#ead98e', symboler: ['Tegnet Fure 1', 'Tegnet Fure 2'], maal: { bredde: [4, 5], afstand: 6, kant: 1.5 } },
-  S1: { type: 'steppe', flade: '#ddd09a' },
-  S2: { type: 'steppe', flade: '#ddd09a', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 6, kant: 1.5 } },
+  M1: { type: 'marker', flade: '#ecd263' },
+  M2: { type: 'marker', flade: '#ecd263', symboler: ['2MT Settlement town farm', '2MT Settlement building 7'], maal: { bredde: [7, 9], afstand: 16, kant: 2 } },
+  M3: { type: 'marker', flade: '#ecd263', symboler: ['Tegnet Fure 1', 'Tegnet Fure 2'], maal: { bredde: [5, 6.5], afstand: 7, kant: 1.5 } },
+  S1: { type: 'steppe', flade: '#d8c69c' },
+  S2: { type: 'steppe', flade: '#d8c69c', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 6, kant: 1.5 } },
   U1: { type: 'sump', flade: '#a6c6b2' },
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
 };
