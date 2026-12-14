@@ -101,24 +101,33 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   }
 
   // Havne med samme startpunkt (fx to flodhavne ved samme munding) slås sammen til ét knudepunkt
-  for (let i = havne.length - 1; i >= 0; i--) if (havne.findIndex(h => h.k === havne[i].k) < i) havne.splice(i, 1);
-  const dist = new Float64Array(N).fill(Infinity), lab = new Int32Array(N).fill(-1), par = new Int32Array(N).fill(-1);
-  const h = new Hob();
-  havne.forEach((hv, i) => { dist[hv.k] = 0; lab[hv.k] = i; h.push(0, hv.k); });
-  while (h.size) {
-    const k = h.pop(), dk = h.sidst;
-    if (dk > dist[k]) continue;
-    const i = k % nx, j = (k - i) / nx;
-    for (const [di, dj, l] of NB) {
-      const ii = i + di, jj = j + dj;
-      if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
-      const q = jj * nx + ii;
-      if (!vand[q]) continue;
-      if (di && dj && (!vand[k + di] || !vand[k + dj * nx])) continue;   // ingen diagonal gennem et landhjørne
-      const nd = dk + l * c * (pris[k] + pris[q]) / 2;
-      if (nd < dist[q]) { dist[q] = nd; lab[q] = lab[k]; par[q] = k; h.push(nd, q); }
-    }
+  for (let i = havne.length - 1; i >= 0; i--) {
+    const j = havne.findIndex(h => h.k === havne[i].k);
+    if (j < i) { havne[j].st = Math.max(havne[j].st ?? 0, havne[i].st ?? 0); havne.splice(i, 1); }
   }
+  // stop: celler, hvor søgningen må stoppe, så snart den første af dem er nået (den nærmeste)
+  const soeg = (kilder, stop = null) => {
+    const dist = new Float64Array(N).fill(Infinity), lab = new Int32Array(N).fill(-1), par = new Int32Array(N).fill(-1);
+    const h = new Hob();
+    kilder.forEach(([k, i]) => { dist[k] = 0; lab[k] = i; h.push(0, k); });
+    while (h.size) {
+      const k = h.pop(), dk = h.sidst;
+      if (dk > dist[k]) continue;
+      if (stop?.has(k)) return { dist, lab, par, naaet: k };
+      const i = k % nx, j = (k - i) / nx;
+      for (const [di, dj, l] of NB) {
+        const ii = i + di, jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const q = jj * nx + ii;
+        if (!vand[q]) continue;
+        if (di && dj && (!vand[k + di] || !vand[k + dj * nx])) continue;   // ingen diagonal gennem et landhjørne
+        const nd = dk + l * c * (pris[k] + pris[q]) / 2;
+        if (nd < dist[q]) { dist[q] = nd; lab[q] = lab[k]; par[q] = k; h.push(nd, q); }
+      }
+    }
+    return { dist, lab, par, naaet: -1 };
+  };
+  const { dist, lab, par } = soeg(havne.map((hv, i) => [hv.k, i]));
 
   // Mødesteder mellem to havnes områder -> kandidatforbindelser
   const kand = new Map();
@@ -143,6 +152,14 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   const naboer = havne.map(() => []);
   for (const e of kand.values()) { naboer[e.a].push(e.b); naboer[e.b].push(e.a); }
   const ruter = [];
+  const lavRute = (a, b, celler, d, type = 'nabo') => {
+    const pts = celler.map(k => [g.cx(k % nx), g.cy(Math.floor(k / nx))]);
+    pts[0] = havne[a].px; pts[pts.length - 1] = havne[b].px;
+    let lige = traek(pts, g, vand, D, D0 * cfg.fritVand);
+    if (cfg.krumning > 0) lige = krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, a * 31 + b);
+    const glat = chaikin(cfg.afrundingMm > 0 ? afrund(lige, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : lige, 3);
+    ruter.push({ a: havne[a].id, b: havne[b].id, px: glat, laengde_px: laengde(glat), d, type });
+  };
   for (const e of kand.values()) {
     let overfloedig = false;
     for (const x of naboer[e.a]) {
@@ -155,13 +172,23 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
     // Vejen: fra mødestedet tilbage til hver havn
     const op = []; for (let k = e.ka; k >= 0; k = par[k]) op.push(k);
     const ned = []; for (let k = e.kb; k >= 0; k = par[k]) ned.push(k);
-    const celler = op.reverse().concat(ned);
-    const pts = celler.map(k => [g.cx(k % nx), g.cy(Math.floor(k / nx))]);
-    pts[0] = havne[e.a].px; pts[pts.length - 1] = havne[e.b].px;
-    let lige = traek(pts, g, vand, D, D0 * cfg.fritVand);
-    if (cfg.krumning > 0) lige = krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, e.a * 31 + e.b);
-    const glat = chaikin(cfg.afrundingMm > 0 ? afrund(lige, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : lige, 3);
-    ruter.push({ a: havne[e.a].id, b: havne[e.b].id, px: glat, laengde_px: laengde(glat), d: e.d });
+    lavRute(e.a, e.b, op.reverse().concat(ned), e.d);
+  }
+
+  // 4. Storhavne (str. 4) forbindes altid med den nærmeste anden storhavn, så en havn inde i en bugt eller
+  //    lagune (fx Pendon) også får en rute ud (Søren 14.12.2026). Vejen findes med en søgning fra havnen alene.
+  const forbundet = new Set(ruter.map(r => r.a + '|' + r.b));
+  const store = havne.map((hv, i) => i).filter(i => (havne[i].st ?? 0) >= cfg.storhavn);
+  for (const a of store) {
+    const maal = new Set(store.filter(x => x !== a).map(x => havne[x].k));
+    const { dist: da, par: pa, naaet } = soeg([[havne[a].k, 0]], maal);
+    if (naaet < 0) continue;
+    const b = store.find(x => x !== a && havne[x].k === naaet);
+    const id1 = havne[Math.min(a, b)].id, id2 = havne[Math.max(a, b)].id;
+    if (forbundet.has(id1 + '|' + id2) || forbundet.has(id2 + '|' + id1)) continue;
+    const celler = []; for (let k = havne[b].k; k >= 0; k = pa[k]) celler.push(k);
+    lavRute(b, a, celler, da[havne[b].k], 'storhavn');
+    forbundet.add(id1 + '|' + id2);
   }
   return { havne, ruter, R };
 }

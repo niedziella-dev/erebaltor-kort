@@ -298,10 +298,12 @@ export function lavKort(atlas, symboler, opt, maal) {
     let bedst = null;
     for (let y = felt.y0 + pad + op; y <= felt.y1 - pad - ned; y += 4) for (let x = felt.x0 + pad; x + w <= felt.x1 - pad; x += 4) {
       const bx = { x0: x - pad, x1: x + w + pad, y0: y - op - pad, y1: y + ned + pad };
-      if (optaget.some(o => overlapper(o, bx)) || ruteBokse.some(o => overlapper(o, bx))) continue;
+      if (optaget.some(o => overlapper(o, bx))) continue;
+      // ruter under titlen er tilladt, men koster: titlen foretrækker åbent vand uden ruter frem for land
+      let ruter = 0; for (const o of ruteBokse) if (overlapper(o, bx)) ruter++;
       let land = 0, n = 0;
-      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 6, bx.y0 + (bx.y1 - bx.y0) * j / 2])) land++; }
-      const score = land / n * 3 + 0.15 * (y - felt.y0) / fh;
+      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 6; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 24, bx.y0 + (bx.y1 - bx.y0) * j / 6])) land++; }
+      const score = land / n * 3 + 0.15 * (y - felt.y0) / fh + (ruter ? Math.min(0.4, 0.1 + ruter * 0.01) : 0);
       if (!bedst || score < bedst.score) bedst = { score, x, y };
     }
     if (bedst) optaget.push({ x0: bedst.x - pad, x1: bedst.x + w + pad, y0: bedst.y - op - pad, y1: bedst.y + ned + pad });

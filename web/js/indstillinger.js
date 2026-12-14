@@ -115,6 +115,7 @@ export const SEJL = {
   afrundingFri: 0.4,     // buen må komme ned til 0,4 × kystafstand fra kysten (ellers gøres den mindre)
   krumning: 0.1,         // valgt 14.12.2026 (tydelig bue); lange lige stræk bøjes svagt: midten flyttes denne andel af længden til siden (0 = lige)
   krumningMinMm: 25,     // kun stræk længere end dette
+  storhavn: 4,           // havne af denne størrelse forbindes altid med nærmeste anden storhavn (Søren 14.12.2026)
   udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
   mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
   // Stregtyper til afprøvning (A–D); bredde og streg i mm
