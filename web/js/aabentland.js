@@ -50,14 +50,29 @@ export function aabentLand(ctx, type, zoneAt) {
     g.disk(x, y, AABENT.flodMaksAfstand * ms * mil, k => (naerBy[k] = 1));
   }
   const fb = AABENT.flodBaand * ms * mil;
+  const flod = g.ny8();   // flodbåndet (uden for byzonerne); kun den del, der hænger sammen med en byzone, bliver marker
   for (const fl of ctx.floder) {
     for (let i = 0; i < fl.length; i++) {
       const [x, y] = fl[i];
-      const tilfoej = k => { if (naerBy[k]) zone[k] = 1; };
+      const tilfoej = k => { if (naerBy[k] && !zone[k]) flod[k] = 1; };
       g.disk(x, y, fb, tilfoej);
       if (i + 1 < fl.length) {
         const [x2, y2] = fl[i + 1], d = Math.hypot(x2 - x, y2 - y), n = Math.floor(d / (fb * 0.5));
         for (let t = 1; t < n; t++) g.disk(x + (x2 - x) * t / n, y + (y2 - y) * t / n, fb, tilfoej);
+      }
+    }
+  }
+  // Flodbåndet tæller kun, hvor det hænger sammen med en byzone over land (Søren 14.12.2026, forslag 2):
+  // fyld fra alle byzonens landceller gennem flodbåndets landceller (8-naboskab).
+  {
+    const nx = g.nx, ko = [];
+    for (let k = 0; k < N; k++) if (zone[k] && land[k]) ko.push(k);
+    while (ko.length) {
+      const k = ko.pop(), i = k % nx;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue; const ii = i + di; if (ii < 0 || ii >= nx) continue;
+        const q = k + dj * nx + di; if (q < 0 || q >= N) continue;
+        if (flod[q] === 1 && land[q]) { flod[q] = 2; zone[q] = 1; ko.push(q); }
       }
     }
   }
