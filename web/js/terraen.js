@@ -27,8 +27,8 @@ export function lavTerraen(ctx) {
   // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
   if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
     cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
-  // forsøg: ?bakkekerne=nej – bakker får ingen tæt kerne (normal afstand og blækbudget), bjerge/højfjeld uændret
-  if (ctx.bakkeKerne === false) cfg.bakker = { ...cfg.bakker, kerne: undefined };
+  // bakker har ingen tæt kerne (standard fra 14.12.2026); forsøg ?bakkekerne=ja giver den gamle kerne (C) tilbage
+  if (ctx.bakkeKerne === true && cfg.bakkeKerne) cfg.bakker = { ...cfg.bakker, kerne: cfg.bakkeKerne };
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
