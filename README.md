@@ -21,7 +21,7 @@ Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny ops
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)
 ```
-Symbolarket ligger på `symbolark.html`. På erebaltor.dk henter siden selv `/voresverden/api/atlas_hent_offentlig.php` med almindelig `fetch` (serverens ETag giver 304); `?atlas=<adresse>` overstyrer.
+Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
 ## Læg på erebaltor.dk
 Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/kort/`.
