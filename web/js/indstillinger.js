@@ -122,3 +122,25 @@ export const SEJL = {
   standardStil: 'D',     // valgt af Søren 14.12.2026
 };
 SEJL.skib = { navne: ['Ship 001', 'Ship 002', 'Ship 005', 'Ship 006'], hoejde: 9, maks: 4, mindsteRute: 70, afstand: 70 };
+
+// Kompasrose og målestok (trin 05, valgt af Søren 14.12.2026). Mål i papir-mm.
+export const KOMPAS = {
+  symbol: 'Kompasrose',  // de Fer 2.0 med "Nord" (CC0, rose E, valgt 14.12.2026); kun én pr. kort, ingen vindstreger
+  radius: 0.62,          // rosen (med "Nord" over) skal kunne ligge i en cirkel med denne radius × højden
+  hoejde: [24, 40],      // rosens højde: så stor som der er plads til i det frie hav, men inden for dette spænd
+  kystFri: 5.5,          // fri afstand til land (uden for vandlinjerne ved 5,2 mm)
+  kantFri: 4,            // fri afstand til kortets ramme
+  fri: 1.5,              // fri afstand til navne, symboler, skibe og sejlruter
+};
+export const MAALESTOK = {
+  kmPrMil: 10,           // 1 mil = 10 km, som i atlasprogrammet (KM_PR_MIL, "svensk mil", Søren 15.11.2026)
+  pxPrMil: 3.3,          // bruges, hvis atlas-JSON ikke har kyst.meta.maalestok_px_pr_mil
+  rundeTal: [1, 2, 5],   // længden er 1, 2 eller 5 × en tierpotens km, som atlassets egen målestok
+  maksMm: 90,            // den længste runde længde, der er højst så lang
+  felter: { 1: 5, 2: 4, 5: 5 },   // antal felter efter første ciffer (100 km = 5 × 20, 200 km = 4 × 50, 500 km = 5 × 100)
+  hoejde: 2.0, streg: 0.22, skraveringAfstand: 0.45, skraveringBredde: 0.12,
+  skrift: 3.0, tekst: 'Målestok · km',
+  kystFri: 5.5, kantFri: 4, fri: 1.5,
+  // Placering: tæt ved kortets kant i frit hav (Søren 14.12.2026). Er der ikke plads, kommer den i en kartusche.
+};
+export const KARTUSCHE = { margen: 5, rose: 22, ramme: [0.6, 0.25], rammeAfstand: 1.6 };

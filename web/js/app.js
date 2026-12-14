@@ -46,6 +46,8 @@ async function main() {
   const taethed = q.get('taethed') ?? 'taet', froe = num('froe', 1);
   const { svg, stat } = lavKort(atlas, symboler, { ramme, papir: 'A3L', titel: q.get('titel') ?? undefined, taethed, froe,
     terraen: q.get('terraen') !== 'nej',
+    // kompasrose og målestok: ?kompas=nej slår dem fra, ?kompas=kartusche lægger dem i kartuschen
+    kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     // sejlruter: ?sejlruter=A|B|C|D (stregtype) eller nej
     sejlruter: q.get('sejlruter') === 'nej' ? false : { ...(q.has('sejlruter') ? { stil: q.get('sejlruter') } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } }, aabent: q.get('aabent') !== 'nej', skovBakker: skovBakkerParam(), skov: skovParam(), bjergKerne: q.has('bjergkerne') ? (([faktor, dybde]) => ({ faktor, dybde }))(q.get('bjergkerne').split(',').map(Number)) : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     // forsøg med marker: ?marker=Navn 001,Navn 002 (andre symboler, evt. &symboler=data/symboler-test.json), ?markerbredde=6,8, ?markerafstand=6 (mm)
