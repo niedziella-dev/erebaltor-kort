@@ -20,6 +20,8 @@ GRUPPER = [
     ([f'Settlement, city, {n}' for n in range(1, 4)] + [f'Settlement, castle, {n}' for n in range(1, 5)] + ['Settlement, harbor, large'], 140),
     ([f'Settlement, town, {n}' for n in range(1, 5)] + ['Settlement, village'], 110),
     ([f'Settlement, building, {n}' for n in range(1, 9)], 80),
+    (['Settlement, town, farm'], 130),   # forslag: marker i farvestilen
+    (['Mountain range, grey, 1', 'Mountain range, grey, 2', 'Mountain range, grey, 3', 'Mountain range, horizontal, grey', 'Mountain range, vertical, grey'], 320),   # forsøg: bjergkæder
     (['Ship, 1', 'Ship, 2'], 140),
     (['Compass Rose'], 420),
 ]
@@ -33,7 +35,11 @@ def main(mappe, ud):
     res = {}
     for filer, maks in GRUPPER:
         for fil in filer:
-            im = Image.open(os.path.join(mappe, fil + '.png')).convert('RGBA')   # palettebilleder med gennemsigtighed
+            sti = os.path.join(mappe, fil + '.png')
+            if not os.path.exists(sti):   # Border-mappen staver nogle navne anderledes ("grey, horizontal" i stedet for "horizontal, grey")
+                d = fil.split(', ')
+                sti = os.path.join(mappe, ', '.join([d[0], d[2], d[1]]) + '.png')
+            im = Image.open(sti).convert('RGBA')   # palettebilleder med gennemsigtighed
             a = np.array(im)[:, :, 3]
             ys, xs = np.nonzero(a > 16)
             im = im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))

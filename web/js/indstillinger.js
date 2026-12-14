@@ -99,6 +99,7 @@ export const TAETHED = {
 export const FELLES = {
   celle: 0.5,          // gitteropløsning i mm
   budgetFelt: 20,      // blækbudget-felt i mm (2 × 2 cm)
+  bynavnBjerg: 'side',   // bynavne lægges på den side af byen, hvor de dækker mindst bjerg (B, Søren 14.12.2026); ?bynavnbjerg=nu = gammel
   frizone: 0.8,        // fri afstand til navne, bysymboler og ankre
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
   // Floder i bjerge og højfjeld (Søren valgte B "smal kløft" 14.12.2026): kun bjergets fod skal holde fri af floden,
@@ -233,6 +234,8 @@ const tmt = (fil) => ({
     skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5, kerne: { afstand: 3.0, dybde: 10, fast: true } }, skovBakker: { bredde: [10, 12] },
   },
   aabent: false,
+  bjergStil: 'U1',   // uden "rugged grey 10" + huller i kæden fyldes, valgt af Søren 14.12.2026; ?bjergstil=K0 giver den gamle
+  aabentStil: ['M3', 'S2', 'U2'],   // åbent land i farve: C (furer, græstuer, sumpstreger), valgt af Søren 14.12.2026; ?aabentstil=nej slår det fra
   praefiks: '2MT ',
   by: {
     '4h': { navne: raekke('2MT Settlement city ', [1, 2, 3]), h: 9 },
@@ -255,3 +258,65 @@ const tmt = (fil) => ({
 });
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
 SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');
+
+// ---------- Åbent land i farvestilen (Søren valgte C = M3, S2, U2 med græstuer 12 mm fra hinanden, 14.12.2026) ----------
+// 2-Minute Tabletop har ingen sump, steppe eller marker. Forslag: bløde farveflader (programmet maler dem ud fra
+// de samme masker som i den sort/hvide stil) og enkle symboler oven på. Andre kombinationer: ?aabentstil=M1,S1,U1 osv.
+//   M1 marker: kun gul flade · M2: flade + gårde fra 2MT · M3: flade + tegnede furer
+//   S1 steppe: kun okker flade · S2: flade + tegnede græstuer
+//   U1 sump:   kun blågrøn flade · U2: flade + tegnede sumpstreger med siv
+// Tegnede symboler: højde 1, x = 0 midte, y = 0 bund; tegnes som streg (farve, bredde i enheder af højden).
+const tue = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#7d7f45', bredde: 0.13 } });
+const sumpS = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#3f6f73', bredde: 0.11 } });
+const fure = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#86672a', bredde: 0.1 } });
+export const TEGNEDE_SYMBOLER = {
+  'Tegnet Tue 1': tue('M-0.55 0L-0.75 -0.65M-0.2 0L-0.28 -1M0.15 0L0.3 -0.85M0.5 0L0.78 -0.55', 1.7),
+  'Tegnet Tue 2': tue('M-0.4 0L-0.62 -0.8M0 0L0.02 -1M0.38 0L0.62 -0.7', 1.4),
+  'Tegnet Tue 3': tue('M-0.6 0L-0.7 -0.55M-0.3 0L-0.45 -0.95M0.05 0L0.12 -0.75M0.4 0L0.66 -0.9', 1.5),
+  'Tegnet Sump 1': sumpS('M-1.5 0L-0.35 0M0.05 0L1.5 0M-1.0 -0.38L0.3 -0.38M0.7 -0.38L1.2 -0.38M-0.15 -0.05L-0.3 -1M0.15 -0.05L0.35 -0.75', 3.1),
+  'Tegnet Sump 2': sumpS('M-1.3 0L0.2 0M0.6 0L1.3 0M-0.6 -0.36L0.9 -0.36M0.45 -0.05L0.3 -0.95M0.75 -0.05L0.95 -0.7M0.6 -0.05L0.62 -1', 2.7),
+  'Tegnet Fure 1': fure('M-0.8 0L-0.3 -1M-0.45 0L0.05 -1M-0.1 0L0.4 -1M0.25 0L0.75 -1', 1.6),
+  'Tegnet Fure 2': fure('M-0.75 0L-0.25 -1M-0.38 0L0.12 -1M0 0L0.5 -1M0.37 0L0.75 -0.76', 1.5),
+};
+export const AABENT_FARVE = {
+  M1: { type: 'marker', flade: '#ecd263' },
+  M2: { type: 'marker', flade: '#ecd263', symboler: ['2MT Settlement town farm', '2MT Settlement building 7'], maal: { bredde: [7, 9], afstand: 16, kant: 2 } },
+  M3: { type: 'marker', flade: '#ecd263', symboler: ['Tegnet Fure 1', 'Tegnet Fure 2'], maal: { bredde: [5, 6.5], afstand: 7, kant: 1.5 } },
+  S1: { type: 'steppe', flade: '#d8c69c' },
+  S2: { type: 'steppe', flade: '#d8c69c', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 12, kant: 1.5 } },   // 12 mm (T3, valgt af Søren 14.12.2026)
+  U1: { type: 'sump', flade: '#a6c6b2' },
+  U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
+};
+export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning
+
+// ---------- Bjergkæder i farvestilen (forsøg 14.12.2026, intet valgt endnu): ?bjergstil=K1–K4 ----------
+// Bjergene i 2mt er tunge, fordi enkeltbjerge står meget tæt (tæt bjergkerne). Varianter:
+//   K1: samme symboler, uden tæt kerne · K2: som K1 og 30 % færre bjerge
+//   K3: højfjeld = 2MT "Mountain range" 1–2 (grupper af 2–3 tinder) blandet med takkede enkeltbjerge, uden kerne
+//   K4: som K3, og kædens ryg får den lange vandrette kæde ("Mountain range, horizontal")
+const GRUPPER = ['2MT Mountain range grey 1', '2MT Mountain range grey 2', '2MT Mountain range grey 1', '2MT Mountain range grey 2',
+  ...raekke('2MT Mountain rugged grey ', tal(1, 10))];   // ca. halvdelen grupper, halvdelen enkelte takkede bjerge
+// L1–L2 (14.12.2026): Søren beholder K0 (tæt kerne), men vil have færre af de meget lodrette bjerge (især samlet).
+//   L1: lodrette bjerge (rugged 9/10, grey 4) vælges 1/3 så ofte · L2: som L1, og to lodrette bjerge står aldrig
+//   inden for 25 mm af hinanden. (En højdegrænse blev afprøvet og fravalgt: smallere symboler passer ind oftere.)
+const LODRET = ['2MT Mountain rugged grey 9', '2MT Mountain rugged grey 10', '2MT Mountain grey 4'];
+const vaegt = (navne) => navne.flatMap(n => LODRET.includes(n) ? [n] : [n, n, n]);
+const L_SYM = { hoejfjeld: vaegt(raekke('2MT Mountain rugged grey ', tal(1, 10))), bjerge: vaegt(raekke('2MT Mountain grey ', tal(1, 10))) };
+const HULFYLD = { bredde: 0.7, hoejde: 0.55, ned: 2 };
+export const BJERG_FARVE = {
+  L1: { symboler: L_SYM },
+  L2: { symboler: L_SYM, lodret: { symboler: LODRET, afstand: 25 } },
+  // U1/U2: som K0 (tæt kerne), men helt uden de høje smalle bjerge: U1 uden rugged 10 · U2 uden rugged 9, rugged 10 og grey 4
+  //   + huller i kæden fyldes: hvor intet bjergs krop (midterste 70 % af bredden, nederste 55 % af højden) dækker, sættes et ekstra bjerg
+  U1: { symboler: { hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)) }, udfyld: HULFYLD },
+  U2: { symboler: { hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 8)), bjerge: raekke('2MT Mountain grey ', [1, 2, 3, 5, 6, 7, 8, 9, 10]) }, udfyld: HULFYLD },
+  // L3: som L2, og inde i den tætte kerne (over halvvejs inde) bruges kun de lave, brede takkede bjerge, som Søren pegede på
+  L3: { symboler: L_SYM, lodret: { symboler: LODRET, afstand: 25 },
+    kerneSym: { hoejfjeld: { fra: 0.5, symboler: raekke('2MT Mountain rugged grey ', [2, 3, 4, 5, 7, 8]) },
+      bjerge: { fra: 0.5, symboler: raekke('2MT Mountain grey ', [3, 5, 9]) } } },
+  K1: { kerne: false },
+  K2: { kerne: false, faktor: 0.7 },
+  K3: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } } },
+  K4: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } },
+    kaede: { hoejfjeld: { symboler: ['2MT Mountain range horizontal grey'], bredde: [22, 28], afstandFaktor: 1.2 }, bjerge: { symboler: ['2MT Mountain range horizontal grey'], bredde: [20, 25], afstandFaktor: 1.2 } } },
+};

@@ -103,7 +103,9 @@ export function lavTerraen(ctx) {
   const optBjerg = g.ny8();
   for (const b of ctx.optaget) {
     const z = FELLES.frizone;
-    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (optBjerg[k] = 1));
+    // bynavne i bjerge (forsøg ?bynavnbjerg=fod|sidefod): kun bjergets fod holder fri af navnet, resten står bag det
+    const M = ctx.navneFod && b.navn ? optFod : optBjerg;
+    g.rekt({ x0: b.x0 - z, y0: b.y0 - z, x1: b.x1 + z, y1: b.y1 + z }, k => (M[k] = 1));
   }
   for (let k = 0; k < N; k++) if (optFlod[k]) optBjerg[k] = 1;
   const optSum = sumTabel(g, opt), optBjergSum = sumTabel(g, optBjerg), optFodSum = sumTabel(g, optFod);
@@ -135,11 +137,13 @@ export function lavTerraen(ctx) {
   // ---------- 5. Placering ----------
   const placeret = [];
   const skovBakkeBokse = [];   // bakker i skov: træer holder fri af dem (hvis friTraeer)
+  const lodretPkt = [];        // lodrette bjerge (saet.lodret): holdes fra hinanden
   const stat = { taethed: ctx.taethed, froe, antal: {}, kaeder: [] };
   for (const navn of RAEKKEFOELGE) {
     const sb = navn === 'skovbakker', aaben = AABNE.has(navn);
     if (sb && !cfg.skovBakker?.afstand) continue;
     if (aaben && (!AL || !cfg[navn])) continue;
+    if (aaben && saet.aabentTyper && !saet.aabentTyper.includes(navn)) continue;   // farvestil: kun nogle typer får symboler
     if (aaben && !symOpt) {   // første åbent land-type: byg gitter af de allerede placerede terrænsymboler
       symOpt = g.ny8();
       for (const p of placeret) markerBoks({ x0: p.x - p.w * 0.45, x1: p.x + p.w * 0.45, y0: p.y - p.h * 0.9, y1: p.y });
@@ -172,7 +176,10 @@ export function lavTerraen(ctx) {
       return false;
     };
     const zoneCache = new Map();
+    let iRyg = false;   // forsøg (bjergkæder i farvestil): på kædens ryg kan sættet bruge egne kædesymboler
     const vaelgSymbol = (x, y) => {
+      const kd = iRyg && saet.kaede?.[navn];
+      if (kd) return { sym: kd.symboler[Math.floor(R() * kd.symboler.length)], bredde: kd.bredde };
       let liste;
       if (navn === 'skov') {
         const z = zoneAt([x, y], ctx);
@@ -181,6 +188,14 @@ export function lavTerraen(ctx) {
         const tot = saet.reduce((a, [, w]) => a + w, 0); let r = R() * tot, sort = saet[0][0];
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYM.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
+      }
+      if (saet.lodret && BJERGTYPER.has(navn) && !sb) {
+        // lodrette bjerge må ikke stå samlet: inden for afstanden vælges kun blandt de øvrige
+        const L = saet.lodret, a2 = L.afstand * L.afstand;
+        const ks = saet.kerneSym?.[navn], kk = g.idx(x, y);
+        const liste0 = ks && dybdeT(kk) >= ks.fra ? ks.symboler : SYM[navn], naer = lodretPkt.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < a2);
+        const l = naer ? liste0.filter(n => !L.symboler.includes(n)) : liste0;
+        return { sym: l[Math.floor(R() * l.length)] };
       }
       liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYM[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
@@ -192,7 +207,7 @@ export function lavTerraen(ctx) {
       const t = R();
       let h, w;
       if (c.hoejde) { h = c.hoejde[0] + (c.hoejde[1] - c.hoejde[0]) * t; w = sy.w * h; }
-      else { w = c.bredde[0] + (c.bredde[1] - c.bredde[0]) * t; h = w / sy.w; }
+      else { const b = valg.bredde ?? c.bredde; w = b[0] + (b[1] - b[0]) * t; h = w / sy.w; }
       const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
@@ -213,6 +228,7 @@ export function lavTerraen(ctx) {
       const bi = bIdx(x, y - h / 2), ink = sy.blaek * h * h;
       const p = [x, y]; pkt.push(p);
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
+      if (saet.lodret?.symboler.includes(valg.sym)) lodretPkt.push(p);
       placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn),
         fast: !!kerne?.fast });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
       if (sb) skovBakkeBokse.push(boks);
@@ -234,7 +250,9 @@ export function lavTerraen(ctx) {
         if (f.forhold < cfg.kaede.forhold || f.laengde < 30) continue;
         stat.kaeder.push({ type: navn, laengde_mm: Math.round(f.laengde), forhold: Math.round(f.forhold * 10) / 10 });
         const ryg = komp.filter(k => erRyg(g, D, k) && D[k] >= 1.0).sort((a, b) => D[b] - D[a]);
-        for (const k of ryg) proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * cfg.kaede.afstandFaktor);
+        iRyg = true;
+        for (const k of ryg) proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * (saet.kaede?.[navn]?.afstandFaktor ?? cfg.kaede.afstandFaktor));
+        iRyg = false;
       }
     }
 
@@ -261,6 +279,23 @@ export function lavTerraen(ctx) {
         if (proev(x, y, rAt(x, y))) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
       }
       if (!fandt) aktive.splice(ai, 1);
+    }
+
+    // d) huller i bjergmassen (forsøg, saet.udfyld): celler, som intet bjergs krop dækker, får et ekstra bjerg
+    //    uden afstandsreglen (navne, byer og floder holdes stadig fri)
+    if (saet.udfyld && BJERGTYPER.has(navn)) {
+      const U = saet.udfyld, dekket = g.ny8();
+      const daek = p => g.rekt({ x0: p.x - p.w * U.bredde / 2, x1: p.x + p.w * U.bredde / 2, y0: p.y - p.h * U.hoejde, y1: p.y }, k => (dekket[k] = 1));
+      for (const p of placeret) if (BJERGTYPER.has(p.type)) daek(p);
+      const huller = [];
+      for (let k = 0; k < N; k++) if (region[k] && D[k] >= c.kant * 0.6 && !dekket[k]) huller.push(k);
+      bland(huller, R);
+      let n = 0;
+      for (const k of huller) {
+        if (dekket[k]) continue;
+        if (proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + U.ned, 0)) { daek(placeret[placeret.length - 1]); n++; }
+      }
+      stat.udfyldt = { ...stat.udfyldt, [navn]: n };
     }
     stat.antal[navn] = pkt.length;
   }
@@ -289,7 +324,7 @@ export function lavTerraen(ctx) {
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
   const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
-  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
+  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
@@ -297,7 +332,7 @@ export function lavTerraen(ctx) {
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
   stat.flodbjerg = { variant: fb, ...flodStat };
-  return { defs, svg, stat, placeret, flodKlip };
+  return { defs, svg, stat, placeret, flodKlip, masker: AL?.masker };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }

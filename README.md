@@ -14,7 +14,10 @@ Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny ops
 ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin      udsnit i scan-px (uden: Zorakin)
 ?land=zorakin                                       landets udstrækning beregnes (fra landesiden)
 &papir=A3L|A3S  &stil=let  &byer=2-4  &froe=7       (gammelt navn: taethed)
-&saet=wuggy|2mt|2mt-kant                            symbolsæt (standard: Janssonius); 2mt = farveudgave
+&saet=wuggy|2mt|2mt-kant                            symbolsæt (standard: Janssonius); 2mt = farveudgavesaet=wuggy|2mt|2mt-kant                            symbolsæt (standard: Janssonius); 2mt = farveudgave
+&aabentstil=M1–M3,S1–S2,U1–U2|nej                    åbent land i farveudgaven (standard M3,S2,U2)
+&bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
+&bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
 &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
