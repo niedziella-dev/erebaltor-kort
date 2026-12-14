@@ -18,8 +18,8 @@ const res = await page.evaluate(async () => {
   const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
   const r = window.kortResultat; const out = { stat: r.stat };
   let t = performance.now(); out.svg = await m.svgMedSkrifter(r.svg); out.svg_ms = Math.round(performance.now() - t);
-  t = performance.now(); out.pdf = b64(await m.lavPDF(r.svg, PAPIR.A3L)); out.pdf_ms = Math.round(performance.now() - t);
-  t = performance.now(); out.png = b64(await m.lavPNG(r.svg, PAPIR.A3L, 300)); out.png_ms = Math.round(performance.now() - t);
+  t = performance.now(); out.pdf = b64(await m.lavPDF(r.svg, PAPIR[r.papir ?? 'A3L'])); out.pdf_ms = Math.round(performance.now() - t);
+  t = performance.now(); out.png = b64(await m.lavPNG(r.svg, PAPIR[r.papir ?? 'A3L'], 300)); out.png_ms = Math.round(performance.now() - t);
   return out;
 });
 fs.writeFileSync(`${ud}/kort.svg`, res.svg);

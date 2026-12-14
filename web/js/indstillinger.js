@@ -72,7 +72,9 @@ export const TAETHED = {
     // tæt kerne i bjergflader (Søren valgte C 2026-12-13): afstand × 0,5 fra 6 mm inde i fladen, fri af blækbudgettet
     hoejfjeld: { bredde: [17, 21], afstand: 7, kant: 3.0, kerne: { afstand: 3.5, dybde: 6, fast: true } },
     bjerge: { bredde: [13, 16], afstand: 6.5, kant: 2.5, kerne: { afstand: 3.25, dybde: 6, fast: true } },
-    bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0, kerne: { afstand: 2.75, dybde: 6, fast: true } },
+    // bakker: ingen tæt kerne (Søren 14.12.2026, efter Klomellien-testkortet); gammel kerne kan prøves med ?bakkekerne=ja
+    bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0 },
+    bakkeKerne: { afstand: 2.75, dybde: 6, fast: true },
     // tæt kerne i store skove (Søren valgte variant B 2026-12-13): afstanden falder fra 2,4 mm ved kanten
     // til 1,8 mm 10 mm inde i skoven, så træerne overlapper; skov er fri af blækbudgettet
     skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0, kerne: { afstand: 1.8, dybde: 10, fast: true } },

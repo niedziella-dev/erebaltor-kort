@@ -5,7 +5,15 @@ import { FELLES, SEJL } from './indstillinger.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
-export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 } };
+export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 }, A3S: { navn: 'A3 stående', w: 297, h: 420 } };
+
+/** Vælger papirretning: den, der giver udsnittet størst skala (mest kort pr. papir). Ved næsten lige (< 3 %) bruges liggende. */
+export function vaelgPapir(ramme, valg = 'auto', margen = 10) {
+  if (valg !== 'auto') return PAPIR[valg] ? valg : 'A3L';
+  const rw = ramme.x1 - ramme.x0, rh = ramme.y1 - ramme.y0;
+  const skala = k => { const p = PAPIR[k]; return Math.min((p.w - 2 * margen) / rw, (p.h - 2 * margen) / rh); };
+  return skala('A3S') > skala('A3L') * 1.03 ? 'A3S' : 'A3L';
+}
 
 export const STIL = {
   papir: '#efe8d7', hav: '#e3dfd2', blaek: '#1c1610', boelge: '#8f887a',
@@ -34,13 +42,14 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 /**
  * @param atlas    hele atlas-JSON
  * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
- * @param opt      { ramme:{x0,y0,x1,y1}, papir:'A3L', margen:10, titel? }
+ * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel? }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
 export function lavKort(atlas, symboler, opt, maal) {
   const t0 = performance.now();
-  const papir = PAPIR[opt.papir ?? 'A3L'];
   const m = opt.margen ?? 10;
+  const papirKode = vaelgPapir(opt.ramme, opt.papir ?? 'auto', m);
+  const papir = PAPIR[papirKode];
   const felt = { x0: m, y0: m, x1: papir.w - m, y1: papir.h - m };
   const fw = felt.x1 - felt.x0, fh = felt.y1 - felt.y0;
 
@@ -55,7 +64,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const K = { x0: U.x0 - ekstra, y0: U.y0 - ekstra, x1: U.x1 + ekstra, y1: U.y1 + ekstra };
 
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
-  const stat = { skala_mm_pr_px: s, udsnit: U };
+  const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U };
 
   // ---------- Kyst ----------
   const ringe = atlas.kyst.ringe;
@@ -315,7 +324,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, tilPx, papir: STIL.papir, blaek: STIL.blaek });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, tilPx, papir: STIL.papir, blaek: STIL.blaek });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
@@ -344,7 +353,7 @@ ${rammeSvg}
 </svg>`;
   stat.ms = Math.round(performance.now() - t0);
   stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
-  return { svg, stat };
+  return { svg, stat, papir: papirKode };
 }
 
 // Skibe på de længste ruter: midt på et frit stræk af åbent vand, mindst SEJL.skib.afstand fra hinanden.
