@@ -192,7 +192,8 @@ export function lavTerraen(ctx) {
       if (saet.lodret && BJERGTYPER.has(navn) && !sb) {
         // lodrette bjerge må ikke stå samlet: inden for afstanden vælges kun blandt de øvrige
         const L = saet.lodret, a2 = L.afstand * L.afstand;
-        const liste0 = SYM[navn], naer = lodretPkt.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < a2);
+        const ks = saet.kerneSym?.[navn], kk = g.idx(x, y);
+        const liste0 = ks && dybdeT(kk) >= ks.fra ? ks.symboler : SYM[navn], naer = lodretPkt.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < a2);
         const l = naer ? liste0.filter(n => !L.symboler.includes(n)) : liste0;
         return { sym: l[Math.floor(R() * l.length)] };
       }
@@ -278,6 +279,23 @@ export function lavTerraen(ctx) {
         if (proev(x, y, rAt(x, y))) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
       }
       if (!fandt) aktive.splice(ai, 1);
+    }
+
+    // d) huller i bjergmassen (forsøg, saet.udfyld): celler, som intet bjergs krop dækker, får et ekstra bjerg
+    //    uden afstandsreglen (navne, byer og floder holdes stadig fri)
+    if (saet.udfyld && BJERGTYPER.has(navn)) {
+      const U = saet.udfyld, dekket = g.ny8();
+      const daek = p => g.rekt({ x0: p.x - p.w * U.bredde / 2, x1: p.x + p.w * U.bredde / 2, y0: p.y - p.h * U.hoejde, y1: p.y }, k => (dekket[k] = 1));
+      for (const p of placeret) if (BJERGTYPER.has(p.type)) daek(p);
+      const huller = [];
+      for (let k = 0; k < N; k++) if (region[k] && D[k] >= c.kant * 0.6 && !dekket[k]) huller.push(k);
+      bland(huller, R);
+      let n = 0;
+      for (const k of huller) {
+        if (dekket[k]) continue;
+        if (proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + U.ned, 0)) { daek(placeret[placeret.length - 1]); n++; }
+      }
+      stat.udfyldt = { ...stat.udfyldt, [navn]: n };
     }
     stat.antal[navn] = pkt.length;
   }

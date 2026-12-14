@@ -300,9 +300,18 @@ const GRUPPER = ['2MT Mountain range grey 1', '2MT Mountain range grey 2', '2MT 
 const LODRET = ['2MT Mountain rugged grey 9', '2MT Mountain rugged grey 10', '2MT Mountain grey 4'];
 const vaegt = (navne) => navne.flatMap(n => LODRET.includes(n) ? [n] : [n, n, n]);
 const L_SYM = { hoejfjeld: vaegt(raekke('2MT Mountain rugged grey ', tal(1, 10))), bjerge: vaegt(raekke('2MT Mountain grey ', tal(1, 10))) };
+const HULFYLD = { bredde: 0.7, hoejde: 0.55, ned: 2 };
 export const BJERG_FARVE = {
   L1: { symboler: L_SYM },
   L2: { symboler: L_SYM, lodret: { symboler: LODRET, afstand: 25 } },
+  // U1/U2: som K0 (tæt kerne), men helt uden de høje smalle bjerge: U1 uden rugged 10 · U2 uden rugged 9, rugged 10 og grey 4
+  //   + huller i kæden fyldes: hvor intet bjergs krop (midterste 70 % af bredden, nederste 55 % af højden) dækker, sættes et ekstra bjerg
+  U1: { symboler: { hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)) }, udfyld: HULFYLD },
+  U2: { symboler: { hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 8)), bjerge: raekke('2MT Mountain grey ', [1, 2, 3, 5, 6, 7, 8, 9, 10]) }, udfyld: HULFYLD },
+  // L3: som L2, og inde i den tætte kerne (over halvvejs inde) bruges kun de lave, brede takkede bjerge, som Søren pegede på
+  L3: { symboler: L_SYM, lodret: { symboler: LODRET, afstand: 25 },
+    kerneSym: { hoejfjeld: { fra: 0.5, symboler: raekke('2MT Mountain rugged grey ', [2, 3, 4, 5, 7, 8]) },
+      bjerge: { fra: 0.5, symboler: raekke('2MT Mountain grey ', [3, 5, 9]) } } },
   K1: { kerne: false },
   K2: { kerne: false, faktor: 0.7 },
   K3: { kerne: false, symboler: { hoejfjeld: GRUPPER }, maal: { hoejfjeld: { bredde: [16, 20], afstand: 7.5 } } },
