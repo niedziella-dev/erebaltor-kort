@@ -24,6 +24,8 @@ export function lavTerraen(ctx) {
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
   if (ctx.marker?.bredde) cfg.marker = { ...cfg.marker, bredde: ctx.marker.bredde };
   if (ctx.marker?.afstand) cfg.marker = { ...cfg.marker, afstand: ctx.marker.afstand };
+  if (ctx.sump?.bredde) cfg.sump = { ...cfg.sump, bredde: ctx.sump.bredde };
+  if (ctx.sump?.afstand) cfg.sump = { ...cfg.sump, afstand: ctx.sump.afstand };
   // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
   if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
     cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
@@ -170,7 +172,7 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : SYMBOLER[sb ? 'bakker' : navn];
+      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYMBOLER[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -276,7 +278,7 @@ export function lavTerraen(ctx) {
   // tynde streger (fx Popple) kan gøres kraftigere med en streg om symbolet (AABENT.streg, mm på papiret ved gennemsnitshøjden)
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
-  const streg = s => { const v = hSum.get(s), w = AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
+  const streg = s => { const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
   const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
