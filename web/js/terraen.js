@@ -133,7 +133,14 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : SYMBOLER[sb ? 'bakker' : navn];
+      liste = SYMBOLER[sb ? 'bakker' : navn];
+      if (navn === 'marker') {
+        if (ctx.marker?.navne) liste = ctx.marker.navne;
+        else if (AABENT.retningPrBy && SYMBOLER.markerRetning) {
+          const r = AL.retning[g.idx(x, y)];
+          if (r) liste = SYMBOLER.markerRetning[r === 1 ? 'ned' : 'op'];
+        }
+      }
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {

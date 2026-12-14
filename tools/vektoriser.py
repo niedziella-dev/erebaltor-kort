@@ -93,7 +93,7 @@ def main(jans, hom, out, blaeu, defer, popple, vischer):
         res[f'de Fer Tree {n}'] = trace(os.path.join(DF, f'Tree {n}.png'), silhuet=True)
     # Åbent land (trin 03): marker (Vischer-hegn, valgt 14.12.2026), krat (Blaeu), steppe og sump (Popple)
     VH = os.path.join(vischer, 'Flora', 'Fields', 'Hedgerowed Fields', 'Groups')
-    for n in [3, 4, 8, 9, 10, 11]:
+    for n in [3, 4, 5, 6, 14, 8, 9, 10, 11, 17, 19]:   # retning \: 3-6, 14; retning /: 8-11, 17, 19
         res[f'Vischer Hedge {n:03d}'] = trace(os.path.join(VH, f'Grouped Hedgerows {n:03d}.png'), silhuet=True, maks_px=160)
     for n in range(1, 16):
         res[f'Blaeu Scrub {n:03d}'] = trace(os.path.join(blaeu, 'Flora', 'Scrub', f'Scrub {n:03d}.png'), silhuet=True, maks_px=200)

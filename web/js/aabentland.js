@@ -1,6 +1,6 @@
 // Åbent land (trin 03): hvor der skal være marker, krat, steppe og sump. Resten af landet er vildmark (ingen symboler).
 // Alle regler står i indstillinger.js (AABENT) og er godkendt af Søren 13.12.2026 (se projektets beslutninger).
-import { bbox, overlapper, klipPolygon, afstandsfelt } from './geometri.js';
+import { bbox, overlapper, klipPolygon, afstandsfelt, hash } from './geometri.js';
 import { AABENT } from './indstillinger.js';
 
 export const LAG = { intet: 0, bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };
@@ -66,6 +66,18 @@ export function aabentLand(ctx, type, zoneAt) {
     else if (type[k] === LAG.bakker) { marker[k] = 1; bakke[k] = 1; }   // halv tæthed på bakker
   }
 
+  // Hvilken by hører hver markcelle til (nærmeste by), og hvilken hegnsretning har byen (1 = ned \, 2 = op /)
+  const retning = g.ny8();
+  if (AABENT.retningPrBy && byer.length) {
+    const bp = byer.map(b => { const [x, y] = P([b.x, b.y]); return { x, y, r: 1 + (hash(b.id + 'hegn') & 1) }; });
+    for (let k = 0; k < N; k++) {
+      if (!marker[k]) continue;
+      const x = g.cx(k % g.nx), y = g.cy((k / g.nx) | 0); let bd = Infinity, r = 1;
+      for (const b of bp) { const d = (b.x - x) ** 2 + (b.y - y) ** 2; if (d < bd) { bd = d; r = b.r; } }
+      retning[k] = r;
+    }
+  }
+
   // ---------- Krat: åbent land ved skovkanter og ved foden af bakker og bjerge ----------
   const ikkeSkov = g.ny8(), ikkeBjerg = g.ny8();
   for (let k = 0; k < N; k++) { ikkeSkov[k] = type[k] === LAG.skov ? 0 : 1; ikkeBjerg[k] = type[k] >= LAG.bakker && type[k] !== LAG.skov ? 0 : 1; }
@@ -99,6 +111,6 @@ export function aabentLand(ctx, type, zoneAt) {
     else if (type[k] !== LAG.intet) a.skov_bjerge_bakker++; else a.vildmark++;
   }
   const andel = Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v / Math.max(1, nLand) * 1000) / 10]));
-  return { masker: { sump, marker, krat, steppe }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, andel_af_land_pct: andel,
+  return { masker: { sump, marker, krat, steppe }, bakke, retning, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, andel_af_land_pct: andel,
     atlasflader: Object.fromEntries(Object.entries(fra).map(([k, v]) => [k, !!v])) } };
 }
