@@ -20,6 +20,7 @@ GRUPPER = [
     ([f'Settlement, city, {n}' for n in range(1, 4)] + [f'Settlement, castle, {n}' for n in range(1, 5)] + ['Settlement, harbor, large'], 140),
     ([f'Settlement, town, {n}' for n in range(1, 5)] + ['Settlement, village'], 110),
     ([f'Settlement, building, {n}' for n in range(1, 9)], 80),
+    (['Settlement, town, farm'], 130),   # forslag: marker i farvestilen
     (['Ship, 1', 'Ship, 2'], 140),
     (['Compass Rose'], 420),
 ]

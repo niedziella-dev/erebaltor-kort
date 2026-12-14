@@ -255,3 +255,33 @@ const tmt = (fil) => ({
 });
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
 SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');
+
+// ---------- Åbent land i farvestilen (forslag 14.12.2026, ikke valgt endnu) ----------
+// 2-Minute Tabletop har ingen sump, steppe eller marker. Forslag: bløde farveflader (programmet maler dem ud fra
+// de samme masker som i den sort/hvide stil) og evt. enkle symboler oven på. Forsøg: ?aabentstil=M2,S2,U2
+//   M1 marker: kun gul flade · M2: flade + gårde fra 2MT · M3: flade + tegnede furer
+//   S1 steppe: kun okker flade · S2: flade + tegnede græstuer
+//   U1 sump:   kun blågrøn flade · U2: flade + tegnede sumpstreger med siv
+// Tegnede symboler: højde 1, x = 0 midte, y = 0 bund; tegnes som streg (farve, bredde i enheder af højden).
+const tue = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#7d7f45', bredde: 0.13 } });
+const sumpS = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#3f6f73', bredde: 0.11 } });
+const fure = (d, w) => ({ d, w, blaek: 0.05, streg: { farve: '#9c8240', bredde: 0.07 } });
+export const TEGNEDE_SYMBOLER = {
+  'Tegnet Tue 1': tue('M-0.55 0L-0.75 -0.65M-0.2 0L-0.28 -1M0.15 0L0.3 -0.85M0.5 0L0.78 -0.55', 1.7),
+  'Tegnet Tue 2': tue('M-0.4 0L-0.62 -0.8M0 0L0.02 -1M0.38 0L0.62 -0.7', 1.4),
+  'Tegnet Tue 3': tue('M-0.6 0L-0.7 -0.55M-0.3 0L-0.45 -0.95M0.05 0L0.12 -0.75M0.4 0L0.66 -0.9', 1.5),
+  'Tegnet Sump 1': sumpS('M-1.5 0L-0.35 0M0.05 0L1.5 0M-1.0 -0.38L0.3 -0.38M0.7 -0.38L1.2 -0.38M-0.15 -0.05L-0.3 -1M0.15 -0.05L0.35 -0.75', 3.1),
+  'Tegnet Sump 2': sumpS('M-1.3 0L0.2 0M0.6 0L1.3 0M-0.6 -0.36L0.9 -0.36M0.45 -0.05L0.3 -0.95M0.75 -0.05L0.95 -0.7M0.6 -0.05L0.62 -1', 2.7),
+  'Tegnet Fure 1': fure('M-0.8 0L-0.3 -1M-0.45 0L0.05 -1M-0.1 0L0.4 -1M0.25 0L0.75 -1', 1.6),
+  'Tegnet Fure 2': fure('M-0.75 0L-0.25 -1M-0.38 0L0.12 -1M0 0L0.5 -1M0.37 0L0.75 -0.76', 1.5),
+};
+export const AABENT_FARVE = {
+  M1: { type: 'marker', flade: '#ead98e' },
+  M2: { type: 'marker', flade: '#ead98e', symboler: ['2MT Settlement town farm', '2MT Settlement building 7'], maal: { bredde: [7, 9], afstand: 16, kant: 2 } },
+  M3: { type: 'marker', flade: '#ead98e', symboler: ['Tegnet Fure 1', 'Tegnet Fure 2'], maal: { bredde: [4, 5], afstand: 6, kant: 1.5 } },
+  S1: { type: 'steppe', flade: '#ddd09a' },
+  S2: { type: 'steppe', flade: '#ddd09a', symboler: ['Tegnet Tue 1', 'Tegnet Tue 2', 'Tegnet Tue 3'], maal: { bredde: [2.2, 3], afstand: 6, kant: 1.5 } },
+  U1: { type: 'sump', flade: '#a6c6b2' },
+  U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
+};
+export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning

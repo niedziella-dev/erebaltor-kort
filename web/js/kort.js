@@ -2,7 +2,7 @@
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter, indeIPolygon } from './geometri.js';
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen } from './terraen.js';
-import { FELLES, SEJL, SYMBOLSAET } from './indstillinger.js';
+import { FELLES, SEJL, SYMBOLSAET, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER } from './indstillinger.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
@@ -70,7 +70,7 @@ export function lavKort(atlas, symboler, opt, maal) {
 
   // symbolsæt (trin 12): ?saet=wuggy; standard (Janssonius) når intet er valgt
   const saetKode = SYMBOLSAET[opt.saet] && opt.saet !== 'janssonius' ? opt.saet : null;
-  const saet = saetKode ? SYMBOLSAET[saetKode] : {};
+  const saet = aabentFarve(saetKode ? SYMBOLSAET[saetKode] : {}, opt.aabentStil);
   const bySymbol = saet.by ?? BYSYMBOL;
   // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)
   const STIL = saet.farver ? { ...STANDARD_STIL, ...saet.farver } : STANDARD_STIL;
@@ -127,6 +127,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     lag.push(`<g id="terraenflader" clip-path="url(#land)" stroke="none">` + Object.keys(STIL.terraen).filter(t => lagD[t])
       .map(t => `<path fill="${STIL.terraen[t]}" d="${lagD[t].join('')}"/>`).join('') + `</g>`);
   }
+  const aabentFladePlads = saet.aabentFlader ? lag.push('') - 1 : -1;   // farvestil: bløde flader for marker/steppe/sump
 
   // Vandlinjer: for hver afstand (yderst først) en bred streg i linjefarve og en lidt smallere i havfarve.
   const bl = [];
@@ -188,7 +189,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   lag.push(`</g>`);
 
   // ---------- Byer ----------
-  const S = symboler.symboler;
+  const S = saet.aabentFlader ? { ...symboler.symboler, ...TEGNEDE_SYMBOLER } : symboler.symboler;
   const alleTowns = Object.keys(S).filter(k => k.startsWith('Town '));
   const optaget = [];   // {x0,y0,x1,y1, type}
   const blaekBokse = [];  // til blækbudgettet
@@ -428,6 +429,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs;
+    if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
     if (t.flodKlip.some(c => c > 0)) {
@@ -499,6 +501,41 @@ function flodPolygon(pkt) {
     V.push([p[0] - dy * w / 2, p[1] + dx * w / 2]); H.push([p[0] + dy * w / 2, p[1] - dx * w / 2]);
   }
   return sti([...V, ...H.reverse()], true);
+}
+
+// Farvestil: åbent land som bløde farveflader (forslag ?aabentstil=M1–M3,S1–S2,U1–U2). Sættet får de valgte flader,
+// symboler og størrelser; typer uden symboler får kun fladen.
+function aabentFarve(saet, valg) {
+  if (!saet.farver || !valg?.length) return saet;
+  const flader = {}, typer = [], symb = {}, maal = {};
+  for (const v of valg) {
+    const a = AABENT_FARVE[v]; if (!a) continue;
+    flader[a.type] = a.flade;
+    if (a.symboler) { typer.push(a.type); symb[a.type] = a.symboler; maal[a.type] = a.maal; }
+  }
+  if (!Object.keys(flader).length) return saet;
+  return { ...saet, aabent: true, aabentTyper: typer, aabentFlader: flader, symboler: { ...saet.symboler, ...symb }, maal: { ...saet.maal, ...maal } };
+}
+
+// Maler maskerne (0,5 mm-gitter) som ét blødt rasterbillede og lægger det på land (clip). Kræver en browser (canvas).
+function aabentFladeBillede(masker, flader, g, felt) {
+  if (typeof document === 'undefined') return '';
+  const k = AABENT_FLADE.pxPrMm, W = Math.round(g.nx * g.c * k), H = Math.round(g.ny * g.c * k);
+  const ud = document.createElement('canvas'); ud.width = W; ud.height = H;
+  const uc = ud.getContext('2d');
+  for (const [type, farve] of Object.entries(flader)) {
+    const M = masker[type]; if (!M) continue;
+    const m = document.createElement('canvas'); m.width = g.nx; m.height = g.ny;
+    const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny);
+    const r = parseInt(farve.slice(1, 3), 16), gr = parseInt(farve.slice(3, 5), 16), b = parseInt(farve.slice(5, 7), 16);
+    let n = 0;
+    for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4] = r; id.data[i * 4 + 1] = gr; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = 255; n++; }
+    if (!n) continue;
+    mc.putImageData(id, 0, 0);
+    uc.save(); uc.filter = `blur(${AABENT_FLADE.blurMm * k}px)`; uc.globalAlpha = AABENT_FLADE.opacitet;
+    uc.imageSmoothingEnabled = true; uc.drawImage(m, 0, 0, W, H); uc.restore();
+  }
+  return `<g id="aabent-flader" clip-path="url(#land)"><image href="${ud.toDataURL('image/png')}" x="${felt.x0}" y="${felt.y0}" width="${f2(g.nx * g.c)}" height="${f2(g.ny * g.c)}" preserveAspectRatio="none"/></g>`;
 }
 
 // Farvet rastersymbol (trin 13) som <g id> i <defs>: billedet i symbolets enhedskoordinater (højde 1, bund-midte = 0,0)
