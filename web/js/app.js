@@ -11,7 +11,7 @@
 //   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
-//   Atlas:   &atlas=<adresse> (standard: offentlig JSON på erebaltor.dk, ellers udviklingskopien data/atlas.json)
+//   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
 import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
@@ -20,8 +20,25 @@ import { TAETHED, AABENT } from './indstillinger.js';
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && !isNaN(Number(q.get(k))) ? Number(q.get(k)) : d);
-const OFFENTLIG = '/voresverden/api/atlas_hent_offentlig.php';
-const atlasUrl = q.get('atlas') ?? (location.hostname.endsWith('erebaltor.dk') ? OFFENTLIG : 'data/atlas.json');
+// Stier regnes relativt til siden selv (kortsiden ligger i <site>/kort/ ved siden af <site>/api/ og <site>/atlas/),
+// så der ikke står et fast /voresverden/ i koden (råd fra websitet, 001_svar.md 14.12.2026).
+const OFFENTLIG = '../api/atlas_hent_offentlig.php';
+const LOKAL = 'data/atlas.json';   // udviklingskopi (tools/hent-atlas.sh)
+// ?atlas= og ?symboler= må kun pege på samme domæne som siden selv, så et link ikke kan få siden til at hente data et fremmed sted fra.
+function egenAdresse(v) {
+  if (!v) return null;
+  try { const u = new URL(v, location.href); return u.origin === location.origin ? u.href : null; } catch { return null; }
+}
+async function hentAtlas() {
+  const valgt = egenAdresse(q.get('atlas'));
+  if (q.has('atlas') && !valgt) console.warn('?atlas= ignoreres: kun adresser på samme domæne er tilladt');
+  // almindelig fetch: serverens ETag giver 304 ved næste besøg
+  for (const url of valgt ? [valgt] : [OFFENTLIG, LOKAL]) {
+    try { const r = await fetch(url); if (r.ok) return await r.json(); }
+    catch { /* prøv næste */ }
+  }
+  throw new Error('kunne ikke hente atlasset');
+}
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
 const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'skovbakker', 'skov'];
@@ -498,8 +515,8 @@ async function gem(art) {
 async function main() {
   const t0 = performance.now();
   [atlas, symboler] = await Promise.all([
-    fetch(atlasUrl).then(r => { if (!r.ok) throw new Error(`atlas: HTTP ${r.status}`); return r.json(); }),   // almindelig fetch: serverens ETag giver 304 ved næste besøg
-    fetch(q.get('symboler') ?? 'data/symboler.json').then(r => r.json()),
+    hentAtlas(),
+    fetch(egenAdresse(q.get('symboler')) ?? 'data/symboler.json').then(r => r.json()),
     document.fonts.load("10px 'IM Fell English'"),
     document.fonts.load("italic 10px 'IM Fell English'"),
     document.fonts.load("10px 'IM Fell English SC'"),
