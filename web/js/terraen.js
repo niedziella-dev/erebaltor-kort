@@ -19,6 +19,10 @@ export function lavTerraen(ctx) {
   const t0 = performance.now();
   const { atlas, S, felt, P, K, land, g } = ctx;
   const cfg = { ...(TAETHED[ctx.taethed] ?? TAETHED.taet) };
+  // symbolsæt (trin 12): sættets symbolnavne og størrelser lægges oven på standarden; placeringsreglerne er de samme
+  const saet = ctx.saet ?? {};
+  const SYM = saet.symboler ? { ...SYMBOLER, ...saet.symboler, trae: { ...SYMBOLER.trae, ...saet.symboler.trae } } : SYMBOLER;
+  for (const [t, m] of Object.entries(saet.maal ?? {})) if (cfg[t]) cfg[t] = { ...cfg[t], ...m };
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
@@ -176,9 +180,9 @@ export function lavTerraen(ctx) {
         if (!saet) { saet = Object.entries(SKOV_SAET[z] ?? SKOV_SAET.udenfor); zoneCache.set(z, saet); }
         const tot = saet.reduce((a, [, w]) => a + w, 0); let r = R() * tot, sort = saet[0][0];
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
-        liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
+        liste = SYM.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYMBOLER[sb ? 'bakker' : navn];
+      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYM[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -284,7 +288,7 @@ export function lavTerraen(ctx) {
   // tynde streger (fx Popple) kan gøres kraftigere med en streg om symbolet (AABENT.streg, mm på papiret ved gennemsnitshøjden)
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
-  const streg = s => { const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
+  const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
   const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');

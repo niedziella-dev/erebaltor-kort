@@ -158,3 +158,51 @@ export const MAALESTOK = {
   // Placering: tæt ved kortets kant i frit hav (Søren 14.12.2026). Er der ikke plads, kommer den i en kartusche.
 };
 export const KARTUSCHE = { margen: 5, rose: 22, ramme: [0.6, 0.25], rammeAfstand: 1.6 };
+
+// ---------- Symbolsæt (trin 12) ----------
+// Standard er Janssonius m.fl. (K.M. Alexander, CC0) som ovenfor. Et andet sæt vælges med ?saet=<navn> og lægger
+// sine egne symbolnavne, størrelser og bysymboler oven på standarden. Alt, der ikke står i sættet, er som standard
+// (fx kompasrose, anker, sabel, cypres, palme og akacie, som Wuggy ikke har).
+const raekke = (praefiks, numre) => [...numre].map(n => praefiks + n);
+const tal = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+export const SYMBOLSAET = {
+  janssonius: { navn: 'Janssonius (K.M. Alexander)' },
+  wuggy: {
+    navn: "Wuggy's Classic Cartography Set (prøve)",
+    fil: 'data/symboler-wuggy.json',
+    // CC BY 4.0: kreditlinjen skal stå på kortet, når sættet bruges
+    kredit: 'Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0',
+    symboler: {
+      hoejfjeld: [...raekke('Wuggy Mountain L', tal(0, 3)), ...raekke('Wuggy Mountain M', tal(0, 4))],
+      bjerge: raekke('Wuggy Mountain S', tal(0, 11)),
+      bakker: raekke('Wuggy Hill ', tal(0, 17)),
+      trae: {
+        loev: raekke('Wuggy Maple ', tal(0, 30)),
+        naale: raekke('Wuggy Pine ', tal(0, 35)),
+        graes: raekke('Wuggy Grass ', tal(0, 59)),
+        // cypres, akacie og palme: findes ikke i Wuggy, standardsymbolerne bruges
+      },
+      // marker: almindelige marker to gange + én med vindmølle og én med gård (ca. 1 ud af 9 har en bygning)
+      marker: [...raekke('Wuggy Field ', tal(0, 7)), ...raekke('Wuggy Field ', tal(0, 7)), 'Wuggy Field B0', 'Wuggy Field B4'],
+      krat: raekke('Wuggy Tall Grass ', tal(0, 19)),   // nødløsning: Wuggy har intet krat
+      steppe: raekke('Wuggy Grass Field ', tal(0, 10)),
+      sump: raekke('Wuggy Swamp ', tal(0, 41)),
+    },
+    // Symbolernes størrelse på papiret (mm), lagt oven på TAETHED (afstande og regler er uændrede).
+    // Wuggy er tegnet med tyk pensel og tegnes derfor mindre end Janssonius.
+    maal: {
+      hoejfjeld: { bredde: [14, 17] }, bjerge: { bredde: [10.5, 13] }, bakker: { bredde: [7, 9] },
+      skov: { hoejde: [2.3, 2.8] }, skovBakker: { bredde: [9, 11] },
+      marker: { bredde: [6, 8] }, krat: { bredde: [3.5, 4.5] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },
+    },
+    praefiks: 'Wuggy ',
+    ingenStreg: true,   // ingen ekstra streg om træer og åbent land (Wuggy-stregen er kraftig nok i sig selv)
+    by: {
+      '4h': { navne: raekke('Wuggy Castle ', tal(0, 7)), h: 7.5 },
+      '4l': { navne: raekke('Wuggy Castle ', tal(0, 7)), h: 7.5 },
+      '3': { navne: raekke('Wuggy Settlement ', tal(0, 7)), h: 5.5 },
+      '2': { navne: raekke('Wuggy House ', tal(0, 11)), h: 4 },
+    },
+    skibe: ['Wuggy Boat 1'],
+  },
+};

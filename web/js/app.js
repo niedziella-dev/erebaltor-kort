@@ -6,6 +6,7 @@
 //   Udsnit:  ?x0&y0&x1&y1 (scan-px) eller ?land=<id> (landets udstrækning beregnes)
 //   Titel:   &titel=…  &undertitel=…  &titelpos=x,y (scan-px, når titlen er flyttet)
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
+//   Symbolsæt: &saet=wuggy (standard: Janssonius)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 //   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
@@ -15,7 +16,7 @@
 import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
-import { TAETHED, AABENT } from './indstillinger.js';
+import { TAETHED, AABENT, SYMBOLSAET } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
@@ -48,6 +49,20 @@ const lærred = document.createElement('canvas').getContext('2d');
 const maal = (tekst, fam, kursiv, mm) => { lærred.font = `${kursiv ? 'italic ' : ''}100px '${fam}'`; return lærred.measureText(tekst).width / 100 * mm; };
 
 let atlas, symboler, res = null, valgt = null;
+// Symbolsæt (trin 12): ?saet=wuggy henter sættets egen symbolfil og lægger den oven på standardsymbolerne
+// (anker, sabel, kompasrose m.fl. kommer stadig fra standarden). Janssonius er standard.
+const saetKode = () => (SYMBOLSAET[q.get('saet')]?.fil ? q.get('saet') : 'janssonius');
+let grundSymboler = null;
+const saetSymboler = new Map();
+async function symbolerTil(kode) {
+  const fil = SYMBOLSAET[kode]?.fil;
+  if (!fil) return grundSymboler;
+  if (!saetSymboler.has(kode)) {
+    const ekstra = await fetch(fil).then(r => r.json());
+    saetSymboler.set(kode, { meta: grundSymboler.meta, symboler: { ...grundSymboler.symboler, ...ekstra.symboler } });
+  }
+  return saetSymboler.get(kode);
+}
 const vis = { z: 1, tx: 0, ty: 0, k: 1 };   // visningens zoom/flytning (CSS) og px pr. mm
 
 // ---------------- adressen ----------------
@@ -137,7 +152,7 @@ function kortValg() {
   const o = {
     ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
     titelPos: q.has('titelpos') ? q.get('titelpos').split(',').map(Number) : undefined,
-    taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
+    saet: saetKode(), taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
@@ -164,6 +179,7 @@ async function tegn() {
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const t1 = performance.now();
   const valg = kortValg();
+  symboler = await symbolerTil(valg.saet);
   const r = lavKort(atlas, symboler, valg, maal);
   const t2 = performance.now();
   const flade = $('flade');
@@ -230,6 +246,7 @@ function opdaterVaerktoej() {
   $('skovbakker').value = q.get('skovbakker') ?? '';
   $('sejlstil').value = ['A', 'B', 'C', 'D'].includes(q.get('sejlruter')) ? q.get('sejlruter') : 'D';
   $('flodbjerg').value = q.get('flodbjerg') ?? 'B';
+  $('symbolsaet').value = saetKode();
   $('bakkekerne').checked = q.get('bakkekerne') === 'ja';
   $('froe').value = num('froe', 1);
 }
@@ -295,6 +312,7 @@ function knapper() {
   $('medKompas').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? null : 'nej')));
   $('medKartusche').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? 'kartusche' : null)));
   $('sejlstil').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.value, 'D')));
+  $('symbolsaet').addEventListener('change', e => aendr(() => saet('saet', e.target.value, 'janssonius')));
   $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
   $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.checked ? 'ja' : null)));
   $('froe').addEventListener('change', e => aendr(() => saet('froe', Math.max(1, Math.round(Number(e.target.value) || 1)), 1)));
@@ -514,7 +532,7 @@ async function gem(art) {
 // ---------------- start ----------------
 async function main() {
   const t0 = performance.now();
-  [atlas, symboler] = await Promise.all([
+  [atlas, grundSymboler] = await Promise.all([
     hentAtlas(),
     fetch(egenAdresse(q.get('symboler')) ?? 'data/symboler.json').then(r => r.json()),
     document.fonts.load("10px 'IM Fell English'"),

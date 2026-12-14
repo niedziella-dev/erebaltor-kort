@@ -26,12 +26,16 @@ def _sti(p, f):
     return ''.join(d)
 
 
-def trace(path, silhuet=False, maks_px=None, drej=0):
+def trace(path, silhuet=False, maks_px=None, drej=0, beskaer=False):
     """Returnerer {'d', 'w', 'blaek', 'kilde_px'} og evt. 'fyld' (silhuet til overlapning).
 
     blaek = blækareal i enheder af højde², så areal i mm² = blaek * h_mm**2.
     """
     im = Image.open(path).convert('RGBA')
+    if beskaer:   # faste lærreder med tom kant (Wuggy): beskær til blækboksen (alfa > 16), så maks_px gælder selve symbolet
+        a0 = np.array(im)[:, :, 3]
+        ys, xs = np.nonzero(a0 > 16)
+        im = im.crop((max(0, xs.min() - 2), max(0, ys.min() - 2), min(im.width, xs.max() + 3), min(im.height, ys.max() + 3)))
     if drej:   # grader mod uret (PIL), gennemsigtige hjørner
         im = im.rotate(drej, expand=True, resample=Image.BICUBIC)
     if maks_px and max(im.size) > maks_px:   # store PNG'er giver unødigt tunge stier (symbolet er kun få mm på papiret)

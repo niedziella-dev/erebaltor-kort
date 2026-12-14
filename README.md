@@ -14,6 +14,7 @@ Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny ops
 ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin      udsnit i scan-px (uden: Zorakin)
 ?land=zorakin                                       landets udstrækning beregnes (fra landesiden)
 &papir=A3L|A3S  &stil=let  &byer=2-4  &froe=7       (gammelt navn: taethed)
+&saet=wuggy                                         symbolsæt (standard: Janssonius)
 &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
@@ -39,6 +40,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/geometri.js` | Klipning, udglatning, gitter, afstandsfelt, frøstyret tilfældighed |
 | `web/js/eksport.js` | SVG/PDF/PNG-eksport |
 | `web/data/symboler.json` | Vektoriserede symboler (lavet med `tools/vektoriser.py`) |
+| `web/data/symboler-wuggy.json` | Wuggy-sættet, hentes kun ved `?saet=wuggy` (lavet med `tools/vektoriser_wuggy.py`); koblingen til kortets typer står i `SYMBOLSAET` i `indstillinger.js` |
 | `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
 | `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
 | `tools/proevekort.mjs` | Kører siden i headless Chrome, måler tid og gemmer prøvekort |
@@ -46,5 +48,6 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 
 ## Licenser for indhold
 - Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0, Harrewyn 2.0 og Ogilby 2.0 (CC0).
+- Symbolsættet Wuggy (`?saet=wuggy`): Wuggy's Classic Cartography Set, Ari-Matti Toivonen (CC BY 4.0). Kortet skriver selv kreditlinjen "Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0", når sættet bruges.
 - Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).
 - jsPDF og svg2pdf.js: MIT.
