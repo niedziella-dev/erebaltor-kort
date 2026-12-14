@@ -16,7 +16,7 @@ export function vaelgPapir(ramme, valg = 'auto', margen = 10) {
   return skala('A3S') > skala('A3L') * 1.03 ? 'A3S' : 'A3L';
 }
 
-export const STIL = {
+const STANDARD_STIL = {
   papir: '#efe8d7', hav: '#e3dfd2', blaek: '#1c1610', boelge: '#8f887a',
   boelger: [1.0, 2.2, 3.6, 5.2],          // afstand fra kyst i mm
   boelgeBredde: [0.22, 0.2, 0.17, 0.14],
@@ -25,6 +25,8 @@ export const STIL = {
   graense: { 1: { w: 0.45, dash: '2.4 1.1' }, 2: { w: 0.25, dash: '1.1 0.9' } },
   font: { normal: 'IM Fell English', sc: 'IM Fell English SC' },
 };
+
+export const STIL = STANDARD_STIL;
 
 // Godkendt symboltabel (projekthukommelse, 2026-12-13).
 const BYSYMBOL = {
@@ -70,6 +72,9 @@ export function lavKort(atlas, symboler, opt, maal) {
   const saetKode = SYMBOLSAET[opt.saet] && opt.saet !== 'janssonius' ? opt.saet : null;
   const saet = saetKode ? SYMBOLSAET[saetKode] : {};
   const bySymbol = saet.by ?? BYSYMBOL;
+  // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)
+  const STIL = saet.farver ? { ...STANDARD_STIL, ...saet.farver } : STANDARD_STIL;
+  const rasterDefs = new Map();   // farvede rastersymboler (trin 13): defineres én gang og genbruges via <use>
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
   const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt, symbolsaet: saetKode ?? 'janssonius' };
 
@@ -109,7 +114,19 @@ export function lavKort(atlas, symboler, opt, maal) {
   lag.push(`<g clip-path="url(#felt)">`);
   lag.push(`<rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" fill="${STIL.hav}"/>`);
   lag.push(`<g id="land-flader" stroke="none">` + synlige.map(v =>
-    `<path d="${sti(v.mm, true)}" fill="${v.r.type === 'land' ? STIL.papir : STIL.hav}"/>`).join('') + `</g>`);
+    `<path d="${sti(v.mm, true)}" fill="${v.r.type === 'land' ? STIL.land ?? STIL.papir : STIL.hav}"/>`).join('') + `</g>`);
+  // farvestil: atlassets terrænflader farvelægges under symbolerne (kun land)
+  if (STIL.terraen) {
+    const fl = atlas.temalag.find(t => t.id === 'terraen')?.flader ?? [];
+    const lagD = {};
+    for (const f of fl) {
+      if (f.til != null || !STIL.terraen[f.type] || !overlapper(bbox(f.punkter), K)) continue;
+      const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
+      (lagD[f.type] ??= []).push(sti(pg.map(P), true));
+    }
+    lag.push(`<g id="terraenflader" clip-path="url(#land)" stroke="none">` + Object.keys(STIL.terraen).filter(t => lagD[t])
+      .map(t => `<path fill="${STIL.terraen[t]}" d="${lagD[t].join('')}"/>`).join('') + `</g>`);
+  }
 
   // Vandlinjer: for hver afstand (yderst først) en bred streg i linjefarve og en lidt smallere i havfarve.
   const bl = [];
@@ -152,7 +169,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     flush();
   });
   stat.floder = floder.length;
-  const floderPlads = lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${flodStier.join('')}"/></g>`) - 1;
+  const floderPlads = lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${flodStier.join('')}"/></g>`) - 1;
 
   // ---------- Grænser ----------
   const gr = { 1: [], 2: [] };
@@ -185,6 +202,14 @@ export function lavKort(atlas, symboler, opt, maal) {
 
   const tegnSymbol = (navn, x, yBund, h) => {
     const sy = S[navn];
+    if (sy.img) {   // farvet rastersymbol: ingen papirkant (billedet har sin egen kant eller ingen)
+      const id = rasterId(navn);
+      if (!rasterDefs.has(id)) rasterDefs.set(id, rasterSymbol(id, sy));
+      symLag.push(`<use href="#${id}" transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"/>`);
+      const boks = { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
+      blaekBokse.push({ boks, blaek: (sy.blaek ?? 0.3) * h * h });
+      return boks;
+    }
     // papirfarvet kant under symbolet, så kyst- og grænselinjer ikke løber gennem det
     const tr = `transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"`;
     symLag.push(`<path ${tr} fill="${STIL.papir}" stroke="${STIL.papir}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/><path ${tr} fill-rule="evenodd" d="${sy.d}"/>`);
@@ -268,7 +293,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Kompasrose og målestok (trin 05) ----------
   let kompasSvg = '';
   if (opt.kompas !== false) {
-    const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font } });
+    const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font }, rose: saet.kompas });
     kompasSvg = k.svg; Object.assign(stat, k.stat);
   }
 
@@ -304,7 +329,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     if (valg.ov > 0) { konflikter++; by.navnekonflikt = true; }
     optaget.push(valg.bx);
     blaekBokse.push({ boks: valg.bx, blaek: 0.2 * w * (op + ned) });
-    txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv));
+    txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv, STIL));
   }
   stat.navnekonflikter = konflikter;
 
@@ -401,20 +426,20 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '';
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs;
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
     if (t.flodKlip.some(c => c > 0)) {
       const d = flodPunkter.map((fp, i) => fp.length - (t.flodKlip[i] ?? 0) > 1 ? flodPolygon(fp.slice(t.flodKlip[i] ?? 0).map(([x, y, w]) => [[x, y], w])) : '').join('');
-      lag[floderPlads] = `<g id="floder" clip-path="url(#land)"><path fill="${STIL.blaek}" d="${d}"/></g>`;
+      lag[floderPlads] = `<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${d}"/></g>`;
     }
     stat.terraen = t.stat;
   }
 
-  if (terraenDefs) lag[defsPlads] = `<defs>${terraenDefs}</defs>`;
+  if (terraenDefs || rasterDefs.size) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}</defs>`;
   // ---------- Ramme og kolofon ----------
-  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''} · ${saet.kredit ? `${esc(saet.kredit)} · anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)` : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''} · ${saet.kredit ? `${esc(saet.kredit)} · ${esc(saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)')}` : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
 <rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>
@@ -476,7 +501,13 @@ function flodPolygon(pkt) {
   return sti([...V, ...H.reverse()], true);
 }
 
-function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, sp = 0, glorie = 0.7) {
+// Farvet rastersymbol (trin 13) som <g id> i <defs>: billedet i symbolets enhedskoordinater (højde 1, bund-midte = 0,0)
+export function rasterSymbol(id, sy) {
+  return `<g id="${id}"><image href="${sy.img}" x="${-sy.w / 2}" y="-1" width="${sy.w}" height="1" preserveAspectRatio="none"/></g>`;
+}
+const rasterId = navn => 'r-' + navn.replace(/[^A-Za-z0-9-]/g, '');
+
+function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, STIL = STANDARD_STIL, sp = 0, glorie = 0.7) {
   const a = `x="${f2(x)}" y="${f2(y)}" font-family="${fam}" font-size="${fs}"${kursiv ? ' font-style="italic"' : ''}${sp ? ` letter-spacing="${f2(sp)}"` : ''}`;
   const t = esc(tekst);
   return `<text ${a} fill="none" stroke="${STIL.papir}" stroke-width="${glorie}" stroke-linejoin="round">${t}</text><text ${a} fill="${STIL.blaek}">${t}</text>`;

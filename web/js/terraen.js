@@ -284,12 +284,12 @@ export function lavTerraen(ctx) {
   // ---------- 6. Tegning: bagfra og frem efter fodens y ----------
   placeret.sort((a, b) => a.y - b.y);
   const brugte = [...new Set(placeret.map(p => p.sym))];
-  const id = s => 't-' + s.replace(/ /g, '');
+  const id = s => 't-' + s.replace(/[^A-Za-z0-9-]/g, '');
   // tynde streger (fx Popple) kan gøres kraftigere med en streg om symbolet (AABENT.streg, mm på papiret ved gennemsnitshøjden)
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
   const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
-  const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
+  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
