@@ -1,9 +1,11 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT } from './indstillinger.js';
+import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
-const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov'];  // placeringsprioritet
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'krat', 'steppe'];  // placeringsprioritet
+const AABNE = new Set(['sump', 'marker', 'krat', 'steppe']);   // åbent land (trin 03)
 // skovbakker = spredte bakkesymboler, hvor skov ligger oven på bakker
 
 /**
@@ -19,6 +21,8 @@ export function lavTerraen(ctx) {
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
+  if (ctx.marker?.bredde) cfg.marker = { ...cfg.marker, bredde: ctx.marker.bredde };
+  if (ctx.marker?.afstand) cfg.marker = { ...cfg.marker, afstand: ctx.marker.afstand };
   // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
   if (ctx.bjergKerne) for (const t of ['hoejfjeld', 'bjerge', 'bakker'])
     cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
@@ -54,6 +58,9 @@ export function lavTerraen(ctx) {
     }
   }
   const optSum = sumTabel(g, opt);
+  // vand: åbent land-symboler skal ligge helt inden for kysten (marker er høje og ville ellers stikke ud over den)
+  const vand = g.ny8(); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
+  const vandSum = sumTabel(g, vand);
 
   // ---------- 3. Blækbudget ----------
   const bf = FELLES.budgetFelt, bnx = Math.ceil((felt.x1 - felt.x0) / bf), bny = Math.ceil((felt.y1 - felt.y0) / bf);
@@ -64,18 +71,35 @@ export function lavTerraen(ctx) {
 
   // ---------- 4. Klimazone (kun hvis der er skov) ----------
   const zoneAt = klimaZoner(atlas, T);
+  const AL = ctx.aabent === false ? null : aabentLand(ctx, type, zoneAt);
+
+  // Åbent land-symboler må ikke overlappe terrænsymboler eller hinanden (de har ingen dækkende silhuet).
+  let symOpt = null;
+  const fr = AABENT.frirum;
+  const markerBoks = b => g.rekt({ x0: b.x0 - fr, y0: b.y0 - fr, x1: b.x1 + fr, y1: b.y1 + fr }, k => (symOpt[k] = 1));
+  const boksFri = b => {
+    const i0 = Math.max(0, g.i(b.x0)), i1 = Math.min(g.nx - 1, g.i(b.x1)), j0 = Math.max(0, g.j(b.y0)), j1 = Math.min(g.ny - 1, g.j(b.y1));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (symOpt[j * g.nx + i]) return false;
+    return true;
+  };
 
   // ---------- 5. Placering ----------
   const placeret = [];
   const skovBakkeBokse = [];   // bakker i skov: træer holder fri af dem (hvis friTraeer)
   const stat = { taethed: ctx.taethed, froe, antal: {}, kaeder: [] };
   for (const navn of RAEKKEFOELGE) {
-    const sb = navn === 'skovbakker';
+    const sb = navn === 'skovbakker', aaben = AABNE.has(navn);
     if (sb && !cfg.skovBakker?.afstand) continue;
+    if (aaben && (!AL || !cfg[navn])) continue;
+    if (aaben && !symOpt) {   // første åbent land-type: byg gitter af de allerede placerede terrænsymboler
+      symOpt = g.ny8();
+      for (const p of placeret) markerBoks({ x0: p.x - p.w * 0.45, x1: p.x + p.w * 0.45, y0: p.y - p.h * 0.9, y1: p.y });
+    }
     const v = TYPER[sb ? 'skov' : navn];
     const c = sb ? { ...cfg.bakker, ...cfg.skovBakker } : cfg[navn];
-    const region = g.ny8(); let n = 0;
-    for (let k = 0; k < N; k++) if (type[k] === v && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
+    let region = g.ny8(), n = 0;
+    if (aaben) { region = AL.masker[navn]; for (let k = 0; k < N; k++) n += region[k]; }
+    else for (let k = 0; k < N; k++) if (type[k] === v && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
     if (!n) { stat.antal[navn] = 0; continue; }
     const D = afstandsfelt(g, region);
     const R = rng(froe ^ hash(navn));
@@ -85,7 +109,12 @@ export function lavTerraen(ctx) {
     // tæt kerne i store skove: afstanden falder fra "afstand" ved kanten til kerne.afstand i dybden kerne.dybde (mm fra kanten)
     const kerne = c.kerne?.dybde ? c.kerne : null;
     const dybdeT = k => (kerne && k >= 0 ? Math.max(0, Math.min(1, (D[k] - c.kant) / (kerne.dybde - c.kant))) : 0);
-    const rAt = (x, y) => (kerne ? pc + (kerne.afstand - pc) * dybdeT(g.idx(x, y)) : pc);
+    const bakkeF = navn === 'marker' ? 1 / Math.sqrt(AABENT.bakkeTaethed) : 1;   // marker: halv tæthed på bakker
+    const rAt = (x, y) => {
+      if (kerne) return pc + (kerne.afstand - pc) * dybdeT(g.idx(x, y));
+      if (bakkeF !== 1) { const k = g.idx(x, y); if (k >= 0 && AL.bakke[k]) return pc * bakkeF; }
+      return pc;
+    };
     const forTaet = (x, y, r) => {
       const ci = Math.floor(x / pc), cj = Math.floor(y / pc), m = Math.ceil(r / pc);
       for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
@@ -104,7 +133,7 @@ export function lavTerraen(ctx) {
         for (const [s, w] of saet) { if ((r -= w) < 0) { sort = s; break; } }
         liste = SYMBOLER.trae[sort]; return { sym: liste[Math.floor(R() * liste.length)], sort, zone: z };
       }
-      liste = SYMBOLER[sb ? 'bakker' : navn];
+      liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : SYMBOLER[sb ? 'bakker' : navn];
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -120,6 +149,7 @@ export function lavTerraen(ctx) {
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
       if (optSum(boks) > 0) return false;
+      if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;
         for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
@@ -132,6 +162,8 @@ export function lavTerraen(ctx) {
       placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn),
         fast: !!kerne?.fast });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
       if (sb) skovBakkeBokse.push(boks);
+      // åbent land-symboler har en dækkende silhuet og må overlappe hinanden lidt: kun kernen af symbolet spærres
+      if (aaben) markerBoks({ x0: x - w * AABENT.kerne, x1: x + w * AABENT.kerne, y0: yf - h * AABENT.kerne * 2, y1: yf });
       return true;
     };
 
@@ -191,6 +223,7 @@ export function lavTerraen(ctx) {
   if (fjern.size) { const rest = placeret.filter(p => !fjern.has(p)); placeret.length = 0; placeret.push(...rest); }
   stat.antal = placeret.reduce((a, p) => ((a[p.type] = (a[p.type] ?? 0) + 1), a), {});
   stat.afvist_blaekbudget = afvistBudget;
+  if (AL) stat.aabent_land = AL.stat;
   let maksAndel = 0; for (const b of budget) maksAndel = Math.max(maksAndel, b / (bf * bf));
   stat.blaek_maks_andel = Math.round(maksAndel * 100) / 100;
 
@@ -198,7 +231,11 @@ export function lavTerraen(ctx) {
   placeret.sort((a, b) => a.y - b.y);
   const brugte = [...new Set(placeret.map(p => p.sym))];
   const id = s => 't-' + s.replace(/ /g, '');
-  const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd" d="${S[s].d}"/></g>`).join('');
+  // tynde streger (fx Popple) kan gøres kraftigere med en streg om symbolet (AABENT.streg, mm på papiret ved gennemsnitshøjden)
+  const hSum = new Map();
+  for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
+  const streg = s => { const v = hSum.get(s), w = AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
+  const defs = brugte.map(s => `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
