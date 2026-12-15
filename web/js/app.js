@@ -152,7 +152,7 @@ function kortValg() {
   const o = {
     ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
     titelPos: q.has('titelpos') ? q.get('titelpos').split(',').map(Number) : undefined,
-    saet: saetKode(), farve: FARVEPALETTER[q.get('farve')] ? q.get('farve') : undefined, aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
+    saet: saetKode(), farve: FARVEPALETTER[q.get('farve')] ? q.get('farve') : undefined, aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, bynavne: q.has('bynavne') ? num('bynavne') : undefined, glorie: q.get('glorie') === 'ja' ? true : q.get('glorie') === 'nej' ? false : undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
@@ -250,6 +250,11 @@ function opdaterVaerktoej() {
   $('farvepalet').value = FARVEPALETTER[q.get('farve')] ? q.get('farve') : '';
   $('bakkekerne').checked = q.get('bakkekerne') === 'ja';
   $('froe').value = num('froe', 1);
+  // bynavnestørrelse: en værdi fra adressen, der ikke er i listen, får sin egen linje
+  const bn = String(num('bynavne', 1)), sel = $('bynavne');
+  if (![...sel.options].some(o => o.value === bn)) { sel.querySelector('[data-egen]')?.remove(); sel.add(new Option('× ' + bn.replace('.', ','), bn)); sel.options[sel.options.length - 1].dataset.egen = ''; }
+  sel.value = bn;
+  $('glorie').value = q.get('glorie') ?? '';
 }
 
 const aendr = fn => { fn(); gemAdresse(); tegn(); };
@@ -316,6 +321,8 @@ function knapper() {
   $('symbolsaet').addEventListener('change', e => aendr(() => saet('saet', e.target.value, 'janssonius')));
   $('farvepalet').addEventListener('change', e => aendr(() => saet('farve', e.target.value, '')));
   $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
+  $('bynavne').addEventListener('change', e => aendr(() => saet('bynavne', e.target.value, '1')));
+  $('glorie').addEventListener('change', e => aendr(() => saet('glorie', e.target.value, '')));
   $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.checked ? 'ja' : null)));
   $('froe').addEventListener('change', e => aendr(() => saet('froe', Math.max(1, Math.round(Number(e.target.value) || 1)), 1)));
 

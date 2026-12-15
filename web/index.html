@@ -59,6 +59,9 @@
       <label class="skyder">Bjergtæthed <input type="range" id="bjergtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
       <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
       <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
+      <h3>Navne</h3>
+      <label class="valg">Bynavne <select id="bynavne">
+        <option value="1">Normal</option><option value="1.25">Store (× 1,25)</option><option value="1.5">Meget store (× 1,5)</option></select></label>
       <h3>Med på kortet</h3>
       <div class="flueben">
         <label><input type="checkbox" id="medTerraen"> Terræn</label>
@@ -83,6 +86,8 @@
           <option value="">ingen (som stregsættet)</option><option value="A">A: Blaeu-kontur (1630–1670)</option><option value="B">B: Ortelius-fuldfarve (1570–1600)</option><option value="C">C: Van Santen-luksus (1660–1700)</option><option value="ereb">Ereb: det oprindelige Erebaltor-kort</option></select></label>
         <label class="valg">Floder i bjerge <select id="flodbjerg">
           <option value="nu">fri af hele bjerget</option><option value="A">A: bag bjergene</option><option value="B">B: smal kløft</option><option value="C">C: udspring skjult</option><option value="D">D: kun gennembrud</option></select></label>
+        <label class="valg">Lys kant om navne <select id="glorie">
+          <option value="">standard (kun uden farver)</option><option value="ja">altid</option><option value="nej">aldrig</option></select></label>
         <label class="valg"><input type="checkbox" id="bakkekerne"> Tæt kerne også i bakker</label>
         <label class="valg">Frø <input type="number" id="froe" min="1" max="99999" step="1"></label>
         <p class="note">Alle mål er i mm på A3. Hvert valg står i adressen, så et kopieret link tegner præcis det samme kort.</p>

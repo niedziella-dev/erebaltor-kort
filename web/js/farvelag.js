@@ -154,6 +154,8 @@ export function farveLag(pal, c) {
     rx.globalCompositeOperation = 'source-over'; rx.strokeStyle = '#000'; rx.lineWidth = 2 * a + w; rx.stroke(kystSti);
     rx.globalCompositeOperation = 'destination-out'; rx.lineWidth = 2 * a - w; rx.stroke(kystSti);
   }
+  // navne uden glorie: vandlinjerne afbrydes under teksten
+  if (c.fri) { rx.globalCompositeOperation = 'destination-out'; rx.fillStyle = '#000'; for (const pg of c.fri) { rx.beginPath(); pg.forEach(([x, y], i) => (i ? rx.lineTo(x, y) : rx.moveTo(x, y))); rx.closePath(); rx.fill(); } }
   const ring = alfa(rx), ringT = gennem([pal.boelge ?? FARVELAG.boelge, pal.papir]);
 
   // sammensætning

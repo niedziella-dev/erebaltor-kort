@@ -232,7 +232,7 @@ export function tekstBokse(m, c, vinkel, fri = 0.6) {
   return ud;
 }
 
-/** SVG for et navn: tegn for tegn (svg2pdf ignorerer letter-spacing), med papirfarvet glorie. */
+/** SVG for et navn: tegn for tegn (svg2pdf ignorerer letter-spacing), med papirfarvet glorie (ikke med farver.ingenGlorie). */
 export function navnSvg(id, m, stil, c, vinkel, farver, esc, glorie = 0.8) {
   const f2 = v => Math.round(v * 100) / 100;
   const a = `font-family="${stil.fam}" font-size="${f2(m.fs)}"${stil.kursiv ? ' font-style="italic"' : ''}`;
@@ -240,7 +240,9 @@ export function navnSvg(id, m, stil, c, vinkel, farver, esc, glorie = 0.8) {
   const dele = enkelt ? [{ c: m.t, x: -m.w / 2 }] : m.tegn.filter(g => g.c !== ' ');
   const y = f2(m.fs * 0.3);
   const glo = dele.map(g => `<text x="${f2(g.x)}" y="${y}">${esc(g.c)}</text>`).join('');
-  return `<g class="kortnavn" data-id="${esc(id)}" transform="translate(${f2(c[0])} ${f2(c[1])})${vinkel ? ` rotate(${f2(vinkel)})` : ''}" ${a}>` +
+  const start = `<g class="kortnavn" data-id="${esc(id)}" transform="translate(${f2(c[0])} ${f2(c[1])})${vinkel ? ` rotate(${f2(vinkel)})` : ''}" ${a}>`;
+  if (farver.ingenGlorie) return start + `<g fill="${farver.blaek}">${glo}</g></g>`;
+  return start +
     `<g fill="none" stroke="${farver.papir}"${farver.glorieOpacitet != null ? ` stroke-opacity="${farver.glorieOpacitet}"` : ''} stroke-width="${glorie}" stroke-linejoin="round">${glo}</g><g fill="${farver.blaek}">${glo}</g></g>`;
 }
 
