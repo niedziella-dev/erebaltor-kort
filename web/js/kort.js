@@ -84,6 +84,12 @@ export function lavKort(atlas, symboler, opt, maal) {
   const pal = FARVEPALETTER[opt.farve] ?? null;
   if (pal) STIL = { ...STIL, papir: pal.papir, blaek: pal.blaek, land: pal.papir, hav: pal.papir, terraen: undefined,
     flodFarve: pal.flod ?? (saet.farver ? STIL.flodFarve : pal.blaek), graenseFarve: pal.graense, glorieOpacitet: pal.glorie };
+  // glorie (papirfarvet kant) om navne: med farvepalet ses den som en lys kant på det farvede land og hav,
+  // så den er slået fra dér (Søren 15.12.2026). ?glorie=ja|nej tvinger den til eller fra.
+  const navneGlorie = opt.glorie ?? !pal;
+  if (!navneGlorie) STIL = { ...STIL, ingenGlorie: true };
+  // bynavnenes størrelse (?bynavne=1.25): ganger alle fire størrelser; placeringen regner med den nye størrelse
+  const bynavnFaktor = Math.min(2, Math.max(0.5, Number(opt.bynavne) || 1));
   const byFyld = pal?.by ? vaskFarve(pal, pal.by) : STIL.papir;
   const havFyld = pal ? havFarve(pal) : STIL.hav;
   // ankre (ved kysten, hvor havet er lysere) og sabler (på land) får kant i havets/landets farve, med farvepalet ingen kant
@@ -151,7 +157,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     bl.push(`<path d="${kystD}" fill="none" stroke="${STIL.boelge}" stroke-width="${f2(2 * k + w)}" stroke-linejoin="round"/>`);
     bl.push(`<path d="${kystD}" fill="none" stroke="${STIL.hav}" stroke-width="${f2(2 * k - w)}" stroke-linejoin="round"/>`);
   }
-  if (!pal) lag.push(`<g id="vandlinjer" clip-path="url(#vand)">${bl.join('')}</g>`);   // med farvepalet ligger vandlinjerne i farvelaget
+  const vandlinjePlads = pal ? -1 : lag.push(`<g id="vandlinjer" clip-path="url(#vand)">${bl.join('')}</g>`) - 1;   // med farvepalet ligger vandlinjerne i farvelaget
   const ruterPlads = lag.push('') - 1;   // sejlruter (udfyldes efter byerne)
 
   // ---------- Floder ----------
@@ -205,11 +211,11 @@ export function lavKort(atlas, symboler, opt, maal) {
     const soeD = synlige.filter(v => v.r.type === 'vand').map(v => sti(v.mm, true)).join('');
     farveCtx = { felt, kystD, soeD, graenseD: gr[1].join('') + gr[2].join(''), terraenD, froe, byer: byP, boelger: STIL.boelger, boelgeBredde: STIL.boelgeBredde, g };
   }
-  lag.push(`<g id="graenser" clip-path="url(#land)" fill="none" stroke="${STIL.graenseFarve ?? STIL.blaek}" stroke-linecap="round">` +
-    [2, 1].map(n => gr[n].length ? `<path d="${gr[n].join('')}" stroke-width="${STIL.graense[n].w}" stroke-dasharray="${STIL.graense[n].dash}"/>` : '').join('') + `</g>`);
+  const graensePlads = lag.push(`<g id="graenser" clip-path="url(#land)" fill="none" stroke="${STIL.graenseFarve ?? STIL.blaek}" stroke-linecap="round">` +
+    [2, 1].map(n => gr[n].length ? `<path d="${gr[n].join('')}" stroke-width="${STIL.graense[n].w}" stroke-dasharray="${STIL.graense[n].dash}"/>` : '').join('') + `</g>`) - 1;
 
   // Kystlinje øverst på land/vand
-  lag.push(`<path id="kystlinje" d="${kystD}" fill="none" stroke="${STIL.blaek}" stroke-width="${STIL.kyst}" stroke-linejoin="round"/>`);
+  const kystPlads = lag.push(`<path id="kystlinje" d="${kystD}" fill="none" stroke="${STIL.blaek}" stroke-width="${STIL.kyst}" stroke-linejoin="round"/>`) - 1;
   const terraenPlads = lag.push('') - 1;   // udfyldes efter navnene (navne og byer har forrang)
   lag.push(`</g>`);
 
@@ -329,6 +335,14 @@ export function lavKort(atlas, symboler, opt, maal) {
   const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
   const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
   let konflikter = 0;
+  // uden glorie holder linjerne (kyst, vandlinjer, floder, grænser, sejlruter) i stedet fri af navnene: de afbrydes under teksten
+  const friFlader = [];
+  // … og et navn, der ligger hen over kysten, koster (kystlinjen ville få et hul): straf efter den mindste dels andel
+  const kystStraf = !STIL.ingenGlorie ? () => 0 : bx => {
+    let land = 0, n = 0;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 2; j++) { n++; if (erLandMm([bx.x0 + (bx.x1 - bx.x0) * i / 8, bx.y0 + (bx.y1 - bx.y0) * j / 2])) land++; }
+    return (FELLES.bynavnKyst ?? 300) * Math.min(land, n - land) / n;
+  };
   // Bynavne i bjerge (forsøg 14.12.2026, ?bynavnbjerg=): nu = som før · side = navnet lægges på den side af byen,
   // hvor det dækker mindst bjerg · fod = kun bjergenes fod holder fri af navnet · sidefod = begge
   const bnb = opt.bynavnBjerg ?? FELLES.bynavnBjerg ?? 'nu';
@@ -345,7 +359,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   for (const by of byer) {
     const { b } = by;
     const st = b.stoerrelse ?? 1;
-    const fs = NAVNESTR[st] ?? 2.6;
+    const fs = (NAVNESTR[st] ?? 2.6) * bynavnFaktor;
     const kursiv = b.fristad || b.status === 'piratby';
     const tekst = b.hovedstad ? b.navn.toUpperCase() : b.navn;
     const w = maal(tekst, STIL.font.normal, kursiv, fs);
@@ -364,7 +378,7 @@ export function lavKort(atlas, symboler, opt, maal) {
       if (!inde(bx)) continue;
       const ov = optaget.reduce((a, o) => a + overlapAreal(o, bx), 0);
       if (bjergAreal) {   // fri plads først, så mindst bjerg (lille tillæg for rækkefølgen, så højre side vinder ved lige)
-        const score = (ov > 0 ? 1e6 + ov : 0) + bjergAreal(bx) + i * 2;
+        const score = (ov > 0 ? 1e6 + ov : 0) + bjergAreal(bx) + i * 2 + kystStraf(bx);
         if (!valg || score < valg.score) valg = { x, y, bx, ov, score };
         continue;
       }
@@ -376,6 +390,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     optaget.push(bnb === 'nu' || bnb === 'side' ? valg.bx : { ...valg.bx, navn: true });
     blaekBokse.push({ boks: valg.bx, blaek: 0.2 * w * (op + ned) });
     txtLag.push(tekstMedGlorie(tekst, valg.x, valg.y, fs, STIL.font.normal, kursiv, STIL));
+    if (STIL.ingenGlorie) friFlader.push(rektPoly(valg.bx, FRI_RAND));
   }
   stat.navnekonflikter = konflikter;
 
@@ -384,11 +399,12 @@ export function lavKort(atlas, symboler, opt, maal) {
   if (opt.navne?.length || opt.tekster?.length) {
     const kat = navneKatalog(atlas);
     const O = opt.navne?.length ? omraader(atlas) : null;
-    const farver = { papir: STIL.papir, blaek: STIL.blaek, glorieOpacitet: STIL.glorieOpacitet };
+    const farver = { papir: STIL.papir, blaek: STIL.blaek, glorieOpacitet: STIL.glorieOpacitet, ingenGlorie: STIL.ingenGlorie };
     const iFelt = q => q[0] >= felt.x0 && q[0] <= felt.x1 && q[1] >= felt.y0 && q[1] <= felt.y1;
     const saet = (id, m, stil, c, vinkel, auto, tekst) => {
       for (const b of tekstBokse(m, c, vinkel)) { optaget.push(b); blaekBokse.push({ boks: b, blaek: 0.15 * (b.x1 - b.x0) * (b.y1 - b.y0) }); }
       ekstraNavne.push(navnSvg(id, m, stil, c, vinkel, farver, esc, stil.fs > 5 ? 1.0 : 0.8));
+      if (STIL.ingenGlorie) friFlader.push(navnPoly(m, c, vinkel));
       const [px, py] = tilPx(c);
       navneStat.push({ id, tekst, pos: [Math.round(px * 10) / 10, Math.round(py * 10) / 10], vinkel: Math.round(vinkel * 10) / 10, auto, w: m.w, h: m.h });
     };
@@ -459,9 +475,10 @@ export function lavKort(atlas, symboler, opt, maal) {
     } else stat.titel = 'flyttet';
     if (c) {
       optaget.push(blok(c));
-      const farver = { papir: STIL.papir, blaek: STIL.blaek, glorieOpacitet: STIL.glorieOpacitet };
+      const farver = { papir: STIL.papir, blaek: STIL.blaek, glorieOpacitet: STIL.glorieOpacitet, ingenGlorie: STIL.ingenGlorie };
       if (mt) titelSvg += navnSvg('titel', mt, st, c, 0, farver, esc, 1.2);
       if (mu) titelSvg += navnSvg('titel', mu, su, [c[0], c[1] + subY], 0, farver, esc, 0.9);
+      if (STIL.ingenGlorie) { if (mt) friFlader.push(navnPoly(mt, c, 0)); if (mu) friFlader.push(navnPoly(mu, [c[0], c[1] + subY], 0)); }
       const [px, py] = tilPx(c);
       stat.titelPos = [Math.round(px * 10) / 10, Math.round(py * 10) / 10];
     }
@@ -484,11 +501,19 @@ export function lavKort(atlas, symboler, opt, maal) {
     stat.terraen = t.stat;
   }
 
-  if (terraenDefs || rasterDefs.size) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}</defs>`;
+  // linjer under navnene afbrydes (kun uden glorie): én klippesti med feltet og navnenes flader som huller
+  const flettetFri = flet(friFlader);
+  let friDef = '';
+  if (flettetFri.length) {
+    friDef = `<clipPath id="fri"><path clip-rule="evenodd" d="${feltRect}${flettetFri.map(pg => sti(pg, true)).join('')}"/></clipPath>`;
+    for (const i of [vandlinjePlads, floderPlads, graensePlads, kystPlads, ruterPlads]) if (i >= 0 && lag[i]) lag[i] = `<g clip-path="url(#fri)">${lag[i]}</g>`;
+    stat.navneFri = flettetFri.length;
+  }
+  if (terraenDefs || rasterDefs.size || friDef) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}${friDef}</defs>`;
   // ---------- Farvelag (palet) ----------
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 
@@ -616,9 +641,32 @@ export function rasterSymbol(id, sy) {
 }
 const rasterId = navn => 'r-' + navn.replace(/[^A-Za-z0-9-]/g, '');
 
+// Flader (papir-mm), som linjerne holder fri af, når navnene ikke har glorie
+const FRI_RAND = 0.35;
+const rektPoly = (b, r = 0) => [[b.x0 - r, b.y0 - r], [b.x1 + r, b.y0 - r], [b.x1 + r, b.y1 + r], [b.x0 - r, b.y1 + r]];
+// navn tegnet med navnSvg: grundlinjen ligger 0,3 × størrelsen under midtpunktet c; teksten fylder ca. -0,42..+0,52 × størrelsen
+function navnPoly(m, c, vinkel, r = FRI_RAND) {
+  const a = vinkel * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+  const x0 = -m.w / 2 - r, x1 = m.w / 2 + r, y0 = -m.fs * 0.42 - r, y1 = m.fs * 0.52 + r;
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [c[0] + x * cs - y * sn, c[1] + x * sn + y * cs]);
+}
+// Flader, der overlapper, slås sammen til deres fælles boks, så evenodd-stien ikke får "huller i hullerne"
+function flet(flader) {
+  let F = flader.map(pg => ({ pg, b: bbox(pg) }));
+  for (let aendret = true; aendret;) {
+    aendret = false;
+    for (let i = 0; i < F.length && !aendret; i++) for (let j = i + 1; j < F.length; j++) if (overlapper(F[i].b, F[j].b)) {
+      const b = { x0: Math.min(F[i].b.x0, F[j].b.x0), y0: Math.min(F[i].b.y0, F[j].b.y0), x1: Math.max(F[i].b.x1, F[j].b.x1), y1: Math.max(F[i].b.y1, F[j].b.y1) };
+      F.splice(j, 1); F[i] = { pg: rektPoly(b), b }; aendret = true; break;
+    }
+  }
+  return F.map(f => f.pg);
+}
+
 function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, STIL = STANDARD_STIL, sp = 0, glorie = 0.7) {
   const a = `x="${f2(x)}" y="${f2(y)}" font-family="${fam}" font-size="${fs}"${kursiv ? ' font-style="italic"' : ''}${sp ? ` letter-spacing="${f2(sp)}"` : ''}`;
   const t = esc(tekst);
+  if (STIL.ingenGlorie) return `<text ${a} fill="${STIL.blaek}">${t}</text>`;
   return `<text ${a} fill="none" stroke="${STIL.papir}"${STIL.glorieOpacitet != null ? ` stroke-opacity="${STIL.glorieOpacitet}"` : ''} stroke-width="${glorie}" stroke-linejoin="round">${t}</text><text ${a} fill="${STIL.blaek}">${t}</text>`;
 }
 

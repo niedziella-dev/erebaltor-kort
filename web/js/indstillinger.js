@@ -100,6 +100,7 @@ export const FELLES = {
   celle: 0.5,          // gitteropløsning i mm
   budgetFelt: 20,      // blækbudget-felt i mm (2 × 2 cm)
   bynavnBjerg: 'side',   // bynavne lægges på den side af byen, hvor de dækker mindst bjerg (B, Søren 14.12.2026); ?bynavnbjerg=nu = gammel
+  bynavnKyst: 300,     // uden glorie: straf for et bynavn hen over kysten (× den mindste dels andel af navnet; bjergareal tæller i mm²)
   frizone: 0.8,        // fri afstand til navne, bysymboler og ankre
   flodFrizone: 0.5,    // fri afstand til floder (ud over flodens halve bredde)
   // Floder i bjerge og højfjeld (Søren valgte B "smal kløft" 14.12.2026): kun bjergets fod skal holde fri af floden,
