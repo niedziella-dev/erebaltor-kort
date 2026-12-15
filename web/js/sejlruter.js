@@ -49,7 +49,7 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
 
   // 1. Vandmaske (land = 1 med lige-ulige-reglen over alle kystringe; søer er huller i landet)
   const land = g.ny8();
-  const ringe = atlas.kyst.ringe.filter(r => overlapper(bbox(r.punkter), R)).map(r => klipPolygon(r.punkter, R)).filter(p => p.length >= 3);
+  const ringe = atlas.kyst.ringe.filter(r => r.til == null && overlapper(bbox(r.punkter), R)).map(r => klipPolygon(r.punkter, R)).filter(p => p.length >= 3);
   g.fyld(ringe, k => (land[k] = 1));
   const vand = new Uint8Array(N); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
   const D = afstandsfelt(g, vand);    // afstand til land i scan-px

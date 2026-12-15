@@ -53,6 +53,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  */
 export function lavKort(atlas, symboler, opt, maal) {
   const t0 = performance.now();
+  atlas = byerNu(atlas);
   const m = opt.margen ?? 10;
   const papirKode = vaelgPapir(opt.ramme, opt.papir ?? 'auto', m);
   const papir = PAPIR[papirKode];
@@ -92,7 +93,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt, symbolsaet: saetKode ?? 'janssonius', farve: pal ? opt.farve : null };
 
   // ---------- Kyst ----------
-  const ringe = atlas.kyst.ringe;
+  const ringe = atlas.kyst.ringe.filter(r => r.til == null);   // kun kystringe, der gælder nu (nedlagte øer ville blive huller)
   const ringById = new Map(ringe.map(r => [r.id, r]));
   const dybde = r => { let d = 0, q = r; while (q.foraelder != null && ringById.has(q.foraelder)) { d++; q = ringById.get(q.foraelder); } return d; };
   const synlige = [];
@@ -512,6 +513,24 @@ ${rammeSvg}
   stat.ms = Math.round(performance.now() - t0);
   stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
   return { svg, stat, papir: papirKode };
+}
+
+// Byerne, som de er på atlassets Nu-dato (meta.nu_dato, ellers nyeste): historik-poster med fra <= Nu lægges oven på byen
+// (flytning, status, land); udslettede byer tages ud. Resten af atlasset er uændret.
+const datoTal = d => { const m = /^(-?\d+)-(\d+)/.exec(d ?? ''); return m ? Number(m[1]) * 100 + Number(m[2]) : null; };
+export function byerNu(atlas) {
+  const liste = atlas.byer?.byer;
+  if (!liste?.some(b => b.historik?.length)) return atlas;
+  const nu = datoTal(atlas.meta?.nu_dato) ?? Infinity;
+  const byer = liste.map(b => {
+    if (!b.historik?.length) return b;
+    const poster = b.historik.filter(h => (datoTal(h.fra) ?? -Infinity) <= nu).sort((x, y) => datoTal(x.fra) - datoTal(y.fra));
+    if (!poster.length) return b;
+    const ny = { ...b };
+    for (const { fra, ...rest } of poster) Object.assign(ny, rest);
+    return ny;
+  }).filter(b => b.status !== 'udslettet');
+  return { ...atlas, byer: { ...atlas.byer, byer } };
 }
 
 // Skibe på de længste ruter: midt på et frit stræk af åbent vand, mindst SEJL.skib.afstand fra hinanden.
