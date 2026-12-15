@@ -12,6 +12,13 @@ const gennem = ([farve, ref]) => { const a = rgb(farve), b = rgb(ref); return a.
 /** Farven, som en vask giver på paletpapiret (til bysymboler og lignende). */
 export function vaskFarve(pal, f) { const t = gennem(f), p = rgb(pal.papir); return hex(p.map((v, i) => v * t[i])); }
 
+/** Havets farve på åbent hav (uden kystbåndet), som farvelaget maler den; papirfarven hvis paletten ikke farver havet. */
+export function havFarve(pal) {
+  const hv = pal.hav; if (!hv) return pal.papir;
+  const t = gennem(hv.farve), a = Math.min(1, Math.max(0, hv.flade)), p = rgb(pal.papir);
+  return hex(p.map((v, i) => v * (pal.type === 'daek' ? 1 - a + t[i] * a : 1 - a * (1 - t[i]))));
+}
+
 /** Kvadreret euklidisk afstand (Felzenszwalb & Huttenlocher) til nærmeste frø, i pixels. */
 function afstand(froe, W, H) {
   const INF = 1e20, d = new Float32Array(W * H);

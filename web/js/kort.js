@@ -3,7 +3,7 @@ import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengd
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen } from './terraen.js';
 import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER } from './indstillinger.js';
-import { farveLag, vaskFarve } from './farvelag.js';
+import { farveLag, vaskFarve, havFarve } from './farvelag.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
@@ -53,6 +53,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  */
 export function lavKort(atlas, symboler, opt, maal) {
   const t0 = performance.now();
+  atlas = byerNu(atlas);
   const m = opt.margen ?? 10;
   const papirKode = vaelgPapir(opt.ramme, opt.papir ?? 'auto', m);
   const papir = PAPIR[papirKode];
@@ -84,12 +85,15 @@ export function lavKort(atlas, symboler, opt, maal) {
   if (pal) STIL = { ...STIL, papir: pal.papir, blaek: pal.blaek, land: pal.papir, hav: pal.papir, terraen: undefined,
     flodFarve: pal.flod ?? (saet.farver ? STIL.flodFarve : pal.blaek), graenseFarve: pal.graense, glorieOpacitet: pal.glorie };
   const byFyld = pal?.by ? vaskFarve(pal, pal.by) : STIL.papir;
+  const havFyld = pal ? havFarve(pal) : STIL.hav;
+  // ankre (ved kysten, hvor havet er lysere) og sabler (på land) får kant i havets/landets farve, med farvepalet ingen kant
+  const ankerFyld = pal ? 'none' : STIL.hav, landFyld = pal ? 'none' : (STIL.land ?? STIL.papir);   // skibe på åbent hav: havets farve i stedet for papirets, så de ikke får hvid glorie
   const rasterDefs = new Map();   // farvede rastersymboler (trin 13): defineres én gang og genbruges via <use>
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
   const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt, symbolsaet: saetKode ?? 'janssonius', farve: pal ? opt.farve : null };
 
   // ---------- Kyst ----------
-  const ringe = atlas.kyst.ringe;
+  const ringe = atlas.kyst.ringe.filter(r => r.til == null);   // kun kystringe, der gælder nu (nedlagte øer ville blive huller)
   const ringById = new Map(ringe.map(r => [r.id, r]));
   const dybde = r => { let d = 0, q = r; while (q.foraelder != null && ringById.has(q.foraelder)) { d++; q = ringById.get(q.foraelder); } return d; };
   const synlige = [];
@@ -222,7 +226,8 @@ export function lavKort(atlas, symboler, opt, maal) {
     .sort((a, b) => b.b.stoerrelse - a.b.stoerrelse || hash(a.b.id) - hash(b.b.id));
   stat.byer = byer.length;
 
-  const tegnSymbol = (navn, x, yBund, h, fyld = STIL.papir) => {
+  // Med farvepalet får symbolerne ingen papirkant (den stod hvidt på det farvede kort); bysymboler beholder deres udfyldning.
+  const tegnSymbol = (navn, x, yBund, h, fyld = pal ? 'none' : STIL.papir, kant = pal ? 'none' : STIL.papir) => {
     const sy = S[navn];
     if (sy.img) {   // farvet rastersymbol: ingen papirkant (billedet har sin egen kant eller ingen)
       const id = rasterId(navn);
@@ -232,9 +237,10 @@ export function lavKort(atlas, symboler, opt, maal) {
       blaekBokse.push({ boks, blaek: (sy.blaek ?? 0.3) * h * h });
       return boks;
     }
-    // papirfarvet kant under symbolet, så kyst- og grænselinjer ikke løber gennem det
+    // kant (normalt papirfarvet) under symbolet, så kyst- og grænselinjer ikke løber gennem det
     const tr = `transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"`;
-    symLag.push(`<path ${tr} fill="${fyld}" stroke="${STIL.papir}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/><path ${tr}${pal ? ` fill="${STIL.blaek}"` : ''} fill-rule="evenodd" d="${sy.d}"/>`);
+    if (fyld !== 'none' || kant !== 'none') symLag.push(`<path ${tr} fill="${fyld}" stroke="${kant}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/>`);
+    symLag.push(`<path ${tr}${pal ? ` fill="${STIL.blaek}"` : ''} fill-rule="evenodd" d="${sy.d}"/>`);
     const boks = { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
     blaekBokse.push({ boks, blaek: (sy.blaek ?? 0.3) * h * h });
     return boks;
@@ -263,7 +269,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     if (b.status === 'piratby') {
       const sb = S['Sabel'];
       const x = boks.x1 + 0.4 + sb.w * SABEL_H / 2;
-      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H));
+      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H, landFyld, landFyld));
     }
   }
 
@@ -294,7 +300,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     }
     if (!bedst) continue;
     const navn = Object.keys(S).find(k => S[k] === sa);
-    optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H));
+    optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H, ankerFyld, ankerFyld));
   }
 
   // ---------- Sejlruter ----------
@@ -307,7 +313,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     lag[ruterPlads] = `<g id="sejlruter" clip-path="url(#vand)">${t.svg}</g>`;
     for (const l of t.linjer) for (let i = 0; i < l.mm.length; i += 2) { const [x, y] = l.mm[i]; ruteBokse.push({ x0: x - 0.6, x1: x + 0.6, y0: y - 0.6, y1: y + 0.6 }); }
     let skibe = 0;
-    if (stil.skibe) skibe = placerSkibe(t.linjer, { navne: saet.skibe ?? SEJL.skib.navne, S, felt, erLandMm, optaget, tegnSymbol, hoejde: sOpt.skibshoejde ?? SEJL.skib.hoejde });
+    if (stil.skibe) skibe = placerSkibe(t.linjer, { navne: saet.skibe ?? SEJL.skib.navne, S, felt, erLandMm, optaget, tegnSymbol, havFyld, hoejde: sOpt.skibshoejde ?? SEJL.skib.hoejde });
     stat.sejlruter = { stil: stil.navn, havne: res.havne.length, ruter: res.ruter.length, synlige_stykker: t.linjer.length, skibe,
       forbindelser: res.ruter.map(r => `${r.a}–${r.b}`) };
   }
@@ -496,10 +502,12 @@ export function lavKort(atlas, symboler, opt, maal) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">
 <rect width="${papir.w}" height="${papir.h}" fill="${STIL.papir}"/>
 ${lag.join('\n')}
+<g clip-path="url(#felt)">
 <g id="kompas-og-maalestok">${kompasSvg}</g>
 <g id="bysymboler" fill="${STIL.blaek}">${symLag.join('')}</g>
 <g id="navne">${txtLag.join('')}</g>
 <g id="kortnavne">${ekstraNavne.join('')}${titelSvg}</g>
+</g>
 ${rammeSvg}
 </svg>`;
   stat.ms = Math.round(performance.now() - t0);
@@ -507,8 +515,26 @@ ${rammeSvg}
   return { svg, stat, papir: papirKode };
 }
 
+// Byerne, som de er på atlassets Nu-dato (meta.nu_dato, ellers nyeste): historik-poster med fra <= Nu lægges oven på byen
+// (flytning, status, land); udslettede byer tages ud. Resten af atlasset er uændret.
+const datoTal = d => { const m = /^(-?\d+)-(\d+)/.exec(d ?? ''); return m ? Number(m[1]) * 100 + Number(m[2]) : null; };
+export function byerNu(atlas) {
+  const liste = atlas.byer?.byer;
+  if (!liste?.some(b => b.historik?.length)) return atlas;
+  const nu = datoTal(atlas.meta?.nu_dato) ?? Infinity;
+  const byer = liste.map(b => {
+    if (!b.historik?.length) return b;
+    const poster = b.historik.filter(h => (datoTal(h.fra) ?? -Infinity) <= nu).sort((x, y) => datoTal(x.fra) - datoTal(y.fra));
+    if (!poster.length) return b;
+    const ny = { ...b };
+    for (const { fra, ...rest } of poster) Object.assign(ny, rest);
+    return ny;
+  }).filter(b => b.status !== 'udslettet');
+  return { ...atlas, byer: { ...atlas.byer, byer } };
+}
+
 // Skibe på de længste ruter: midt på et frit stræk af åbent vand, mindst SEJL.skib.afstand fra hinanden.
-function placerSkibe(linjer, { navne: alle, S, felt, erLandMm, optaget, tegnSymbol, hoejde }) {
+function placerSkibe(linjer, { navne: alle, S, felt, erLandMm, optaget, tegnSymbol, havFyld, hoejde }) {
   const navne = alle.filter(n => S[n]);
   const sorteret = [...linjer].map(l => ({ l, L: laengde(l.mm) })).filter(x => x.L >= SEJL.skib.mindsteRute).sort((a, b) => b.L - a.L);
   const placeret = [];
@@ -531,7 +557,7 @@ function placerSkibe(linjer, { navne: alle, S, felt, erLandMm, optaget, tegnSymb
       if (!bedst || score < bedst.score) bedst = { score, x, y, navn, bx };
     }
     if (!bedst) continue;
-    optaget.push(tegnSymbol(bedst.navn, bedst.x, bedst.y + hoejde * 0.15, hoejde));
+    optaget.push(tegnSymbol(bedst.navn, bedst.x, bedst.y + hoejde * 0.15, hoejde, havFyld, havFyld));
     placeret.push([bedst.x, bedst.y]);
   }
   return placeret.length;
