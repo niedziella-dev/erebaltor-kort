@@ -223,7 +223,8 @@ export function lavKort(atlas, symboler, opt, maal) {
     .sort((a, b) => b.b.stoerrelse - a.b.stoerrelse || hash(a.b.id) - hash(b.b.id));
   stat.byer = byer.length;
 
-  const tegnSymbol = (navn, x, yBund, h, fyld = STIL.papir, kant = STIL.papir) => {
+  // Med farvepalet får symbolerne ingen papirkant (den stod hvidt på det farvede kort); bysymboler beholder deres udfyldning.
+  const tegnSymbol = (navn, x, yBund, h, fyld = pal ? 'none' : STIL.papir, kant = pal ? 'none' : STIL.papir) => {
     const sy = S[navn];
     if (sy.img) {   // farvet rastersymbol: ingen papirkant (billedet har sin egen kant eller ingen)
       const id = rasterId(navn);
@@ -235,7 +236,8 @@ export function lavKort(atlas, symboler, opt, maal) {
     }
     // kant (normalt papirfarvet) under symbolet, så kyst- og grænselinjer ikke løber gennem det
     const tr = `transform="translate(${f2(x)} ${f2(yBund)}) scale(${h})"`;
-    symLag.push(`<path ${tr} fill="${fyld}" stroke="${kant}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/><path ${tr}${pal ? ` fill="${STIL.blaek}"` : ''} fill-rule="evenodd" d="${sy.d}"/>`);
+    if (fyld !== 'none' || kant !== 'none') symLag.push(`<path ${tr} fill="${fyld}" stroke="${kant}" stroke-width="${f2(0.7 / h)}" stroke-linejoin="round" d="${sy.d}"/>`);
+    symLag.push(`<path ${tr}${pal ? ` fill="${STIL.blaek}"` : ''} fill-rule="evenodd" d="${sy.d}"/>`);
     const boks = { x0: x - sy.w * h / 2, x1: x + sy.w * h / 2, y0: yBund - h, y1: yBund };
     blaekBokse.push({ boks, blaek: (sy.blaek ?? 0.3) * h * h });
     return boks;
