@@ -152,7 +152,7 @@ function kortValg() {
   const o = {
     ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
     titelPos: q.has('titelpos') ? q.get('titelpos').split(',').map(Number) : undefined,
-    saet: saetKode(), farve: FARVEPALETTER[q.get('farve')] ? q.get('farve') : undefined, aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
+    saet: saetKode(), farve: FARVEPALETTER[q.get('farve')] ? q.get('farve') : undefined, aabentStil: q.has('aabentstil') ? q.get('aabentstil').split(',') : undefined, bjergStil: q.get('bjergstil') ?? undefined, bynavnBjerg: q.get('bynavnbjerg') ?? undefined, bjergRaekke: q.get('bjergraekke') === 'nej' ? false : q.has('bjergraekkemin') ? { minBredde: num('bjergraekkemin') } : undefined, taethed: stil(), froe: num('froe', 1), byer: q.has('byer') ? laesByer() : undefined,
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },

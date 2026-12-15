@@ -108,6 +108,11 @@ export const FELLES = {
   flodBjerg: 'B',
   flodBjergFod: { bredde: 0.4, hoejde: 0.2 },   // fodens andel af symbolets bredde (midterst) og højde (nederst)
   froe: 1,             // standardfrø
+  // Bjergrække på oversigtskort (forsøg 15.12.2026, rapporter/19-bjerge-oversigtskort-analyse.md): bjergflader, der efter
+  // den normale placering har færre end ét symbol pr. "mmPrSymbol" mm længde, får en række langs midterlinjen.
+  // På rækken krymper symbolet til faktor × fladens bredde (mindst minBredde mm), og det må stikke ud over fladens kant.
+  // ?bjergraekke=nej slår det fra, ?bjergraekkemin=<mm> ændrer mindste bredde.
+  bjergRaekke: { mmPrSymbol: 15, minBredde: 7, faktor: 1.6 },
 };
 
 // Sejlruter (trin 04). Afstande i papir-mm, medmindre andet står.

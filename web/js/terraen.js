@@ -42,6 +42,8 @@ export function lavTerraen(ctx) {
   if (ctx.skovFaktor && ctx.skovFaktor !== 1) cfg.skov = skaler(cfg.skov, ctx.skovFaktor);
   if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge', 'bakker']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
   const froe = ctx.froe ?? FELLES.froe;
+  const BR = ctx.bjergRaekke === false ? null : { ...FELLES.bjergRaekke, ...(ctx.bjergRaekke ?? {}) };
+  let raekkeNu = false;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
 
@@ -210,7 +212,10 @@ export function lavTerraen(ctx) {
       else { const b = valg.bredde ?? c.bredde; w = b[0] + (b[1] - b[0]) * t; h = w / sy.w; }
       const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
-      for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
+      if (raekkeNu) {   // bjergrække (FELLES.bjergRaekke): symbolet krymper til fladens bredde, intet fodtjek
+        const kk = g.idx(x, y), wf = Math.max(BR.minBredde, (kk >= 0 ? D[kk] : 0) * 2 * BR.faktor);
+        if (w > wf) { h *= wf / w; w = wf; }
+      } else for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }
       const boks = { x0: x - w / 2, x1: x + w / 2, y0: yf - h, y1: yf };
       if (BJERGTYPER.has(navn)) {
         if (optBjergSum(boks) > 0) return false;
@@ -279,6 +284,25 @@ export function lavTerraen(ctx) {
         if (proev(x, y, rAt(x, y))) { aktive.push(pkt[pkt.length - 1]); fandt = true; break; }
       }
       if (!fandt) aktive.splice(ai, 1);
+    }
+
+    // c2) bjergrække på oversigtskort: flader med for få symboler får en række langs midterlinjen
+    if (BR && BJERGTYPER.has(navn)) {
+      const lab = new Int32Array(N).fill(-1), ks = komponenter(g, region);
+      ks.forEach((kp, i) => { for (const k of kp) lab[k] = i; });
+      const tael = new Array(ks.length).fill(0);
+      for (const [x, y] of pkt) { const k = g.idx(x, y); if (k >= 0 && lab[k] >= 0) tael[lab[k]]++; }
+      let nr = 0, nf = 0;
+      ks.forEach((kp, i) => {
+        const f = aflangheden(g, kp);
+        if (tael[i] >= Math.max(1, f.laengde / BR.mmPrSymbol)) return;
+        nf++;
+        const ryg = kp.filter(k => erRyg(g, D, k) && D[k] >= 0.5).sort((a, b) => D[b] - D[a]);
+        raekkeNu = true;
+        for (const k of ryg) if (proev(g.cx(k % g.nx), g.cy((k / g.nx) | 0) + Math.min(D[k], 3) * 0.5, pc * cfg.kaede.afstandFaktor)) nr++;
+        raekkeNu = false;
+      });
+      stat.bjergraekke = { ...stat.bjergraekke, [navn]: { flader: nf, symboler: nr } };
     }
 
     // d) huller i bjergmassen (forsøg, saet.udfyld): celler, som intet bjergs krop dækker, får et ekstra bjerg
