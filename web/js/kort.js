@@ -84,7 +84,9 @@ export function lavKort(atlas, symboler, opt, maal) {
   if (pal) STIL = { ...STIL, papir: pal.papir, blaek: pal.blaek, land: pal.papir, hav: pal.papir, terraen: undefined,
     flodFarve: pal.flod ?? (saet.farver ? STIL.flodFarve : pal.blaek), graenseFarve: pal.graense, glorieOpacitet: pal.glorie };
   const byFyld = pal?.by ? vaskFarve(pal, pal.by) : STIL.papir;
-  const havFyld = pal ? havFarve(pal) : STIL.hav;   // skibe på åbent hav: havets farve i stedet for papirets, så de ikke får hvid glorie
+  const havFyld = pal ? havFarve(pal) : STIL.hav;
+  // ankre (ved kysten, hvor havet er lysere) og sabler (på land) får kant i havets/landets farve, med farvepalet ingen kant
+  const ankerFyld = pal ? 'none' : STIL.hav, landFyld = pal ? 'none' : (STIL.land ?? STIL.papir);   // skibe på åbent hav: havets farve i stedet for papirets, så de ikke får hvid glorie
   const rasterDefs = new Map();   // farvede rastersymboler (trin 13): defineres én gang og genbruges via <use>
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
   const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt, symbolsaet: saetKode ?? 'janssonius', farve: pal ? opt.farve : null };
@@ -266,7 +268,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     if (b.status === 'piratby') {
       const sb = S['Sabel'];
       const x = boks.x1 + 0.4 + sb.w * SABEL_H / 2;
-      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H));
+      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H, landFyld, landFyld));
     }
   }
 
@@ -297,7 +299,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     }
     if (!bedst) continue;
     const navn = Object.keys(S).find(k => S[k] === sa);
-    optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H));
+    optaget.push(tegnSymbol(navn, bedst.c[0], bedst.c[1] + ANKER_H / 2, ANKER_H, ankerFyld, ankerFyld));
   }
 
   // ---------- Sejlruter ----------
