@@ -273,9 +273,9 @@ export function lavKort(atlas, symboler, opt, maal) {
 
     // Piratby: sabel ved siden af symbolet (højre side)
     if (b.status === 'piratby') {
-      const sb = S['Sabel'];
+      const sabel = saet.sabel && S[saet.sabel] ? saet.sabel : 'Sabel', sb = S[sabel];
       const x = boks.x1 + 0.4 + sb.w * SABEL_H / 2;
-      optaget.push(tegnSymbol('Sabel', x, boks.y1 - 0.3, SABEL_H, landFyld, landFyld));
+      optaget.push(tegnSymbol(sabel, x, boks.y1 - 0.3, SABEL_H, landFyld, landFyld));
     }
   }
 
@@ -287,7 +287,8 @@ export function lavKort(atlas, symboler, opt, maal) {
     let vx = hp[0] - p[0], vy = hp[1] - p[1];
     const l0 = Math.hypot(vx, vy);
     const grund = l0 > 0.01 ? Math.atan2(vy, vx) : Math.PI / 2;
-    const sa = S['Anchorage ' + String(1 + hash(b.id + 'a') % 3).padStart(3, '0')];
+    const ankre = saet.anker?.filter(n => S[n]).length ? saet.anker.filter(n => S[n]) : ['Anchorage 001', 'Anchorage 002', 'Anchorage 003'];
+    const sa = S[ankre[hash(b.id + 'a') % ankre.length]];
     const aw = sa.w * ANKER_H;
     let bedst = null;
     // prøv retninger omkring havnepunktets retning og et par afstande; kræv vand under ankeret.
@@ -489,7 +490,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
@@ -518,7 +519,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
 
   // ---------- Ramme og kolofon ----------
-  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? `${esc(saet.kredit)} · ${esc(saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)')}` : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? [saet.kredit, saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)'].filter(Boolean).map(esc).join(' · ') : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
 <rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>
