@@ -111,6 +111,19 @@ export const FELLES = {
   froe: 1,             // standardfrø
 };
 
+// Placering af bjerge og bakker (Sørens ønske 18.12.2026, kortside_oenske_bjerge_bakker_v1_00.md).
+// lukBaand: en lavere bjergtype måler kantafstanden kun fra sin ydre kant; de højere typer i "hoejere" tæller som
+//   inde, så der ikke opstår et tomt bånd langs grænsen. Foden skal stadig stå på egen type.
+// bakkeGrad: inden for bakkeZone mm fra bjerg/højfjeld bruges de høje bakker (lav b:h) og øverst i breddeintervallet,
+//   længere væk de lave. Sættets bakker sorteres efter form (b:h), ikke efter filnavn.
+// Standard for alle sæt her; et sæt kan ændre det med "placering", og ?lukbaand=ja|nej / ?bakkegrad=ja|nej vinder.
+export const PLACERING = {
+  lukBaand: false,
+  hoejere: { bjerge: ['hoejfjeld'], bakker: ['bjerge', 'hoejfjeld'] },
+  bakkeGrad: false,
+  bakkeZone: 15,
+};
+
 // Sejlruter (trin 04). Afstande i papir-mm, medmindre andet står.
 export const SEJL = {
   mindsteBy: 2,          // havne = havnebyer og flodhavne af størrelse 2–4 (Søren 14.12.2026; før str. 3–4)
@@ -207,6 +220,43 @@ export const SYMBOLSAET = {
     },
     skibe: ['Wuggy Boat 1'],
   },
+};
+
+// Sørens eget sæt (Kortsymboler_01, tegnet til kortsiden 18.12.2026; ?saet=klassiskfantasy). Laves med
+// tools/svg_saet.py. Proportionerne følger standardsættet, så sættet bruger kortsidens standardmål og -afstande.
+// Krav til tegningerne: D:\DoD\kortside_symbolsaet_krav_v1_06.md (hos Søren).
+const KF = (rolle, n) => raekke(`KF ${rolle} `, tal(1, n).map(i => String(i).padStart(2, '0')));
+SYMBOLSAET.klassiskfantasy = {
+  navn: 'KlassiskFantasy',
+  fil: 'data/symboler-klassiskfantasy.json',
+  kredit: 'Symboler: SN1',
+  kreditKma: '',
+  symboler: {
+    hoejfjeld: KF('hoejtbjerg', 7),
+    bjerge: KF('bjerg', 9),
+    bakker: KF('bakke', 7),
+    trae: { loev: KF('loevtrae', 12), naale: KF('naaletrae', 11), cypres: KF('cypres', 6), akacie: KF('akacie', 5), palme: KF('palme', 6), graes: KF('graestue', 5) },
+    marker: KF('mark', 7),
+    krat: KF('krat', 8),
+    steppe: KF('steppe', 6),
+    sump: KF('sump', 8),
+  },
+  praefiks: 'KF ',
+  ingenStreg: true,   // stregerne er tegnet i den rigtige tykkelse; ingen ekstra streg om træer og åbent land
+  by: {
+    '4h': { navne: KF('by4havn', 3), h: 9 },
+    '4l': { navne: KF('by4', 3), h: 9 },
+    '3': { navne: KF('by3', 4), h: 7 },
+    '2': { navne: KF('by2', 9), h: 5 },
+  },
+  anker: KF('anker', 1),
+  sabel: 'KF sabel 01',
+  skibe: KF('skib', 3),
+  kompas: 'KF kompasrose 01',
+  placering: { lukBaand: true, bakkeGrad: true },
+  // Egne tætheder pr. stil (lægges oven på TAETHED[stil]); tom = kortsidens standard. Eksempel:
+  //   taethed: { taet: { bjerge: { afstand: 5.5 } }, let: { skov: { afstand: 3.0 } } },
+  taethed: {},
 };
 
 // Farveudgave (trin 13): 2-Minute Tabletop "World Map Assets" (CC BY-NC 4.0, ikke til salg). Farvede rastersymboler,

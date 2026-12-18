@@ -1,6 +1,6 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING } from './indstillinger.js';
 import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
@@ -23,6 +23,12 @@ export function lavTerraen(ctx) {
   const saet = ctx.saet ?? {};
   const SYM = saet.symboler ? { ...SYMBOLER, ...saet.symboler, trae: { ...SYMBOLER.trae, ...saet.symboler.trae } } : SYMBOLER;
   for (const [t, m] of Object.entries(saet.maal ?? {})) if (cfg[t]) cfg[t] = { ...cfg[t], ...m };
+  // sættets egne tætheder pr. stil (let/taet): afstand, kant, kerne osv. for de enkelte typer
+  for (const [t, m] of Object.entries(saet.taethed?.[ctx.taethed ?? 'taet'] ?? {})) cfg[t] = typeof m === 'object' && !Array.isArray(m) && cfg[t] ? { ...cfg[t], ...m } : m;
+  // placering af bjerge og bakker (18.12.2026): standard < sæt < URL
+  const PL = { ...PLACERING, ...saet.placering };
+  if (ctx.lukBaand !== undefined) PL.lukBaand = ctx.lukBaand;
+  if (ctx.bakkeGrad !== undefined) PL.bakkeGrad = ctx.bakkeGrad;
   if (ctx.skovBakker) cfg.skovBakker = { ...cfg.skovBakker, ...ctx.skovBakker };
   if (ctx.skov) cfg.skov = { ...cfg.skov, ...ctx.skov };
   if (ctx.blaekbudget) cfg.blaekbudget = ctx.blaekbudget;
@@ -54,6 +60,9 @@ export function lavTerraen(ctx) {
     g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; if (v === TYPER.bakker) bakkeUnder[k] = 1; });
   }
   for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
+  // afstand (mm) fra hver celle til nærmeste bjerg/højfjeld (til bakkernes højde)
+  let afstBjerg = null;
+  if (PL.bakkeGrad) { const ikkeBjerg = g.ny8(); for (let k = 0; k < N; k++) ikkeBjerg[k] = type[k] >= TYPER.bjerge ? 0 : 1; afstBjerg = afstandsfelt(g, ikkeBjerg); }
 
   // ---------- 2. Optaget-gitter (navne, byer, ankre, floder) ----------
   const opt = g.ny8();
@@ -154,8 +163,13 @@ export function lavTerraen(ctx) {
     if (aaben) { region = AL.masker[navn]; for (let k = 0; k < N; k++) n += region[k]; }
     else for (let k = 0; k < N; k++) if (type[k] === v && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
     if (!n) { stat.antal[navn] = 0; continue; }
-    const D = afstandsfelt(g, region);
+    // luk båndet: højere bjergtyper tæller som inde, så kantafstanden kun måles fra den ydre kant
+    let maske = region;
+    const hoejere = PL.lukBaand && !aaben && !sb ? (PL.hoejere?.[navn] ?? []).map(h => TYPER[h]) : [];
+    if (hoejere.length) { maske = g.ny8(); for (let k = 0; k < N; k++) maske[k] = region[k] || hoejere.includes(type[k]) ? 1 : 0; }
+    const D = afstandsfelt(g, maske);
     const R = rng(froe ^ hash(navn));
+    const bakkerSort = PL.bakkeGrad && navn === 'bakker' ? [...SYM.bakker].filter(s => S[s]).sort((p, q) => S[p].w - S[q].w) : null;
     const pkt = [];   // accepterede fodpunkter for denne type
     const pg = new Map(), pc = c.afstand;
     const key = (x, y) => Math.floor(x / pc) + ',' + Math.floor(y / pc);
@@ -198,6 +212,11 @@ export function lavTerraen(ctx) {
         return { sym: l[Math.floor(R() * l.length)] };
       }
       liste = navn === 'marker' && ctx.marker?.navne ? ctx.marker.navne : navn === 'sump' && ctx.sump?.navne ? ctx.sump.navne : SYM[sb ? 'bakker' : navn];
+      if (bakkerSort) {   // høje bakker (lav b:h) nær bjergene, lave længere væk, med lidt tilfældighed
+        const t = Math.max(0, 1 - afstBjerg[g.idx(x, y)] / PL.bakkeZone);
+        const u = Math.min(0.999, Math.max(0, (1 - t) * 0.8 + R() * 0.35 - 0.1));
+        return { sym: bakkerSort[Math.floor(u * bakkerSort.length)], naer: t };
+      }
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -207,7 +226,7 @@ export function lavTerraen(ctx) {
       const t = R();
       let h, w;
       if (c.hoejde) { h = c.hoejde[0] + (c.hoejde[1] - c.hoejde[0]) * t; w = sy.w * h; }
-      else { const b = valg.bredde ?? c.bredde; w = b[0] + (b[1] - b[0]) * t; h = w / sy.w; }
+      else { const b = valg.bredde ?? c.bredde; const tt = valg.naer !== undefined ? Math.min(1, Math.max(0, valg.naer * 0.8 + t * 0.3)) : t; w = b[0] + (b[1] - b[0]) * tt; h = w / sy.w; }
       const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
       for (const fx of [x - w * 0.3, x, x + w * 0.3]) { const kk = g.idx(fx, y); if (kk < 0 || !region[kk]) return false; }

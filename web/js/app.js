@@ -9,7 +9,7 @@
 //   Symbolsæt: &saet=wuggy (standard: Janssonius)   Farver: &farve=A|B|C|ereb (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
-//   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
+//   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
 //   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
@@ -156,7 +156,7 @@ function kortValg() {
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
-    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined,
+    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', 1),
     navne: laesNavne(), tekster: laesTekster(),
