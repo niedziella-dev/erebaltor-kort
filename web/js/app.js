@@ -174,7 +174,17 @@ function kortValg() {
 
 // ---------------- tegning ----------------
 let tegnerNu = null;
+// Kun én tegning ad gangen: klik, der kommer mens kortet tegnes, samles til én ny tegning bagefter.
+let tegnerAktiv = null, tegnIgen = false;
 async function tegn() {
+  if (tegnerAktiv) { tegnIgen = true; return tegnerAktiv; }
+  tegnerAktiv = (async () => {
+    try { do { tegnIgen = false; await tegnEn(); } while (tegnIgen); }
+    finally { tegnerAktiv = null; }
+  })();
+  return tegnerAktiv;
+}
+async function tegnEn() {
   $('tegner').hidden = false;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const t1 = performance.now();
@@ -192,7 +202,9 @@ async function tegn() {
   $('tegner').hidden = true;
   const tid = { hent_ms: tegnerNu?.hent ?? 0, generer_ms: Math.round(t2 - t1), vis_ms: Math.round(t3 - t2) };
   window.kortResultat = { svg: r.svg, stat: r.stat, tid, papir: r.papir };
-  if (!q.has('x0') && !q.has('land')) {/* standardudsnit: står ikke i adressen */} else saetRamme(r.stat.udsnit);
+  // Adressen beholder det ønskede udsnit (valg.ramme), ikke det udvidede, der fylder papiret (stat.udsnit).
+  // Ellers voksede udsnittet ved hvert skift mellem liggende og stående papir, til siden frøs.
+  if (!q.has('x0') && !q.has('land')) {/* standardudsnit: står ikke i adressen */} else saetRamme(valg.ramme);
   gemAdresse();
   opdaterVaerktoej();
   if (!$('panelNavne').hidden) visNavneliste();
