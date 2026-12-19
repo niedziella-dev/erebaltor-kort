@@ -242,6 +242,7 @@ SYMBOLSAET.klassiskfantasy = {
     sump: KF('sump', 8),
   },
   praefiks: 'KF ',
+  bjergFaktor: 0.75,   // standard for Bjergtæthed med dette sæt (Søren 19.12.2026); ?bjergtaethed= går forud
   ingenStreg: true,   // stregerne er tegnet i den rigtige tykkelse; ingen ekstra streg om træer og åbent land
   by: {
     '4h': { navne: KF('by4havn', 3), h: 9 },

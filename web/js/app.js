@@ -52,6 +52,8 @@ let atlas, symboler, res = null, valgt = null;
 // Symbolsæt (trin 12): ?saet=wuggy henter sættets egen symbolfil og lægger den oven på standardsymbolerne
 // (anker, sabel, kompasrose m.fl. kommer stadig fra standarden). Janssonius er standard.
 const saetKode = () => (SYMBOLSAET[q.get('saet')]?.fil ? q.get('saet') : 'janssonius');
+/** Bjergtæthedens standard: sættets egen (fx KlassiskFantasy 0,75), ellers 1. */
+const bjergStd = () => SYMBOLSAET[saetKode()]?.bjergFaktor ?? 1;
 let grundSymboler = null;
 const saetSymboler = new Map();
 async function symbolerTil(kode) {
@@ -158,7 +160,7 @@ function kortValg() {
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
     flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
-    skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', 1),
+    skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', bjergStd()),
     navne: laesNavne(), tekster: laesTekster(),
     // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
     sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },
@@ -244,7 +246,7 @@ function opdaterVaerktoej() {
   const skyd = (id, v, fmt) => { const el = $(id); if (document.activeElement !== el) el.value = v; el.nextElementSibling.textContent = fmt(Number(el.value)); };
   const pct = v => Math.round(v * 100) + ' %';
   skyd('skovtaethed', num('skovtaethed', 1), pct);
-  skyd('bjergtaethed', num('bjergtaethed', 1), pct);
+  skyd('bjergtaethed', num('bjergtaethed', bjergStd()), pct);
   skyd('opdyrket', num('opdyrket', AABENT.markSkala), v => '× ' + v.toFixed(2).replace('.', ','));
   skyd('budget', num('budget', st.blaekbudget), pct);
   $('medTerraen').checked = q.get('terraen') !== 'nej';
@@ -318,7 +320,7 @@ function knapper() {
   const flere = (id, k, std) => $(id).addEventListener('change', () => aendr(() => { saet(k, $(id).value, std()); gemEgen(); }));
   for (const id of ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget']) $(id).addEventListener('input', () => opdaterVaerktoejSkyder(id));
   flere('skovtaethed', 'skovtaethed', () => 1);
-  flere('bjergtaethed', 'bjergtaethed', () => 1);
+  flere('bjergtaethed', 'bjergtaethed', bjergStd);
   flere('opdyrket', 'opdyrket', () => AABENT.markSkala);
   flere('budget', 'budget', () => (TAETHED[stil()] ?? TAETHED.taet).blaekbudget);
   flere('skovkerne', 'skovkerne', () => (stil() === 'let' ? 'A' : 'B'));
