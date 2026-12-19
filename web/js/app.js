@@ -13,10 +13,15 @@
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
 //   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
+//   Fejlsøgning: &arbejder=nej (kortet regnes på siden i stedet for i arbejderen)
+//
+// Kortet regnes ud i en arbejder (Web Worker, js/arbejder.js), så siden ikke låser, mens der tegnes. Kan browseren ikke det
+// (ingen modul-arbejder eller OffscreenCanvas, eller skrifterne måler anderledes i arbejderen), regnes kortet på siden som før.
+// Farvelaget tegnes i lavere opløsning på skærmen og i fuld opløsning, når kortet gemmes.
 import { lavKort, PAPIR } from './kort.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
-import { TAETHED, AABENT, SYMBOLSAET, FARVEPALETTER } from './indstillinger.js';
+import { TAETHED, AABENT, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
@@ -48,7 +53,7 @@ const status = t => ($('status').textContent = t);
 const lærred = document.createElement('canvas').getContext('2d');
 const maal = (tekst, fam, kursiv, mm) => { lærred.font = `${kursiv ? 'italic ' : ''}100px '${fam}'`; return lærred.measureText(tekst).width / 100 * mm; };
 
-let atlas, symboler, res = null, valgt = null;
+let atlas, res = null, valgt = null;
 // Symbolsæt (trin 12): ?saet=wuggy henter sættets egen symbolfil og lægger den oven på standardsymbolerne
 // (anker, sabel, kompasrose m.fl. kommer stadig fra standarden). Janssonius er standard.
 const saetKode = () => (SYMBOLSAET[q.get('saet')]?.fil ? q.get('saet') : 'janssonius');
@@ -174,6 +179,47 @@ function kortValg() {
   return o;
 }
 
+// ---------------- arbejderen ----------------
+// Prøvetekster: arbejderen skal måle dem præcis som siden, ellers tegner siden selv (navnenes placering afhænger af bredden).
+const SKRIFTPROEVER = [['Kobberhavet Zorakin', 'IM Fell English', false, 4.2], ['Kobberhavet Zorakin', 'IM Fell English', true, 3.6], ['KOBBERHAVET Zorakin', 'IM Fell English SC', false, 3]];
+let arbejder = Promise.resolve(null), naesteId = 0;
+const venter = new Map();
+function startArbejder() {
+  if (q.get('arbejder') === 'nej' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return Promise.resolve(null);
+  return new Promise(ok => {
+    let w;
+    const opgiv = grund => { console.warn('Kortet regnes på siden:', grund); clearTimeout(ur); w?.terminate(); ok(null); };
+    const ur = setTimeout(() => opgiv('arbejderen svarede ikke'), 30000);
+    try { w = new Worker(new URL('./arbejder.js', import.meta.url), { type: 'module' }); } catch (e) { return opgiv(e.message); }
+    w.onerror = e => { e.preventDefault?.(); opgiv(e.message || 'arbejderen kunne ikke starte'); };
+    w.onmessage = e => {
+      const d = e.data;
+      if (d.art !== 'klar') return;
+      if (!d.ok) return opgiv(d.grund);
+      clearTimeout(ur);
+      w.onmessage = ev => { const v = venter.get(ev.data.id); if (!v) return; venter.delete(ev.data.id); ev.data.art === 'kort' ? v.ok(ev.data) : v.nej(new Error(ev.data.fejl)); };
+      // går arbejderen ned under en tegning, tegner siden selv fremover
+      w.onerror = ev => { ev.preventDefault?.(); console.warn('Arbejderen stoppede:', ev.message); arbejder = Promise.resolve(null); w.terminate();
+        for (const v of venter.values()) v.nej(Object.assign(new Error('arbejderen stoppede'), { igen: true })); venter.clear(); };
+      ok(w);
+    };
+    w.postMessage({ art: 'start', atlas, symboler: grundSymboler, proever: SKRIFTPROEVER.map(([t, f, k, mm]) => [t, f, k, mm, maal(t, f, k, mm)]) });
+  });
+}
+async function udregn(valg) {
+  const w = await arbejder;
+  if (w) {
+    const fil = SYMBOLSAET[valg.saet]?.fil;
+    try {
+      return await new Promise((ok, nej) => {
+        const id = ++naesteId; venter.set(id, { ok, nej });
+        w.postMessage({ art: 'tegn', id, valg, saetUrl: fil ? new URL(fil, location.href).href : null });
+      });
+    } catch (e) { if (!e.igen) throw e; }
+  }
+  return lavKort(atlas, await symbolerTil(valg.saet), valg, maal);
+}
+
 // ---------------- tegning ----------------
 let tegnerNu = null;
 // Kun én tegning ad gangen: klik, der kommer mens kortet tegnes, samles til én ny tegning bagefter.
@@ -190,9 +236,8 @@ async function tegnEn() {
   $('tegner').hidden = false;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const t1 = performance.now();
-  const valg = kortValg();
-  symboler = await symbolerTil(valg.saet);
-  const r = lavKort(atlas, symboler, valg, maal);
+  const valg = { ...kortValg(), farvePxPrMm: FARVELAG.skaermPxPrMm };
+  const r = await udregn(valg);
   const t2 = performance.now();
   const flade = $('flade');
   flade.innerHTML = r.svg;
@@ -203,7 +248,7 @@ async function tegnEn() {
   const t3 = performance.now();
   $('tegner').hidden = true;
   const tid = { hent_ms: tegnerNu?.hent ?? 0, generer_ms: Math.round(t2 - t1), vis_ms: Math.round(t3 - t2) };
-  window.kortResultat = { svg: r.svg, stat: r.stat, tid, papir: r.papir };
+  window.kortResultat = { svg: r.svg, stat: r.stat, tid, papir: r.papir, arbejder: !!(await arbejder) };
   // Adressen beholder det ønskede udsnit (valg.ramme), ikke det udvidede, der fylder papiret (stat.udsnit).
   // Ellers voksede udsnittet ved hvert skift mellem liggende og stående papir, til siden frøs.
   if (!q.has('x0') && !q.has('land')) {/* standardudsnit: står ikke i adressen */} else saetRamme(valg.ramme);
@@ -539,15 +584,26 @@ function zoomFærdig() {
 }
 
 // ---------------- gem ----------------
+// Farvelaget står i lavere opløsning på skærmen; til gem og udskrift tegnes kortet igen med farvelaget i fuld opløsning
+// (samme valg og frø, så kun farvelagets skarphed er anderledes).
+async function svgTilGem() {
+  if (!res.stat.farvelag || res.valg.farvePxPrMm === FARVELAG.pxPrMm) return res.svg;
+  if (res.fuldSvg) return res.fuldSvg;
+  status('Tegner farverne i fuld opløsning …');
+  const r = await udregn({ ...res.valg, farvePxPrMm: FARVELAG.pxPrMm });
+  return (res.fuldSvg = r.svg);
+}
+window.kortside = { svgTilGem: () => svgTilGem() };   // til test
 async function gem(art) {
   if (!res) return;
   const papir = PAPIR[res.papir];
   const navn = `${(q.get('titel') ?? res.stat.titeltekst ?? 'kort').toLowerCase().replace(/[^a-z0-9æøåäöü]+/gi, '-')}-${stil()}`;
   $('gem').disabled = true; const s = performance.now(); status('Gemmer …');
   try {
-    if (art === 'svg') hent(await svgMedSkrifter(res.svg), `${navn}.svg`, 'image/svg+xml');
-    if (art === 'pdf') hent(await lavPDF(res.svg, papir), `${navn}-A3.pdf`, 'application/pdf');
-    if (art === 'png') hent(await lavPNG(res.svg, papir, 300), `${navn}-A3-300dpi.png`, 'image/png');
+    const svg = await svgTilGem(); status('Gemmer …');
+    if (art === 'svg') hent(await svgMedSkrifter(svg), `${navn}.svg`, 'image/svg+xml');
+    if (art === 'pdf') hent(await lavPDF(svg, papir), `${navn}-A3.pdf`, 'application/pdf');
+    if (art === 'png') hent(await lavPNG(svg, papir, 300), `${navn}-A3-300dpi.png`, 'image/png');
     status(`Gemt på ${Math.round(performance.now() - s)} ms`);
   } catch (e) { console.error(e); status('Fejl: ' + e.message); } finally { $('gem').disabled = false; }
 }
@@ -563,6 +619,7 @@ async function main() {
     document.fonts.load("10px 'IM Fell English SC'"),
   ]);
   tegnerNu = { hent: Math.round(performance.now() - t0) };
+  arbejder = startArbejder();
   knapper();
   trækOgZoom();
   if (q.has('taethed') && !q.has('stil')) { q.set('stil', q.get('taethed')); q.delete('taethed'); saet('stil', q.get('stil'), 'taet'); }

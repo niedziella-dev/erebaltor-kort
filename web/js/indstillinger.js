@@ -423,4 +423,5 @@ export const FARVEPALETTER = {
     naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
   },
 };
-export const FARVELAG = { pxPrMm: 6, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };
+// pxPrMm: fuld opløsning (gem og udskrift); skaermPxPrMm: kortet på skærmen (hurtigere; vandlinjerne er lidt blødere ved stærk zoom)
+export const FARVELAG = { pxPrMm: 6, skaermPxPrMm: 3, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };
