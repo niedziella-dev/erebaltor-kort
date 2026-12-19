@@ -3,9 +3,10 @@
 //   ind  { art: 'start', atlas, symboler, proever: [[tekst, skrift, kursiv, mm, bredde]] }
 //   ud   { art: 'klar', ok, grund? }   ok = false, hvis skrifterne ikke måler som på siden (så tegner siden selv)
 //   ind  { art: 'tegn', id, valg, saetUrl? }
-//   ud   { art: 'kort', id, svg, stat, papir } eller { art: 'fejl', id, fejl }
+//   ud   { art: 'kort', id, svg, stat, papir, rastere } eller { art: 'fejl', id, fejl }
+//        rastere: billedernes pixels (ImageData); siden koder dem og sætter dem ind i svg (raster.js)
 import { lavKort } from './kort.js';
-import { udfyldRastere, glemRastere } from './raster.js';
+import { tagRastere, glemRastere } from './raster.js';
 
 const SKRIFTER = [
   ['IM Fell English', '../fonts/IMFellEnglish-Regular.ttf', 'normal'],
@@ -53,8 +54,8 @@ onmessage = async e => {
       const symboler = await symbolerTil(d.saetUrl);
       glemRastere();
       const r = lavKort(atlas, symboler, d.valg, maal);
-      const svg = await udfyldRastere(r.svg);
-      postMessage({ art: 'kort', id: d.id, svg, stat: r.stat, papir: r.papir });
+      const rastere = tagRastere();
+      postMessage({ art: 'kort', id: d.id, svg: r.svg, stat: r.stat, papir: r.papir, rastere }, rastere.map(x => x.data.data.buffer));
     } catch (f) {
       glemRastere();
       postMessage({ art: 'fejl', id: d.id, fejl: String(f?.stack ?? f) });

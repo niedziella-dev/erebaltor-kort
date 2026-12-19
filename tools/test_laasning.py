@@ -1,6 +1,8 @@
 # Tjek af kortsiden med arbejderen (Web Worker), genbrug af farvelaget, skærmopløsning og bjergtæthed 75 % for KlassiskFantasy.
 # Brug: python tools/test_laasning.py <ny web-mappe> <web-mappe fra en tidligere version, fx kortside-1.5.1> <atlas.json>
 # Kræver Python-pakken playwright med Chromium. Atlasset serveres i stedet for ../api/atlas_hent_offentlig.php.
+# KANAL=chrome kører med Google Chrome i stedet for Playwrights Chromium (de koder PNG forskelligt fra OffscreenCanvas).
+import os
 import threading, http.server, functools, sys, hashlib, json
 
 NYDIR, GLDIR, ATLAS = sys.argv[1:4]
@@ -23,9 +25,15 @@ def tjek(navn, betingelse, info=''):
   else: fejl += 1; print('FEJL', navn, info, flush=True)
 
 KLAR = "window.kortResultat && document.getElementById('tegner').hidden"
+PXDIFF = """async ([a, b]) => {
+  const px = async u => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
+  const A = await px(a), B = await px(b); let n = 0, m = 0; for (let i = 0; i < A.length; i++) { const d = Math.abs(A[i] - B[i]); if (d) { n++; m = Math.max(m, d); } }
+  return { afvigendeKanaler: n, af: A.length, stoerst: m }; }"""
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
-  b = p.chromium.launch()
+  b = p.chromium.launch(**({'channel': os.environ['KANAL']} if os.environ.get('KANAL') else {}))
+  print('browser:', b.version)
   def hent(port, q, daemp=1):
     pg = b.new_page(viewport={'width': 1900, 'height': 1250})
     pg.fejl = []
@@ -33,7 +41,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: pg.fejl.append(str(e)))
     pg.route('**/api/atlas_hent_offentlig.php*', lambda r: r.fulfill(status=200, content_type='application/json', body=atlas))
     if daemp > 1: pg.context.new_cdp_session(pg).send('Emulation.setCPUThrottlingRate', {'rate': daemp})
-    pg.goto(f'http://127.0.0.1:{port}/kort/?{U}{q}'); pg.wait_for_function(KLAR, timeout=180000)
+    pg.goto(f'http://127.0.0.1:{port}/kort/?' + (q.replace('LAND', 'land=zorakin') if q.startswith('LAND') else U + q)); pg.wait_for_function(KLAR, timeout=180000)
     return pg
   sha = lambda s: hashlib.sha256(s.encode()).hexdigest()[:12]
   h = lambda pg: sha(pg.evaluate('kortResultat.svg'))
@@ -42,7 +50,7 @@ with sync_playwright() as p:
   print('--- 1. arbejderen bruges, og kort uden farvelag er byte-ens med den tidligere version')
   for q, navn in [('', 'Janssonius'), ('&stil=let', 'Janssonius let'), ('&saet=wuggy', 'Wuggy'), ('&saet=2mt', '2mt (aabne flader som billede)'),
                   ('&saet=2mt-kant', '2mt-kant'), ('&saet=klassiskfantasy&bjergtaethed=0.75', 'KF 75 %'), ('&saet=klassiskfantasy&bjergtaethed=1', 'KF 100 %'),
-                  ('&papir=A3S&froe=7&byer=2-4', 'A3 staaende, froe 7, byer 2-4')]:
+                  ('&papir=A3S&froe=7&byer=2-4', 'A3 staaende, froe 7, byer 2-4'), ('LAND&saet=2mt', 'Zorakin 2mt')]:
     x = hent(NY, q); y = hent(GL, q)
     tjek(f'{navn}: tegnet i arbejderen', x.evaluate('kortResultat.arbejder') is True)
     tjek(f'{navn}: samme SVG som tidligere version', h(x) == h(y), f'{h(x)} / {h(y)}')
@@ -55,7 +63,16 @@ with sync_playwright() as p:
     tjek(f'{navn}: arbejder', x.evaluate('kortResultat.arbejder') is True)
     tjek(f'{navn}: skaermens farvelag i halv opløsning', px(x) == [px(y)[0] // 2, px(y)[1] // 2] or px(x) == [round(px(y)[0] / 2), round(px(y)[1] / 2)], f'{px(x)} mod {px(y)}')
     fuld = x.evaluate('kortside.svgTilGem()')
-    tjek(f'{navn}: gemt SVG (fuld opløsning) = tidligere version', sha(fuld) == h(y), f'{sha(fuld)} / {h(y)}')
+    gl = y.evaluate('kortResultat.svg')
+    if sha(fuld) == sha(gl): tjek(f'{navn}: gemt SVG (fuld opløsning) byte-identisk med tidligere version', True, sha(fuld))
+    else:
+      # Den tidligere version lagde farvelagets maske på grafikkortet i Google Chrome (1.6.1: i hukommelsen, som i arbejderen),
+      # så dens farvelag afhænger af grafikkortet. Så skal resten af SVG'en være byte-identisk og farvelaget næsten ens.
+      REX = r'id="farvelag" href="[^"]+"'
+      import re
+      rest = re.sub(REX, '', fuld) == re.sub(REX, '', gl)
+      d = x.evaluate(PXDIFF, [re.search(r'id="farvelag" href="([^"]+)"', fuld)[1], re.search(r'id="farvelag" href="([^"]+)"', gl)[1]])
+      tjek(f'{navn}: gemt SVG = tidligere version uden for farvelaget, og farvelaget er naesten ens (hoejst 20 af 255 og under 3 % af kanalerne efter JPEG)', rest and d['stoerst'] <= 20 and d['afvigendeKanaler'] < 0.03 * d['af'], json.dumps(d))
     tjek(f'{navn}: ingen fejl', not x.fejl, '; '.join(x.fejl)[:300])
     z = hent(NY, q + '&arbejder=nej')
     tjek(f'{navn}: &arbejder=nej tegner paa siden', z.evaluate('kortResultat.arbejder') is False)
