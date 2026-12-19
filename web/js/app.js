@@ -164,7 +164,7 @@ function kortValg() {
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
-    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined,
+    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', bjergStd()),
     navne: laesNavne(), tekster: laesTekster(),

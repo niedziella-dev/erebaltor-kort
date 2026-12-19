@@ -236,6 +236,10 @@ export function lavTerraen(ctx) {
         // fod: midterste del af bredden og nederste del af højden må ikke røre floden (FELLES.flodBjergFod)
         const fod = FELLES.flodBjergFod;
         if (optFodSum({ x0: x - w * fod.bredde / 2, x1: x + w * fod.bredde / 2, y0: yf - h * fod.hoejde, y1: yf }) > 0) return false;
+      } else if (navn === 'marker' && (ctx.markerFri ?? AABENT.markerFri ?? 1) < 1) {
+        // marker: kun midten af symbolet skal være fri af byer og navne (kanterne må gå tæt på)
+        const f = ctx.markerFri ?? AABENT.markerFri, mw = w * f / 2, mh = h * f;
+        if (optSum({ x0: x - mw, x1: x + mw, y0: yf - h / 2 - mh / 2, y1: yf - h / 2 + mh / 2 }) > 0) return false;
       } else if (optSum(boks) > 0) return false;
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
