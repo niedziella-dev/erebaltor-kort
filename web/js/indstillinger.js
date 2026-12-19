@@ -242,6 +242,7 @@ SYMBOLSAET.klassiskfantasy = {
     sump: KF('sump', 8),
   },
   praefiks: 'KF ',
+  bjergFaktor: 0.75,   // standard for Bjergtæthed med dette sæt (Søren 19.12.2026); ?bjergtaethed= går forud
   ingenStreg: true,   // stregerne er tegnet i den rigtige tykkelse; ingen ekstra streg om træer og åbent land
   by: {
     '4h': { navne: KF('by4havn', 3), h: 9 },
@@ -422,4 +423,5 @@ export const FARVEPALETTER = {
     naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
   },
 };
-export const FARVELAG = { pxPrMm: 6, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };
+// pxPrMm: fuld opløsning (gem og udskrift); skaermPxPrMm: kortet på skærmen (hurtigere; vandlinjerne er lidt blødere ved stærk zoom)
+export const FARVELAG = { pxPrMm: 6, skaermPxPrMm: 3, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };

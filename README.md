@@ -25,6 +25,8 @@ Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny ops
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)
 ```
+Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har bjergtæthed 75 % som standard.
+
 Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
 ## Læg på erebaltor.dk
@@ -42,6 +44,9 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/indstillinger.js` | Alle justerbare tal og symbolvalg for terrænet (let og tæt) |
 | `web/js/geometri.js` | Klipning, udglatning, gitter, afstandsfelt, frøstyret tilfældighed |
 | `web/js/eksport.js` | SVG/PDF/PNG-eksport |
+| `web/js/arbejder.js` | Arbejderen (Web Worker): regner kortet ud i baggrunden, så siden ikke låser. Uden modul-arbejder eller OffscreenCanvas, eller hvis skrifterne måler anderledes dér, regnes kortet på siden (`&arbejder=nej` tvinger det) |
+| `web/js/raster.js` | Rasterbilleder (farvelag, åbne flader) på `<canvas>` eller `OffscreenCanvas` |
+| `tools/test_laasning.py` | Tjekker arbejderen, farvelagets opløsning og genbrug og KlassiskFantasys bjergtæthed mod en tidligere version (Python + Playwright) |
 | `web/data/symboler.json` | Vektoriserede symboler (lavet med `tools/vektoriser.py`) |
 | `web/data/symboler-2mt.json`, `symboler-2mt-kant.json` | 2-Minute Tabletops farvede symboler som rasterbilleder (uden/med hvid kant), hentes kun ved `?saet=2mt` / `2mt-kant` (lavet med `tools/raster_2mt.py`); farverne står i `SYMBOLSAET['2mt'].farver` |
 | `web/data/symboler-wuggy.json` | Wuggy-sættet, hentes kun ved `?saet=wuggy` (lavet med `tools/vektoriser_wuggy.py`); koblingen til kortets typer står i `SYMBOLSAET` i `indstillinger.js` |

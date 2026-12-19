@@ -1,8 +1,12 @@
 // Farvepaletter (trin 17): kortet farvelægges som et håndkoloreret kobberstik. Farven males som ét rasterbillede under
 // stregerne: regioner (land skåret op langs grænserne) med bånd, der toner ud fra grænser og kyst, hav, terrænflader
-// og vandlinjerne langs kysten. Kræver en browser (canvas).
+// og vandlinjerne langs kysten. Kræver en browser eller en arbejder med OffscreenCanvas (se raster.js).
+//
+// Farvelagets faste del (land, regioner, afstande til kyst og grænse) og terrænfladerne gemmes mellem tegninger og
+// genbruges, når deres inddata er de samme. Et skift af fx bjergtæthed regner dem derfor ikke forfra.
 import { FARVELAG } from './indstillinger.js';
 import { hash } from './geometri.js';
+import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 
 const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -43,15 +47,21 @@ function afstand(froe, W, H) {
  * @param pal  palet fra FARVEPALETTER
  * @param c    { felt, kystD, soeD (søernes ringe), graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}],
  *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, krat} på g, fra terrænet), traer ([{p, naal}]) }
+ *               pxPrMm (valgfri; standard FARVELAG.pxPrMm = fuld opløsning til gem og udskrift) }
  * @returns    { svg: <image> der dækker feltet, stat }
  */
+const GEMT = new Map();
+const noegle = (...d) => { let h = 2166136261; const s = JSON.stringify(d); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return s.length + ':' + (h >>> 0); };
+function husk(navn, k, lav) { const g = GEMT.get(navn); if (g && g.k === k) return g.v; GEMT.delete(navn); const v = lav(); GEMT.set(navn, { k, v }); return v; }
+
 export function farveLag(pal, c) {
-  if (typeof document === 'undefined') return { svg: '', stat: null };
-  const k = FARVELAG.pxPrMm, { felt } = c;
+  if (!kanRastere()) return { svg: '', stat: null };
+  const k = c.pxPrMm ?? FARVELAG.pxPrMm, { felt } = c;
   const W = Math.round((felt.x1 - felt.x0) * k), H = Math.round((felt.y1 - felt.y0) * k), N = W * H;
-  const laerred = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, -felt.x0 * k, -felt.y0 * k); return [cv, x]; };
+  const laerred = () => { const cv = nytLaerred(W, H); const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, -felt.x0 * k, -felt.y0 * k); return [cv, x]; };
   const alfa = (x) => { const d = x.getImageData(0, 0, W, H).data, a = new Uint8Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + 3]; return a; };
 
+  const F = husk('fast', noegle(k, W, H, felt, c.kystD, c.graenseD, FARVELAG.grBarriere), () => {
   // land og grænser
   const [, lx] = laerred(); lx.fillStyle = '#000'; lx.fill(new Path2D(c.kystD), 'evenodd');
   const landA = alfa(lx), land = new Uint8Array(N); for (let i = 0; i < N; i++) land[i] = landA[i] > 127;
@@ -84,6 +94,18 @@ export function farveLag(pal, c) {
   }
   for (let i = 0; i < N; i++) { if (!lab[i]) continue; const x = i % W; if (x < W - 1 && lab[i + 1]) par(lab[i], lab[i + 1]); if (i + W < N && lab[i + W]) par(lab[i], lab[i + W]); }
 
+  // afstande: i land til regionens kant (grænse/kyst), i havet til kysten
+  const kant = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!land[i]) continue; const x = i % W, l = lab[i];
+    if ((x > 0 && lab[i - 1] !== l) || (x < W - 1 && lab[i + 1] !== l) || (i >= W && lab[i - W] !== l) || (i + W < N && lab[i + W] !== l)) kant[i] = 1;
+  }
+  const dLand = afstand(kant, W, H), dHav = afstand(land, W, H);
+
+  return { land, lab, n, areal, naboer, dLand, dHav };
+  });
+  const { land, lab, n, areal, naboer, dLand, dHav } = F;
+
   // enhed pr. region (frø, ellers byernes land), farve pr. enhed (naboer forskellige)
   const labAt = p => { const x = Math.floor((p[0] - felt.x0) * k), y = Math.floor((p[1] - felt.y0) * k); return x >= 0 && y >= 0 && x < W && y < H ? lab[y * W + x] : 0; };
   const enhed = new Array(n + 1).fill(null);
@@ -103,15 +125,8 @@ export function farveLag(pal, c) {
   }
   const regT = pal.regioner.map(gennem);
 
-  // afstande: i land til regionens kant (grænse/kyst), i havet til kysten
-  const kant = new Uint8Array(N);
-  for (let i = 0; i < N; i++) {
-    if (!land[i]) continue; const x = i % W, l = lab[i];
-    if ((x > 0 && lab[i - 1] !== l) || (x < W - 1 && lab[i + 1] !== l) || (i >= W && lab[i - W] !== l) || (i + W < N && lab[i + W] !== l)) kant[i] = 1;
-  }
-  const dLand = afstand(kant, W, H), dHav = afstand(land, W, H);
-
   // terrænflader (bløde)
+  const terr = husk('terr', noegle(k, W, H, felt, pal.terraen, pal.blur, c.terraenD), () => {
   const terr = [];
   for (const [type, [farve, styrke]] of Object.entries(pal.terraen ?? {})) {
     if (!c.terraenD[type]) continue;
@@ -119,12 +134,14 @@ export function farveLag(pal, c) {
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.drawImage(cv, 0, 0);
     terr.push({ a: alfa(bl), t: gennem(farve), styrke, type });
   }
+  return terr;
+  });
 
   // åbent land fra terrænets masker (0,5 mm-gitter), blødt skaleret op
   const aaben = [];
   for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
     const M = c.masker?.[type]; if (!M || !c.g) continue;
-    const g = c.g, m = document.createElement('canvas'); m.width = g.nx; m.height = g.ny;
+    const g = c.g, m = nytLaerred(g.nx, g.ny);
     const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny); let ant = 0;
     for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4 + 3] = 255; ant++; }
     if (!ant) continue;
@@ -182,10 +199,10 @@ export function farveLag(pal, c) {
     }
     o[i * 4] = p[0] * T[0]; o[i * 4 + 1] = p[1] * T[1]; o[i * 4 + 2] = p[2] * T[2]; o[i * 4 + 3] = 255;
   }
-  const uc = document.createElement('canvas'); uc.width = W; uc.height = H; uc.getContext('2d').putImageData(ud, 0, 0);
+  const uc = nytLaerred(W, H); uc.getContext('2d').putImageData(ud, 0, 0);
   const f2 = v => Math.round(v * 100) / 100;
   return {
-    svg: `<image id="farvelag" href="${uc.toDataURL('image/jpeg', FARVELAG.jpeg)}" x="${felt.x0}" y="${felt.y0}" width="${f2(felt.x1 - felt.x0)}" height="${f2(felt.y1 - felt.y0)}" preserveAspectRatio="none"/>`,
+    svg: `<image id="farvelag" href="${billedAdresse(uc, 'image/jpeg', FARVELAG.jpeg)}" x="${felt.x0}" y="${felt.y0}" width="${f2(felt.x1 - felt.x0)}" height="${f2(felt.y1 - felt.y0)}" preserveAspectRatio="none"/>`,
     stat: { regioner: n, enheder: farveNr.size, px: [W, H] },
   };
 }

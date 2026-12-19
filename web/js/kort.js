@@ -4,6 +4,7 @@ import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg
 import { lavTerraen } from './terraen.js';
 import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER } from './indstillinger.js';
 import { farveLag, vaskFarve, havFarve } from './farvelag.js';
+import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
@@ -514,7 +515,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Farvelag (palet) ----------
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 
@@ -615,15 +616,15 @@ function aabentFarve(saet, valg) {
   return { ...saet, aabent: true, aabentTyper: typer, aabentFlader: flader, symboler: { ...saet.symboler, ...symb }, maal: { ...saet.maal, ...maal } };
 }
 
-// Maler maskerne (0,5 mm-gitter) som ét blødt rasterbillede og lægger det på land (clip). Kræver en browser (canvas).
+// Maler maskerne (0,5 mm-gitter) som ét blødt rasterbillede og lægger det på land (clip). Kræver canvas (se raster.js).
 function aabentFladeBillede(masker, flader, g, felt) {
-  if (typeof document === 'undefined') return '';
+  if (!kanRastere()) return '';
   const k = AABENT_FLADE.pxPrMm, W = Math.round(g.nx * g.c * k), H = Math.round(g.ny * g.c * k);
-  const ud = document.createElement('canvas'); ud.width = W; ud.height = H;
+  const ud = nytLaerred(W, H);
   const uc = ud.getContext('2d');
   for (const [type, farve] of Object.entries(flader)) {
     const M = masker[type]; if (!M) continue;
-    const m = document.createElement('canvas'); m.width = g.nx; m.height = g.ny;
+    const m = nytLaerred(g.nx, g.ny);
     const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny);
     const r = parseInt(farve.slice(1, 3), 16), gr = parseInt(farve.slice(3, 5), 16), b = parseInt(farve.slice(5, 7), 16);
     let n = 0;
@@ -633,7 +634,7 @@ function aabentFladeBillede(masker, flader, g, felt) {
     uc.save(); uc.filter = `blur(${AABENT_FLADE.blurMm * k}px)`; uc.globalAlpha = AABENT_FLADE.opacitet;
     uc.imageSmoothingEnabled = true; uc.drawImage(m, 0, 0, W, H); uc.restore();
   }
-  return `<g id="aabent-flader" clip-path="url(#land)"><image href="${ud.toDataURL('image/png')}" x="${felt.x0}" y="${felt.y0}" width="${f2(g.nx * g.c)}" height="${f2(g.ny * g.c)}" preserveAspectRatio="none"/></g>`;
+  return `<g id="aabent-flader" clip-path="url(#land)"><image href="${billedAdresse(ud, 'image/png')}" x="${felt.x0}" y="${felt.y0}" width="${f2(g.nx * g.c)}" height="${f2(g.ny * g.c)}" preserveAspectRatio="none"/></g>`;
 }
 
 // Farvet rastersymbol (trin 13) som <g id> i <defs>: billedet i symbolets enhedskoordinater (højde 1, bund-midte = 0,0)
