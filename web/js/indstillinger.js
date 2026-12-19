@@ -40,6 +40,7 @@ export const AABENT = {
   flodMaksAfstand: 15,                        // ... højst 15 mil fra en by
   markSkala: 0.5,                             // valgt af Søren 14.12.2026 (Caddo: 18 % marker); udbredelse af opdyrket land: alle tre afstande ovenfor ganges med dette tal (?opdyrket=)
   bakkeTaethed: 0.5,                          // marker på bakker: halv tæthed
+  markerFri: 0.6,                             // kun den midterste del (andel af bredde og højde) af et markssymbol skal holde fri af byer og navne, så markerne kommer tættere på byen (Søren 19.12.2026; 1 = hele symbolet som før; ?markerfri=)
   kratSkovkant: 3,                            // krat på åbent land op til 3 mil fra skovkanten
   kratBjergfod: 3,                            // og op til 3 mil fra foden af bakker, bjerge og højfjeld
   steppeZoner: ['kobberhav', 'subtropisk'],   // steppe: resten af det åbne land i disse klimazoner
