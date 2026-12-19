@@ -255,6 +255,7 @@ SYMBOLSAET.klassiskfantasy = {
   skibe: KF('skib', 3),
   kompas: 'KF kompasrose 01',
   placering: { lukBaand: true, bakkeGrad: true },
+  udfyld: { bredde: 1.0, hoejde: 1.0, ned: 2 },   // huller i bjergkæden fyldes ("tæt"; let = bredde 1.2, hoejde 1.4). Forslag 19.12., afventer Søren
   // Egne tætheder pr. stil (lægges oven på TAETHED[stil]); tom = kortsidens standard. Eksempel:
   //   taethed: { taet: { bjerge: { afstand: 5.5 } }, let: { skov: { afstand: 3.0 } } },
   taethed: {},
