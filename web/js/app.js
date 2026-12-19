@@ -19,6 +19,7 @@
 // (ingen modul-arbejder eller OffscreenCanvas, eller skrifterne måler anderledes i arbejderen), regnes kortet på siden som før.
 // Farvelaget tegnes i lavere opløsning på skærmen og i fuld opløsning, når kortet gemmes.
 import { lavKort, PAPIR } from './kort.js';
+import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
 import { TAETHED, AABENT, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
@@ -211,10 +212,11 @@ async function udregn(valg) {
   if (w) {
     const fil = SYMBOLSAET[valg.saet]?.fil;
     try {
-      return await new Promise((ok, nej) => {
+      const d = await new Promise((ok, nej) => {
         const id = ++naesteId; venter.set(id, { ok, nej });
         w.postMessage({ art: 'tegn', id, valg, saetUrl: fil ? new URL(fil, location.href).href : null });
       });
+      return { svg: indsaetRastere(d.svg, d.rastere), stat: d.stat, papir: d.papir };
     } catch (e) { if (!e.igen) throw e; }
   }
   return lavKort(atlas, await symbolerTil(valg.saet), valg, maal);

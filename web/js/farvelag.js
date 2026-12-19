@@ -142,7 +142,8 @@ export function farveLag(pal, c) {
   for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
     const M = c.masker?.[type]; if (!M || !c.g) continue;
     const g = c.g, m = nytLaerred(g.nx, g.ny);
-    const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny); let ant = 0;
+    // willReadFrequently: masken ligger i hukommelsen (ikke på grafikkortet), så opskaleringen giver de samme pixels på siden og i arbejderen
+    const mc = m.getContext('2d', { willReadFrequently: true }), id = mc.createImageData(g.nx, g.ny); let ant = 0;
     for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4 + 3] = 255; ant++; }
     if (!ant) continue;
     mc.putImageData(id, 0, 0);
