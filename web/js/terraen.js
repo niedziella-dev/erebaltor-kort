@@ -172,7 +172,9 @@ export function lavTerraen(ctx) {
     const bakkerSort = PL.bakkeGrad && navn === 'bakker' ? [...SYM.bakker].filter(s => S[s]).sort((p, q) => S[p].w - S[q].w) : null;
     const pkt = [];   // accepterede fodpunkter for denne type
     const pg = new Map(), pc = c.afstand;
-    const key = (x, y) => Math.floor(x / pc) + ',' + Math.floor(y / pc);
+    // talnøgle for gittercellen (hurtigere end tekstnøgler; celler fra -32768 til 32767 i hver retning)
+    const celle = (ci, cj) => (ci + 32768) * 65536 + (cj + 32768);
+    const key = (x, y) => celle(Math.floor(x / pc), Math.floor(y / pc));
     // tæt kerne i store skove: afstanden falder fra "afstand" ved kanten til kerne.afstand i dybden kerne.dybde (mm fra kanten)
     const kerne = c.kerne?.dybde ? c.kerne : null;
     const dybdeT = k => (kerne && k >= 0 ? Math.max(0, Math.min(1, (D[k] - c.kant) / (kerne.dybde - c.kant))) : 0);
@@ -185,7 +187,8 @@ export function lavTerraen(ctx) {
     const forTaet = (x, y, r) => {
       const ci = Math.floor(x / pc), cj = Math.floor(y / pc), m = Math.ceil(r / pc);
       for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
-        for (const q of pg.get((ci + i) + ',' + (cj + j)) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true;
+        const l = pg.get(celle(ci + i, cj + j)); if (!l) continue;
+        for (const q of l) if (Math.hypot(q[0] - x, q[1] - y) < r) return true;
       }
       return false;
     };

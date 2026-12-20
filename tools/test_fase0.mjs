@@ -1,0 +1,162 @@
+// Tjek af fase 0 (kortside 1.7.1): samme kort som før, fejl vises i stedet for et hængende "Tegner …",
+// tegning i skjult vindue, et nyt valg afbryder tegningen, vagt mod en arbejder der ikke svarer, og PDF virker stadig.
+// Måler også tiderne mod den tidligere version.
+// Brug: node tools/test_fase0.mjs <ny web-mappe> <web-mappe fra en tidligere version, fx kortside-1.7.0> <atlas.json>
+// Kræver playwright-core (npm i) eller playwright. CHROME=<sti> vælger browseren (standard: Playwrights Chromium).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let pw; try { pw = require('playwright-core'); } catch { pw = require('playwright'); }
+const [NYDIR, GLDIR, ATLAS] = process.argv.slice(2);
+if (!ATLAS) { console.error('brug: node tools/test_fase0.mjs <ny web> <gammel web> <atlas.json>'); process.exit(2); }
+const atlas = fs.readFileSync(ATLAS);
+const TYPER = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf' };
+
+// siden ligger i /kort/, atlasset på /api/atlas_hent_offentlig.php (som på erebaltor.dk)
+function server(dir) {
+  return new Promise(ok => {
+    const s = http.createServer((req, res) => {
+      const p = decodeURIComponent(req.url.split('?')[0]);
+      if (p === '/api/atlas_hent_offentlig.php') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(atlas); }
+      const f = path.join(dir, p.replace(/^\/kort\//, '/').replace(/\/$/, '/index.html'));
+      fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPER[path.extname(f)] ?? 'application/octet-stream' }); res.end(d); });
+    });
+    s.listen(0, '127.0.0.1', () => ok(s));
+  });
+}
+const NY = await server(NYDIR), GL = await server(GLDIR);
+const url = (s, q) => `http://127.0.0.1:${s.address().port}/kort/?${q}`;
+
+let ok = 0, fejl = 0;
+const tjek = (navn, betingelse, info = '') => { betingelse ? ok++ : fejl++; console.log(betingelse ? 'OK  ' : 'FEJL', navn, info); };
+const b = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+console.log('browser:', b.version());
+
+async function side(s, q, { foer } = {}) {
+  const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
+  pg.fejl = [];
+  pg.on('pageerror', e => pg.fejl.push(String(e)));
+  pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) pg.fejl.push(m.text()); });
+  if (foer) await foer(pg);
+  await pg.goto(url(s, q));
+  await pg.waitForFunction(() => window.kortResultat && document.getElementById('tegner').hidden, null, { timeout: 120000 });
+  return pg;
+}
+const svgAf = pg => pg.evaluate(() => kortResultat.svg);
+
+// 1. Samme kort som den tidligere version (byte for byte)
+const SAET = ['land=zorakin', 'land=zorakin&saet=klassiskfantasy&farve=ereb', 'land=zorakin&saet=wuggy', 'land=zorakin&saet=2mt&farve=B',
+  'land=zorakin&stil=let', 'land=zorakin&papir=A3S&froe=7', 'x0=1500&y0=1500&x1=3500&y1=3000'];
+console.log('\n1. Samme SVG som den tidligere version');
+for (const q of SAET) {
+  const a = await side(NY, q), g = await side(GL, q);
+  const [sa, sg] = [await svgAf(a), await svgAf(g)];
+  const arb = await a.evaluate(() => kortResultat.arbejder);
+  tjek(`${q}: SVG byte-ens`, sa === sg && arb, `(${sa.length} / ${sg.length} tegn, arbejder=${arb})`);
+  tjek(`${q}: ingen side- eller konsolfejl`, !a.fejl.length, a.fejl.join(' | ').slice(0, 300));
+  await a.close(); await g.close();
+}
+
+// 2. En fejl under tegningen vises, og "Tegner …" forsvinder
+console.log('\n2. Fejl under tegningen');
+{
+  const pg = await side(NY, 'land=zorakin');
+  await pg.route('**/data/symboler-wuggy.json', r => r.fulfill({ status: 500, body: 'nej' }));
+  const foer = await svgAf(pg);
+  await pg.evaluate(() => { const s = document.getElementById('symbolsaet'); s.value = 'wuggy'; s.dispatchEvent(new Event('change')); });
+  await pg.waitForFunction(() => document.body.classList.contains('harFejl'), null, { timeout: 60000 });
+  const t = await pg.evaluate(() => ({ tegner: !document.getElementById('tegner').hidden, knap: !document.getElementById('kopierFejl').hidden,
+    status: document.getElementById('status').textContent, har: !!document.querySelector('#flade svg') }));
+  tjek('fejlen står i statuslinjen', /Fejl under tegningen/.test(t.status) && /symbolsættet kunne ikke hentes/.test(t.status), t.status);
+  tjek('"Tegner …" er skjult, og "Kopiér fejl" vises', !t.tegner && t.knap);
+  tjek('det forrige kort står stadig', t.har && (await pg.evaluate(() => window.kortResultat.svg)) === foer);
+  await pg.evaluate(() => { const s = document.getElementById('symbolsaet'); s.value = 'janssonius'; s.dispatchEvent(new Event('change')); });
+  await pg.waitForFunction(() => !document.body.classList.contains('harFejl') && document.getElementById('tegner').hidden && /tegnet på/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
+  tjek('næste tegning virker og fjerner fejlen', await pg.evaluate(() => document.getElementById('kopierFejl').hidden));
+  await pg.close();
+}
+
+// 3. Skjult vindue: der kommer ingen skærmbilleder (requestAnimationFrame kalder aldrig tilbage)
+console.log('\n3. Skjult vindue');
+for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
+  const pg = await b.newPage();
+  await pg.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+  await pg.goto(url(s, 'land=zorakin'));
+  const faerdig = await pg.waitForFunction(() => window.kortResultat && document.getElementById('tegner').hidden, null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  if (navn === 'ny') tjek('kortet tegnes færdigt uden skærmbilleder', faerdig, await pg.evaluate(() => document.getElementById('status').textContent));
+  else console.log(`     (tidligere version: ${faerdig ? 'tegnede færdig' : 'hang på "Tegner …"'})`);
+  await pg.close();
+}
+
+// 4. Nyt valg afbryder tegningen (stort udsnit, tre skift i træk)
+console.log('\n4. Tre hurtige skift på et stort udsnit');
+const tider = {};
+for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
+  const pg = await side(s, 'x0=1500&y0=1500&x1=3500&y1=3000');
+  await pg.evaluate(() => { window.__n = 0; new MutationObserver(() => window.__n++).observe(document.getElementById('flade'), { childList: true }); });
+  const t0 = Date.now();
+  for (const [id, v] of [['farvepalet', 'ereb'], ['symbolsaet', 'klassiskfantasy'], ['farvepalet', 'B']]) {
+    await pg.evaluate(([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change')); }, [id, v]);
+    await pg.waitForTimeout(300);
+  }
+  await pg.waitForFunction(() => /farve=B/.test(location.search) && document.getElementById('tegner').hidden && window.kortResultat?.stat.farve === 'B', null, { timeout: 120000 });
+  tider[navn] = { ms: Date.now() - t0, tegninger: await pg.evaluate(() => window.__n), stat: await pg.evaluate(() => [kortResultat.stat.symbolsaet, kortResultat.stat.farve]) };
+  await pg.close();
+}
+console.log('     ', JSON.stringify(tider));
+tjek('kun det sidste valg tegnes færdigt (1 tegning)', tider.ny.tegninger === 1 && tider.ny.stat.join() === 'klassiskfantasy,B', JSON.stringify(tider.ny));
+
+// 5. Vagt: en arbejder, der ikke svarer inden for tiden, stoppes, og fejlen vises
+console.log('\n5. Vagt mod arbejder, der ikke svarer');
+{
+  const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
+  await pg.goto(url(NY, 'x0=1500&y0=1500&x1=3500&y1=3000&arbejdervagt=500'));
+  await pg.waitForFunction(() => document.body.classList.contains('harFejl'), null, { timeout: 60000 });
+  const st = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, tegner: !document.getElementById('tegner').hidden }));
+  tjek('"svarede ikke" vises, og "Tegner …" er skjult', /svarede ikke inden for/.test(st.s) && !st.tegner, st.s);
+  await pg.close();
+}
+
+// 6. PDF virker stadig (jsPDF hentes først ved "Gem")
+console.log('\n6. PDF');
+{
+  const pg = await side(NY, 'land=zorakin');
+  tjek('jsPDF er ikke hentet ved start', await pg.evaluate(() => !window.jspdf));
+  const dl = pg.waitForEvent('download', { timeout: 120000 });
+  await pg.evaluate(() => { document.getElementById('gem').click(); document.querySelector('#gemMenu [data-gem=pdf]').click(); });
+  const f = await (await dl).path(), n = fs.statSync(f).size, hoved = fs.readFileSync(f).subarray(0, 5).toString();
+  tjek('PDF gemmes', hoved === '%PDF-' && n > 1e6, `${(n / 1e6).toFixed(1)} MB`);
+  await pg.close();
+}
+
+// 7. Tider: tegning af Zorakin (median af 3) og første indlæsning med 100 ms ventetid pr. forespørgsel
+console.log('\n7. Tider (ny / tidligere)');
+for (const q of ['land=zorakin', 'land=zorakin&saet=klassiskfantasy&farve=ereb']) {
+  const m = {};
+  for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
+    const t = [];
+    for (let i = 0; i < 3; i++) { const pg = await side(s, q); t.push(await pg.evaluate(() => kortResultat.tid.generer_ms)); await pg.close(); }
+    m[navn] = t.sort((x, y) => x - y)[1];
+  }
+  console.log(`      ${q}: tegning ${m.ny} / ${m.tidligere} ms`);
+}
+for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
+  const ctx = await b.newContext({ viewport: { width: 1900, height: 1250 } });
+  const pg = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(pg);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 100, downloadThroughput: 5e6, uploadThroughput: 1e6 });
+  const t0 = Date.now();
+  await pg.goto(url(s, 'land=zorakin'));
+  await pg.waitForFunction(() => window.kortResultat && document.getElementById('tegner').hidden, null, { timeout: 120000 });
+  const atl = await pg.evaluate(() => Math.round(performance.getEntriesByType('resource').find(e => e.name.includes('atlas_hent'))?.startTime ?? -1));
+  console.log(`      første indlæsning (${navn}): kort på skærmen efter ${Date.now() - t0} ms; atlasset begyndte at blive hentet efter ${atl} ms`);
+  await ctx.close();
+}
+
+await b.close(); NY.close(); GL.close();
+console.log(`\nOK=${ok} FEJL=${fejl}`);
+process.exit(fejl ? 1 : 0);
