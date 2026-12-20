@@ -83,3 +83,6 @@ footer { padding: .25rem 1.1rem; background: var(--moerk); color: #efe8d7bb; fon
   #hjaelp { display: none; }
 }
 input[type=range], input[type=checkbox] { accent-color: var(--moerk); }
+/* fejl under tegningen: rød statuslinje med knap, der kopierer fejlen */
+body.harFejl footer { background: #8b1a1a; color: #fff; }
+#kopierFejl { margin-left: .6rem; font: inherit; padding: 0 .5rem; border: 1px solid #fff8; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }

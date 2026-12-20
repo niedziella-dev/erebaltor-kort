@@ -25,7 +25,7 @@ Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny ops
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)
 ```
-Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har bjergtæthed 75 % som standard.
+Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Et nyt valg, mens der tegnes, afbryder tegningen, så kun det nyeste valg tegnes færdigt. Går en tegning galt, eller svarer arbejderen ikke inden for 60 s (`&arbejdervagt=ms` til test), vises fejlen i statuslinjen med knappen "Kopiér fejl", og det forrige kort bliver stående. Tegningen venter ikke på skærmbilleder i et skjult vindue. jsPDF og svg2pdf hentes først ved "Gem som PDF". Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har bjergtæthed 75 % som standard.
 
 Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
@@ -52,6 +52,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/data/symboler-wuggy.json` | Wuggy-sættet, hentes kun ved `?saet=wuggy` (lavet med `tools/vektoriser_wuggy.py`); koblingen til kortets typer står i `SYMBOLSAET` i `indstillinger.js` |
 | `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
 | `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
+| `tools/test_fase0.mjs` | Tjekker samme SVG som en tidligere version, fejlvisning, skjult vindue, afbrydelse, vagt og PDF, og måler tiderne (Node + Playwright) |
 | `tools/proevekort.mjs` | Kører siden i headless Chrome, måler tid og gemmer prøvekort |
 | `tools/symbolark.mjs` | Gemmer symbolarket som PNG 300 dpi |
 

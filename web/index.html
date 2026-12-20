@@ -6,6 +6,23 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="kortside.css">
+<!-- alle moduler, symbolerne og skrifterne hentes med det samme i stedet for ét led ad gangen (jsPDF hentes først ved "Gem") -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/kort.js">
+<link rel="modulepreload" href="js/raster.js">
+<link rel="modulepreload" href="js/eksport.js">
+<link rel="modulepreload" href="js/navne.js">
+<link rel="modulepreload" href="js/indstillinger.js">
+<link rel="modulepreload" href="js/geometri.js">
+<link rel="modulepreload" href="js/terraen.js">
+<link rel="modulepreload" href="js/farvelag.js">
+<link rel="modulepreload" href="js/kompas.js">
+<link rel="modulepreload" href="js/sejlruter.js">
+<link rel="modulepreload" href="js/aabentland.js">
+<link rel="preload" href="data/symboler.json" as="fetch" crossorigin>
+<link rel="preload" href="fonts/IMFellEnglish-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/IMFellEnglish-Italic.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/IMFellEnglishSC-Regular.ttf" as="font" type="font/ttf" crossorigin>
 </head>
 <body>
 <header id="top">
@@ -107,9 +124,7 @@
     </div>
   </aside>
 </main>
-<footer><span id="status">Henter atlas …</span></footer>
-<script src="vendor/jspdf.umd.min.js"></script>
-<script src="vendor/svg2pdf.umd.min.js"></script>
+<footer><span id="status">Henter atlas …</span> <button id="kopierFejl" hidden>Kopiér fejl</button></footer>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

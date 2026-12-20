@@ -53,7 +53,19 @@ function crc32(b) {
   let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0;
 }
 
+// jsPDF og svg2pdf hentes først, når der gemmes som PDF (før blev de hentet og kørt ved hver sidevisning)
+const scripter = new Map();
+function hentScript(src) {
+  if (!scripter.has(src)) scripter.set(src, new Promise((ok, nej) => {
+    const el = Object.assign(document.createElement('script'), { src: new URL(src, import.meta.url).href });
+    el.onload = ok; el.onerror = () => nej(new Error(`${src} kunne ikke hentes`)); document.head.appendChild(el);
+  }));
+  return scripter.get(src);
+}
+
 export async function lavPDF(svg, papir) {
+  await hentScript('../vendor/jspdf.umd.min.js');
+  await hentScript('../vendor/svg2pdf.umd.min.js');
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: papir.w > papir.h ? 'landscape' : 'portrait', unit: 'mm', format: [papir.w, papir.h], compress: true });
   for (const s of SKRIFTER) {

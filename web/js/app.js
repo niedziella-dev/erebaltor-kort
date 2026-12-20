@@ -183,8 +183,21 @@ function kortValg() {
 // ---------------- arbejderen ----------------
 // Prøvetekster: arbejderen skal måle dem præcis som siden, ellers tegner siden selv (navnenes placering afhænger af bredden).
 const SKRIFTPROEVER = [['Kobberhavet Zorakin', 'IM Fell English', false, 4.2], ['Kobberhavet Zorakin', 'IM Fell English', true, 3.6], ['KOBBERHAVET Zorakin', 'IM Fell English SC', false, 3]];
-let arbejder = Promise.resolve(null), naesteId = 0;
+let arbejder = Promise.resolve(null), naesteId = 0, arbejderW = null;
 const venter = new Map();
+// Vagt: svarer arbejderen ikke inden for denne tid, stoppes den og startes forfra (&arbejdervagt=ms til test).
+const ARBEJDER_VAGT_MS = num('arbejdervagt', 60000);
+/** Stopper arbejderen og starter en ny. Ventende tegninger afvises med grunden (afbrudt = et nyere valg tog over). */
+function genstartArbejder(grund, afbrudt) {
+  arbejderW?.terminate(); arbejderW = null;
+  for (const v of venter.values()) v.nej(Object.assign(new Error(grund), { afbrudt }));
+  venter.clear();
+  arbejder = startArbejder();
+}
+/** Afbryder en igangværende tegning i arbejderen (ikke en gemning), så det nyeste valg tegnes med det samme. */
+function afbrydTegning() {
+  if ([...venter.values()].some(v => v.afbrydelig)) genstartArbejder('afbrudt af et nyere valg', true);
+}
 function startArbejder() {
   if (q.get('arbejder') === 'nej' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return Promise.resolve(null);
   return new Promise(ok => {
@@ -198,22 +211,25 @@ function startArbejder() {
       if (d.art !== 'klar') return;
       if (!d.ok) return opgiv(d.grund);
       clearTimeout(ur);
+      arbejderW = w;
       w.onmessage = ev => { const v = venter.get(ev.data.id); if (!v) return; venter.delete(ev.data.id); ev.data.art === 'kort' ? v.ok(ev.data) : v.nej(new Error(ev.data.fejl)); };
       // går arbejderen ned under en tegning, tegner siden selv fremover
-      w.onerror = ev => { ev.preventDefault?.(); console.warn('Arbejderen stoppede:', ev.message); arbejder = Promise.resolve(null); w.terminate();
+      w.onerror = ev => { ev.preventDefault?.(); console.warn('Arbejderen stoppede:', ev.message); arbejder = Promise.resolve(null); w.terminate(); arbejderW = null;
         for (const v of venter.values()) v.nej(Object.assign(new Error('arbejderen stoppede'), { igen: true })); venter.clear(); };
       ok(w);
     };
     w.postMessage({ art: 'start', atlas, symboler: grundSymboler, proever: SKRIFTPROEVER.map(([t, f, k, mm]) => [t, f, k, mm, maal(t, f, k, mm)]) });
   });
 }
-async function udregn(valg) {
+async function udregn(valg, afbrydelig = false) {
   const w = await arbejder;
   if (w) {
     const fil = SYMBOLSAET[valg.saet]?.fil;
     try {
       const d = await new Promise((ok, nej) => {
-        const id = ++naesteId; venter.set(id, { ok, nej });
+        const id = ++naesteId;
+        const vagt = setTimeout(() => { if (venter.has(id)) genstartArbejder(`tegningen svarede ikke inden for ${Math.round(ARBEJDER_VAGT_MS / 1000)} s`, false); }, ARBEJDER_VAGT_MS);
+        venter.set(id, { ok: x => { clearTimeout(vagt); ok(x); }, nej: e => { clearTimeout(vagt); nej(e); }, afbrydelig });
         w.postMessage({ art: 'tegn', id, valg, saetUrl: fil ? new URL(fil, location.href).href : null });
       });
       return { svg: indsaetRastere(d.svg, d.rastere), stat: d.stat, papir: d.papir };
@@ -226,29 +242,55 @@ async function udregn(valg) {
 let tegnerNu = null;
 // Kun én tegning ad gangen: klik, der kommer mens kortet tegnes, samles til én ny tegning bagefter.
 let tegnerAktiv = null, tegnIgen = false;
+// Et nyt valg, mens der tegnes, afbryder tegningen i arbejderen, og kun det nyeste valg tegnes.
+// Går en tegning galt, vises fejlen i statuslinjen (med en knap, der kopierer den), og det forrige kort bliver stående.
 async function tegn() {
-  if (tegnerAktiv) { tegnIgen = true; return tegnerAktiv; }
+  if (tegnerAktiv) { tegnIgen = true; afbrydTegning(); return tegnerAktiv; }
   tegnerAktiv = (async () => {
-    try { do { tegnIgen = false; await tegnEn(); } while (tegnIgen); }
-    finally { tegnerAktiv = null; }
+    try {
+      do {
+        tegnIgen = false;
+        try { await tegnEn(); }
+        catch (e) { if (!e.afbrudt) visFejl(e); }
+      } while (tegnIgen);
+    } finally { tegnerAktiv = null; }
   })();
   return tegnerAktiv;
 }
+/** Venter på, at skærmen er tegnet (to billeder), men højst ms: i et skjult eller dækket vindue kommer der ingen billeder. */
+const naesteBillede = (ms = 100) => new Promise(r => {
+  let faerdig = false; const ok = () => { if (!faerdig) { faerdig = true; r(); } };
+  requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, ms);
+});
+let sidsteFejl = '';
+function visFejl(e) {
+  console.error(e);
+  const tekst = String(e?.message ?? e);
+  sidsteFejl = `${tekst}\n\nAdresse: ${location.href}\nBrowser: ${navigator.userAgent}\n\n${e?.stack ?? ''}`;
+  document.body.classList.add('harFejl');
+  status('Fejl under tegningen: ' + tekst.split('\n')[0] + ' · det forrige kort står stadig');
+  $('kopierFejl').hidden = false;
+}
+function ryd() { document.body.classList.remove('harFejl'); $('kopierFejl').hidden = true; }
 async function tegnEn() {
   $('tegner').hidden = false;
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  try { await tegnEnIndre(); }
+  finally { $('tegner').hidden = true; }
+}
+async function tegnEnIndre() {
+  await naesteBillede();
   const t1 = performance.now();
   const valg = { ...kortValg(), farvePxPrMm: FARVELAG.skaermPxPrMm };
-  const r = await udregn(valg);
+  const r = await udregn(valg, true);
   const t2 = performance.now();
   const flade = $('flade');
   flade.innerHTML = r.svg;
   vis.z = 1; vis.tx = 0; vis.ty = 0;
   res = { ...r, valg };
   tilpasVisning();
-  await new Promise(rr => requestAnimationFrame(() => requestAnimationFrame(rr)));
+  await naesteBillede();
   const t3 = performance.now();
-  $('tegner').hidden = true;
+  ryd();
   const tid = { hent_ms: tegnerNu?.hent ?? 0, generer_ms: Math.round(t2 - t1), vis_ms: Math.round(t3 - t2) };
   window.kortResultat = { svg: r.svg, stat: r.stat, tid, papir: r.papir, arbejder: !!(await arbejder) };
   // Adressen beholder det ønskede udsnit (valg.ramme), ikke det udvidede, der fylder papiret (stat.udsnit).
@@ -337,6 +379,11 @@ function knapper() {
   $('nyOpstilling').addEventListener('click', () => aendr(() => saet('froe', 2 + Math.floor(Math.random() * 9998), 1)));
   for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
   for (const b of document.querySelectorAll('#panel .luk')) b.addEventListener('click', () => visPanel(null));
+  $('kopierFejl').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(sidsteFejl); $('kopierFejl').textContent = '✓ Kopieret'; }
+    catch { prompt('Kopiér fejlen:', sidsteFejl); }
+    setTimeout(() => ($('kopierFejl').textContent = 'Kopiér fejl'), 1800);
+  });
   $('kopier').addEventListener('click', async () => {
     const url = new URL(adresse(), location.href).href;
     try { await navigator.clipboard.writeText(url); $('kopier').textContent = '✓ Kopieret'; }
@@ -629,4 +676,4 @@ async function main() {
   await tegn();
   $('gem').disabled = false;
 }
-main().catch(e => { console.error(e); status('Fejl: ' + e.message); $('tegner').hidden = true; });
+main().catch(e => { visFejl(e); $('tegner').hidden = true; });
