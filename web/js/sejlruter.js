@@ -43,7 +43,8 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   const cfg = { ...SEJL, ...opt };
   const M = cfg.margenMm / s;
   const R = { x0: U.x0 - M, y0: U.y0 - M, x1: U.x1 + M, y1: U.y1 + M };
-  const c = cfg.cellePx;
+  // søgegitteret følger målestokken: mindst cellePx scan-px og mindst celleMm på papiret (store udsnit regnes hurtigere)
+  const c = Math.max(cfg.cellePx, (cfg.celleMm ?? 0) / s);
   const g = new Gitter(R, c);
   const { nx, ny } = g, N = nx * ny;
 

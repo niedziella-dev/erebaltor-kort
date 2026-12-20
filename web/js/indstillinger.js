@@ -131,7 +131,8 @@ export const SEJL = {
   flodhavne: true,       // flodhavne (byer med flodhavn) får ruter fra flodens munding (ønsket af Søren 14.12.2026)
   mundingMaksPx: 25,     // flodens ende må højst ligge så langt fra havet (scan-px), ellers er den ikke en munding
   margenMm: 60,          // havne op til 60 mm uden for kortet tages med, så ruter kan løbe ud over kanten
-  cellePx: 1.5,          // gitter til vejsøgning (scan-px)
+  cellePx: 1.5,          // gitter til vejsøgning (scan-px), mindst
+  celleMm: 1,            // ... og mindst 1 mm på papiret, så store udsnit ikke får millioner af celler (Zorakin: 1,5 px ≈ 1 mm, uændret)
   kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
   kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
   fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten
