@@ -117,6 +117,23 @@ console.log('\n5. Vagt mod arbejder, der ikke svarer');
   await pg.waitForFunction(() => document.body.classList.contains('harFejl'), null, { timeout: 60000 });
   const st = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, tegner: !document.getElementById('tegner').hidden }));
   tjek('"svarede ikke" vises, og "Tegner …" er skjult', /svarede ikke inden for/.test(st.s) && !st.tegner, st.s);
+  const fejltekst = await pg.evaluate(() => { let t = ''; navigator.clipboard.writeText = x => (t = x, Promise.resolve()); document.getElementById('kopierFejl').click(); return new Promise(r => setTimeout(() => r(t), 200)); });
+  tjek('vagten prøvede igen én gang, og fejlteksten siger hvorfor', /også forsøget før/.test(fejltekst) && /i baggrunden/.test(fejltekst) && /på pause/.test(fejltekst), fejltekst.split('\n')[0]);
+  await pg.close();
+}
+// 5b. Tid i baggrunden og tid, hvor siden står stille, tæller ikke med i vagten
+for (const [navn, foer] of [
+  ['fanen i baggrunden', () => Object.defineProperty(document, 'hidden', { get: () => true })],
+  ['siden står stille i 6 s', () => { let en = false; new MutationObserver(() => { const t = document.getElementById('tegner');
+    if (!en && t && !t.hidden && window.kortResultat === undefined) { en = true; setTimeout(() => { const s = Date.now(); while (Date.now() - s < 6000); }, 200); } })
+    .observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); }],
+]) {
+  const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
+  await pg.addInitScript(foer);
+  await pg.goto(url(NY, 'x0=1500&y0=1500&x1=3500&y1=3000&arbejdervagt=500'));
+  await pg.waitForFunction(() => window.kortResultat || document.body.classList.contains('harFejl'), null, { timeout: 120000, polling: 100 });
+  const st = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, fejl: document.body.classList.contains('harFejl') }));
+  tjek(`${navn}: kortet tegnes uden vagtfejl`, !st.fejl && /tegnet på/.test(st.s), st.s);
   await pg.close();
 }
 

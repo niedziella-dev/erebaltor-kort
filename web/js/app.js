@@ -188,11 +188,31 @@ const venter = new Map();
 // Vagt: svarer arbejderen ikke inden for denne tid, stoppes den og startes forfra (&arbejdervagt=ms til test).
 const ARBEJDER_VAGT_MS = num('arbejdervagt', 60000);
 /** Stopper arbejderen og starter en ny. Ventende tegninger afvises med grunden (afbrudt = et nyere valg tog over). */
-function genstartArbejder(grund, afbrudt) {
+function genstartArbejder(grund, afbrudt, vagt = false) {
   arbejderW?.terminate(); arbejderW = null;
-  for (const v of venter.values()) v.nej(Object.assign(new Error(grund), { afbrudt }));
+  for (const v of venter.values()) v.nej(Object.assign(new Error(grund), { afbrudt, vagt }));
   venter.clear();
   arbejder = startArbejder();
+}
+/**
+ * Vagtens ur tæller kun tid, hvor fanen er synlig og siden faktisk kører. Ligger fanen i baggrunden, eller har
+ * browseren sat siden på pause (fx et dækket vindue eller energisparer), tæller den tid ikke med, for så står
+ * arbejderen måske også stille. Kalder ved(info), når ms synlig køretid er gået.
+ */
+function startVagt(ms, ved) {
+  const start = performance.now();
+  let talt = 0, skjult = 0, pause = 0, sidst = start;
+  const ur = setInterval(() => {
+    const nu = performance.now(), d = nu - sidst; sidst = nu;
+    if (document.hidden) skjult += d;
+    else if (d > 5000) pause += d;          // siden har stået stille (sat på pause af browseren)
+    else talt += d;
+    if (talt >= ms) {
+      clearInterval(ur);
+      ved(`ventet ${Math.round((nu - start) / 1000)} s i alt, heraf ${Math.round(skjult / 1000)} s i baggrunden og ${Math.round(pause / 1000)} s på pause`);
+    }
+  }, 1000);
+  return { stop: () => clearInterval(ur) };
 }
 /** Afbryder en igangværende tegning i arbejderen (ikke en gemning), så det nyeste valg tegnes med det samme. */
 function afbrydTegning() {
@@ -228,8 +248,8 @@ async function udregn(valg, afbrydelig = false) {
     try {
       const d = await new Promise((ok, nej) => {
         const id = ++naesteId;
-        const vagt = setTimeout(() => { if (venter.has(id)) genstartArbejder(`tegningen svarede ikke inden for ${Math.round(ARBEJDER_VAGT_MS / 1000)} s`, false); }, ARBEJDER_VAGT_MS);
-        venter.set(id, { ok: x => { clearTimeout(vagt); ok(x); }, nej: e => { clearTimeout(vagt); nej(e); }, afbrydelig });
+        const vagt = startVagt(ARBEJDER_VAGT_MS, info => { if (venter.has(id)) genstartArbejder(`tegningen svarede ikke inden for ${Math.round(ARBEJDER_VAGT_MS / 1000)} s (${info})`, false, true); });
+        venter.set(id, { ok: x => { vagt.stop(); ok(x); }, nej: e => { vagt.stop(); nej(e); }, afbrydelig });
         w.postMessage({ art: 'tegn', id, valg, saetUrl: fil ? new URL(fil, location.href).href : null });
       });
       return { svg: indsaetRastere(d.svg, d.rastere), stat: d.stat, papir: d.papir };
@@ -281,7 +301,16 @@ async function tegnEnIndre() {
   await naesteBillede();
   const t1 = performance.now();
   const valg = { ...kortValg(), farvePxPrMm: FARVELAG.skaermPxPrMm };
-  const r = await udregn(valg, true);
+  let r;
+  // Gav vagten op, prøves én gang til med en ny arbejder, før fejlen vises.
+  try { r = await udregn(valg, true); }
+  catch (e) {
+    if (!e.vagt) throw e;
+    console.warn('Vagten genstartede arbejderen, prøver igen:', e.message);
+    status('Tegningen svarede ikke, prøver igen …');
+    try { r = await udregn(valg, true); }
+    catch (e2) { if (e2.vagt) e2.message += ` · også forsøget før: ${e.message}`; throw e2; }
+  }
   const t2 = performance.now();
   const flade = $('flade');
   flade.innerHTML = r.svg;
