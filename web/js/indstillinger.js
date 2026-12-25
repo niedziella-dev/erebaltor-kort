@@ -389,7 +389,24 @@ SYMBOLSAET['2mt-sh'] = {
   farver: undefined, aabentStil: undefined, bjergStil: undefined,
   udfyld: HULFYLD,
 };
-SYMBOLSAET['2mt-sh'].symboler = { ...SYMBOLSAET['2mt-sh'].symboler, hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)) };
+// Sørens Kortsymboler_02 (25.12.2026, sort streg, præfiks "2MS ") udfylder det, 2-Minute Tabletop mangler: marker, krat, steppe,
+// sump, græstuer, cypres, akacie, palme, anker og sabel. De ligger i samme fil (tools/graa_2mt.py med svg_saet.py-output).
+const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).padStart(2, '0')));
+{
+  const S = SYMBOLSAET['2mt-sh'];
+  S.symboler = {
+    ...S.symboler,
+    hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)),
+    trae: { ...S.symboler.trae, cypres: MS('cypres', 6), akacie: MS('akacie', 6), palme: MS('palme', 6), graes: MS('graestue', 6) },
+    marker: MS('mark', 6), krat: MS('krat', 6), steppe: MS('steppe', 6), sump: MS('sump', 6),
+  };
+  S.aabent = true;
+  S.ingenStreg = true;   // stregerne er tegnet i den rigtige tykkelse (som KlassiskFantasy)
+  S.anker = MS('anker', 1);
+  S.sabel = '2MS sabel 01';
+  S.kredit = 'Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0, og SN2';
+  S.kreditKma = '';
+}
 
 // ---------- Farvepaletter (trin 17, 14.12.2026): &farve=A|B|C|ereb – virker på alle symbolsæt ----------
 // Farverne er målt på scanninger (rapporter/17-historiske-farvepaletter-research.md). Hver farve står som [farve, papir]:

@@ -2,8 +2,12 @@
 web/data/symboler-2mt.json. Hvert billede gøres til gråtoner (lysstyrke, ITU-R 601) og tones svagt varmt mellem
 næsten sort og papirlyst (MØRK -> LYS), så det passer til de sort/hvide kort. Gennemsigtighed, bredde og blæk er uændrede.
 
-Kør:  python3 tools/graa_2mt.py
+Kør:  python3 tools/graa_2mt.py [ekstra.json]
+      ekstra.json = vektorsymboler, der lægges ind i samme fil (Sørens Kortsymboler_02 til de manglende roller, 25.12.2026):
+        python3 tools/svg_saet.py Kortsymboler_02_SVG /tmp/ekstra.json "2MS " "Kortsymboler_02"
+        python3 tools/graa_2mt.py /tmp/ekstra.json
 """
+import sys
 import base64
 import io
 import json
@@ -30,6 +34,10 @@ def main():
     kilde = json.loads((RODEN / 'symboler-2mt.json').read_text(encoding='utf-8'))
     ud = {'meta': {**kilde['meta'], 'variant': 'sort/hvid (gråtoner, tools/graa_2mt.py)'},
           'symboler': {k: ({**s, 'img': graa(s['img'])} if 'img' in s else s) for k, s in kilde['symboler'].items()}}
+    if len(sys.argv) > 1:
+        ekstra = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+        ud['symboler'].update(ekstra['symboler'])
+        ud['meta']['ekstra'] = ekstra.get('meta', {}).get('kilde', sys.argv[1])
     (RODEN / 'symboler-2mt-sh.json').write_text(json.dumps(ud, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(len(ud['symboler']), 'symboler ->', RODEN / 'symboler-2mt-sh.json')
 
