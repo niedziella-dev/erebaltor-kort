@@ -8,13 +8,14 @@ En statisk side (HTML + JavaScript, ingen serverkode), der læser atlas-JSON fra
 tools/hent-atlas.sh          # udviklingskopi af atlasset -> web/data/atlas.json
 npm run serve                # http://localhost:8765/
 ```
-Siden er en kortside med værktøjslinje (titel, papir, stil, byer 1–4, ny opstilling, kopiér link, gem), et "Flere"-panel og et navnepanel. Udsnittet flyttes ved at trække i kortet og zoomes med musehjulet. Alle valg står i adressen (kun det, der afviger fra standard), så et link tegner præcis samme kort:
+Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstilling, kopiér link, gem), panelet "Flere muligheder" (symbolsæt, farver, stil, med på kortet og en side med flere indstillinger) og et navnepanel. Udsnittet flyttes ved at trække i kortet og zoomes med musehjulet. Alle valg står i adressen (kun det, der afviger fra standard), så et link tegner præcis samme kort:
 
 ```
 ?x0=2040&y0=1900&x1=2580&y1=2310&titel=Zorakin      udsnit i scan-px (uden: Zorakin)
 ?land=zorakin                                       landets udstrækning beregnes (fra landesiden)
 &papir=A3L|A3S  &stil=let  &byer=2-4  &froe=7       (gammelt navn: taethed)
-&saet=wuggy|2mt|2mt-kant                            symbolsæt (standard: Janssonius); 2mt = farveudgavesaet=wuggy|2mt|2mt-kant                            symbolsæt (standard: Janssonius); 2mt = farveudgave
+&saet=klassiskfantasy|wuggy|2mt-sh|2mt              symbolsæt (standard: Janssonius); 2mt-sh = 2-Minute Tabletop sort/hvid, 2mt = farveudgaven (2mt-kant tegnes som 2mt)
+&farve=A|B|C|ereb|2mt                               farvepalet (standard: ingen); 2mt = 2-Minute Tabletops farver
 &aabentstil=M1–M3,S1–S2,U1–U2|nej                    åbent land i farveudgaven (standard M3,S2,U2)
 &bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
@@ -48,7 +49,8 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/raster.js` | Rasterbilleder (farvelag, åbne flader) på `<canvas>` eller `OffscreenCanvas` |
 | `tools/test_laasning.py` | Tjekker arbejderen, farvelagets opløsning og genbrug og KlassiskFantasys bjergtæthed mod en tidligere version (Python + Playwright) |
 | `web/data/symboler.json` | Vektoriserede symboler (lavet med `tools/vektoriser.py`) |
-| `web/data/symboler-2mt.json`, `symboler-2mt-kant.json` | 2-Minute Tabletops farvede symboler som rasterbilleder (uden/med hvid kant), hentes kun ved `?saet=2mt` / `2mt-kant` (lavet med `tools/raster_2mt.py`); farverne står i `SYMBOLSAET['2mt'].farver` |
+| `web/data/symboler-2mt.json` | 2-Minute Tabletops farvede symboler som rasterbilleder, hentes kun ved `?saet=2mt` (lavet med `tools/raster_2mt.py`); farverne står i `SYMBOLSAET['2mt'].farver` |
+| `web/data/symboler-2mt-sh.json` | Samme symboler i sort/hvid (gråtoner), hentes ved `?saet=2mt-sh` (lavet med `tools/graa_2mt.py`) |
 | `web/data/symboler-wuggy.json` | Wuggy-sættet, hentes kun ved `?saet=wuggy` (lavet med `tools/vektoriser_wuggy.py`); koblingen til kortets typer står i `SYMBOLSAET` i `indstillinger.js` |
 | `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
 | `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
@@ -59,6 +61,6 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 ## Licenser for indhold
 - Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0, Harrewyn 2.0 og Ogilby 2.0 (CC0).
 - Symbolsættet Wuggy (`?saet=wuggy`): Wuggy's Classic Cartography Set, Ari-Matti Toivonen (CC BY 4.0). Kortet skriver selv kreditlinjen "Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0", når sættet bruges.
-- Farveudgaven (`?saet=2mt`, `2mt-kant`): World Map Assets, 2-Minute Tabletop (CC BY-NC 4.0, ikke til salg). Kortet skriver selv kreditlinjen "Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0".
+- 2-Minute Tabletop (`?saet=2mt-sh`, farveudgaven `?saet=2mt`): World Map Assets, 2-Minute Tabletop (CC BY-NC 4.0, ikke til salg). Kortet skriver selv kreditlinjen "Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0".
 - Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).
 - jsPDF og svg2pdf.js: MIT.

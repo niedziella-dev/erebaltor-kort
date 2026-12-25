@@ -268,10 +268,11 @@ SYMBOLSAET.klassiskfantasy = {
 };
 
 // Farveudgave (trin 13): 2-Minute Tabletop "World Map Assets" (CC BY-NC 4.0, ikke til salg). Farvede rastersymboler,
-// farvet land og hav. ?saet=2mt (uden kant) og ?saet=2mt-kant (hvid klistermærke-kant). Marker, krat, steppe og sump
+// farvet land og hav. ?saet=2mt (farveudgaven; ikke i menuen længere, men gamle links virker). ?saet=2mt-kant (hvid kant)
+// er fjernet (Søren 25.12.2026) og tegnes som 2mt. Menuens "2-Minute Tabletop" er den sort/hvide udgave ?saet=2mt-sh (nedenfor). Marker, krat, steppe og sump
 // findes ikke i sættet og udelades; anker og sabel er K.M. Alexander-vektorer i blækfarven.
 const tmt = (fil) => ({
-  navn: fil.includes('kant') ? '2-Minute Tabletop, farve, hvid kant (prøve)' : '2-Minute Tabletop, farve (prøve)',
+  navn: '2-Minute Tabletop, farve',
   fil,
   kredit: 'Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0',
   kreditKma: 'anker og sabel: K.M. Alexander (CC0)',
@@ -316,7 +317,6 @@ const tmt = (fil) => ({
   },
 });
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
-SYMBOLSAET['2mt-kant'] = tmt('data/symboler-2mt-kant.json');
 
 // ---------- Åbent land i farvestilen (Søren valgte C = M3, S2, U2 med græstuer 12 mm fra hinanden, 14.12.2026) ----------
 // 2-Minute Tabletop har ingen sump, steppe eller marker. Forslag: bløde farveflader (programmet maler dem ud fra
@@ -380,6 +380,17 @@ export const BJERG_FARVE = {
     kaede: { hoejfjeld: { symboler: ['2MT Mountain range horizontal grey'], bredde: [22, 28], afstandFaktor: 1.2 }, bjerge: { symboler: ['2MT Mountain range horizontal grey'], bredde: [20, 25], afstandFaktor: 1.2 } } },
 };
 
+// 2-Minute Tabletop i sort/hvid (Søren 25.12.2026): samme symboler som gråtoner (tools/graa_2mt.py), uden sættets egne farver,
+// så det tegnes som de andre stregsæt og kan få en farvepalet (fx '2mt' = farveudgavens farver). Som farveudgavens U1:
+// uden den høje smalle "rugged grey 10", og huller i bjergkæden fyldes.
+SYMBOLSAET['2mt-sh'] = {
+  ...tmt('data/symboler-2mt-sh.json'),
+  navn: '2-Minute Tabletop',
+  farver: undefined, aabentStil: undefined, bjergStil: undefined,
+  udfyld: HULFYLD,
+};
+SYMBOLSAET['2mt-sh'].symboler = { ...SYMBOLSAET['2mt-sh'].symboler, hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)) };
+
 // ---------- Farvepaletter (trin 17, 14.12.2026): &farve=A|B|C|ereb – virker på alle symbolsæt ----------
 // Farverne er målt på scanninger (rapporter/17-historiske-farvepaletter-research.md). Hver farve står som [farve, papir]:
 // den målte farve og papirfarven på samme scanning. Forholdet farve/papir bruges som vaskens gennemskinnelighed,
@@ -414,6 +425,16 @@ export const FARVEPALETTER = {
     hav: { farve: ['#97afbd', LANG], flade: 0.45, kyst: 0.55, bredde: 7 },
     terraen: { bakker: [['#c7c896', LANG], 0.9], skov: [['#7b9674', LANG], 0.55], bjerge: [['#d8b481', LANG], 0.85], hoejfjeld: [['#ad7f51', LANG], 0.55] }, blur: 1.0,
     by: ['#b5503c', LANG],
+  },
+  // 2-Minute Tabletop: farveudgavens farver (lysegrønt land, blåligt hav, blå floder) som palet til alle stregsæt (Søren 25.12.2026)
+  '2mt': {
+    navn: '2-Minute Tabletop', type: 'daek', papir: '#f4eedb', blaek: '#3a2b1e', glorie: 0.45,
+    regioner: [['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID]],
+    region: { kant: 0, bredde: 1, fald: 1, flade: 0.9 },
+    hav: { farve: ['#a8c8d2', HVID], flade: 0.95, kyst: -0.3, bredde: 3 },
+    terraen: { bakker: [['#cfd7a0', HVID], 0.9], skov: [['#b9cf94', HVID], 0.9], bjerge: [['#c9c0aa', HVID], 0.9], hoejfjeld: [['#bdb3a0', HVID], 0.9] }, blur: 0.6,
+    by: ['#f4eedb', HVID], flod: '#3f6f8c',
+    aaben: { marker: [['#ecd263', HVID], 0.8], steppe: [['#d8c69c', HVID], 0.7], sump: [['#a6c6b2', HVID], 0.8] },
   },
   // Erebaltors eget oversigtskort (Äventyrsspels Erebaltor, gouache), målt på Sørens scanning 14.12.2026.
   ereb: {
