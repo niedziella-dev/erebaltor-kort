@@ -1,7 +1,7 @@
 """Gør 2-Minute Tabletops farvede kortsymboler (World Map Assets, CC BY-NC 4.0) klar til kortet som rasterbilleder.
 
 Brug: python3 tools/raster_2mt.py "<World_Map_Assets/No Border>" web/data/symboler-2mt.json
-      python3 tools/raster_2mt.py "<World_Map_Assets/Border>"    web/data/symboler-2mt-kant.json
+      (udgaven med hvid kant, symboler-2mt-kant.json, blev fjernet 25.12.2026; sort/hvid: tools/graa_2mt.py)
 
 Farvede symboler kan ikke spores til vektorstier, så hvert symbol gemmes som et PNG (data-URI). Billedet beskæres til
 blækboksen (alfa > 16) og skaleres ned til ca. 300 dpi ved den største størrelse, det bruges i på kortet. Koordinaterne

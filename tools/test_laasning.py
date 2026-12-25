@@ -49,7 +49,7 @@ with sync_playwright() as p:
 
   print('--- 1. arbejderen bruges, og kort uden farvelag er byte-ens med den tidligere version')
   for q, navn in [('', 'Janssonius'), ('&stil=let', 'Janssonius let'), ('&saet=wuggy', 'Wuggy'), ('&saet=2mt', '2mt (aabne flader som billede)'),
-                  ('&saet=2mt-kant', '2mt-kant'), ('&saet=klassiskfantasy&bjergtaethed=0.75', 'KF 75 %'), ('&saet=klassiskfantasy&bjergtaethed=1', 'KF 100 %'),
+                  ('&saet=klassiskfantasy&bjergtaethed=0.75', 'KF 75 %'), ('&saet=klassiskfantasy&bjergtaethed=1', 'KF 100 %'),
                   ('&papir=A3S&froe=7&byer=2-4', 'A3 staaende, froe 7, byer 2-4'), ('LAND&saet=2mt', 'Zorakin 2mt')]:
     x = hent(NY, q); y = hent(GL, q)
     tjek(f'{navn}: tegnet i arbejderen', x.evaluate('kortResultat.arbejder') is True)

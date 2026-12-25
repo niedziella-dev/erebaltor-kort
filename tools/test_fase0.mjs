@@ -13,7 +13,7 @@ let pw; try { pw = require('playwright-core'); } catch { pw = require('playwrigh
 const [NYDIR, GLDIR, ATLAS] = process.argv.slice(2);
 if (!ATLAS) { console.error('brug: node tools/test_fase0.mjs <ny web> <gammel web> <atlas.json>'); process.exit(2); }
 const atlas = fs.readFileSync(ATLAS);
-const TYPER = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf' };
+const TYPER = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.jpg': 'image/jpeg' };
 
 // siden ligger i /kort/, atlasset på /api/atlas_hent_offentlig.php (som på erebaltor.dk)
 function server(dir) {
@@ -66,14 +66,14 @@ console.log('\n2. Fejl under tegningen');
   const pg = await side(NY, 'land=zorakin');
   await pg.route('**/data/symboler-wuggy.json', r => r.fulfill({ status: 500, body: 'nej' }));
   const foer = await svgAf(pg);
-  await pg.evaluate(() => { const s = document.getElementById('symbolsaet'); s.value = 'wuggy'; s.dispatchEvent(new Event('change')); });
+  await pg.evaluate(() => document.querySelector('#symbolsaet [data-v="wuggy"]').click());   // billedkort i "Flere muligheder"
   await pg.waitForFunction(() => document.body.classList.contains('harFejl'), null, { timeout: 60000 });
   const t = await pg.evaluate(() => ({ tegner: !document.getElementById('tegner').hidden, knap: !document.getElementById('kopierFejl').hidden,
     status: document.getElementById('status').textContent, har: !!document.querySelector('#flade svg') }));
   tjek('fejlen står i statuslinjen', /Fejl under tegningen/.test(t.status) && /symbolsættet kunne ikke hentes/.test(t.status), t.status);
   tjek('"Tegner …" er skjult, og "Kopiér fejl" vises', !t.tegner && t.knap);
   tjek('det forrige kort står stadig', t.har && (await pg.evaluate(() => window.kortResultat.svg)) === foer);
-  await pg.evaluate(() => { const s = document.getElementById('symbolsaet'); s.value = 'janssonius'; s.dispatchEvent(new Event('change')); });
+  await pg.evaluate(() => document.querySelector('#symbolsaet [data-v="janssonius"]').click());   // billedkort i "Flere muligheder"
   await pg.waitForFunction(() => !document.body.classList.contains('harFejl') && document.getElementById('tegner').hidden && /tegnet på/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
   tjek('næste tegning virker og fjerner fejlen', await pg.evaluate(() => document.getElementById('kopierFejl').hidden));
   await pg.close();
@@ -99,7 +99,8 @@ for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
   await pg.evaluate(() => { window.__n = 0; new MutationObserver(() => window.__n++).observe(document.getElementById('flade'), { childList: true }); });
   const t0 = Date.now();
   for (const [id, v] of [['farvepalet', 'ereb'], ['symbolsaet', 'klassiskfantasy'], ['farvepalet', 'B']]) {
-    await pg.evaluate(([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change')); }, [id, v]);
+    // ny: billedkort (knapper med data-v); tidligere version: rullemenu
+    await pg.evaluate(([id, v]) => { const s = document.getElementById(id); if (s.tagName === 'SELECT') { s.value = v; s.dispatchEvent(new Event('change')); } else s.querySelector(`[data-v="${v}"]`).click(); }, [id, v]);
     await pg.waitForTimeout(300);
   }
   await pg.waitForFunction(() => /farve=B/.test(location.search) && document.getElementById('tegner').hidden && window.kortResultat?.stat.farve === 'B', null, { timeout: 120000 });

@@ -53,8 +53,24 @@ main { flex: 1; display: flex; min-height: 0; }
 .skyder output { font-size: .82rem; color: var(--daempet); text-align: right; }
 .flueben { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .flueben label { white-space: nowrap; }
-details#avanceret { margin-top: 1rem; }
-details#avanceret summary { cursor: pointer; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--daempet); }
+/* "Flere muligheder": billedkort for symbolsæt og farver, side 2 = "Flere indstillinger" (erstatter side 1) */
+.valgkort { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.valgkort.tre { grid-template-columns: 1fr 1fr 1fr; }
+.kort { padding: 0; border: 1px solid var(--kant); border-radius: 8px; background: #fff; overflow: hidden; text-align: left; display: flex; flex-direction: column; }
+.kort img, .kort .ingen { width: 100%; aspect-ratio: 16/7.5; object-fit: cover; display: block; }
+.kort span { font-size: .85rem; padding: .3rem .45rem; line-height: 1.2; }
+.kort.lille span { font-size: .78rem; padding: .25rem .4rem; }
+.kort .ingen { aspect-ratio: auto; flex: 1; min-height: 2.6rem; background: repeating-linear-gradient(45deg, #f3eee2 0 6px, #e9e2d2 6px 12px); display: flex; align-items: center; justify-content: center; color: var(--daempet); font-size: .75rem; }
+.kort.til { outline: 2.5px solid var(--moerk); border-color: var(--moerk); }
+.kort.til span { background: var(--moerk); color: var(--papir); }
+.knapper.bred { display: flex; } .knapper.bred button { flex: 1; padding: .45rem; }
+.mereknap { width: 100%; margin-top: 1.2rem; display: grid; grid-template-columns: 1fr auto; text-align: left; padding: .65rem .8rem; border-radius: 8px; }
+.mereknap span { font-weight: 600; font-size: 1rem; }
+.mereknap small { grid-row: 2; color: var(--daempet); font-size: .8rem; }
+.mereknap b { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 1.4rem; color: var(--daempet); font-weight: 400; }
+.side2top { display: flex; justify-content: space-between; align-items: center; }
+#panel .tilbage { border: 0; background: none; padding: .2rem 0; font-size: .95rem; }
+#side2 h2 { margin-top: .4rem; }
 .valg { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .4rem 0; }
 .valg select, .valg input[type=number] { max-width: 13rem; }
 #navneliste .gruppe { margin-top: .2rem; }

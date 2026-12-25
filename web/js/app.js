@@ -6,8 +6,8 @@
 //   Udsnit:  ?x0&y0&x1&y1 (scan-px) eller ?land=<id> (landets udstrækning beregnes)
 //   Titel:   &titel=…  &undertitel=…  &titelpos=x,y (scan-px, når titlen er flyttet)
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
-//   Symbolsæt: &saet=wuggy (standard: Janssonius)   Farver: &farve=A|B|C|ereb (standard: ingen)
-//   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7
+//   Symbolsæt: &saet=klassiskfantasy|wuggy|2mt-sh|2mt (standard: Janssonius)   Farver: &farve=A|B|C|ereb|2mt (standard: ingen)
+//   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7 (sættes af "Ny opstilling"; ikke i panelet)
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 //   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
@@ -57,7 +57,8 @@ const maal = (tekst, fam, kursiv, mm) => { lærred.font = `${kursiv ? 'italic ' 
 let atlas, res = null, valgt = null;
 // Symbolsæt (trin 12): ?saet=wuggy henter sættets egen symbolfil og lægger den oven på standardsymbolerne
 // (anker, sabel, kompasrose m.fl. kommer stadig fra standarden). Janssonius er standard.
-const saetKode = () => (SYMBOLSAET[q.get('saet')]?.fil ? q.get('saet') : 'janssonius');
+// ?saet=2mt-kant (hvid kant) er fjernet 25.12.2026 og tegnes som farveudgaven 2mt.
+const saetKode = () => { const k = q.get('saet') === '2mt-kant' ? '2mt' : q.get('saet'); return SYMBOLSAET[k]?.fil ? k : 'janssonius'; };
 /** Bjergtæthedens standard: sættets egen (fx KlassiskFantasy 0,75), ellers 1. */
 const bjergStd = () => SYMBOLSAET[saetKode()]?.bjergFaktor ?? 1;
 let grundSymboler = null;
@@ -164,7 +165,7 @@ function kortValg() {
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
-    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined,
+    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', bjergStd()),
     navne: laesNavne(), tekster: laesTekster(),
@@ -378,10 +379,11 @@ function opdaterVaerktoej() {
   $('skovbakker').value = q.get('skovbakker') ?? '';
   $('sejlstil').value = ['A', 'B', 'C', 'D'].includes(q.get('sejlruter')) ? q.get('sejlruter') : 'D';
   $('flodbjerg').value = q.get('flodbjerg') ?? 'B';
-  $('symbolsaet').value = saetKode();
-  $('farvepalet').value = FARVEPALETTER[q.get('farve')] ? q.get('farve') : '';
-  $('bakkekerne').checked = q.get('bakkekerne') === 'ja';
-  $('froe').value = num('froe', 1);
+  // symbolsæt og farver som billedkort; den gamle farveudgave (?saet=2mt uden &farve) vises som 2-Minute Tabletop + dens farver
+  const sk = saetKode(), farve = FARVEPALETTER[q.get('farve')] ? q.get('farve') : (sk === '2mt' ? '2mt' : '');
+  for (const b of $('symbolsaet').children) { const til = b.dataset.v === (sk === '2mt' ? '2mt-sh' : sk); b.classList.toggle('til', til); b.setAttribute('aria-checked', til); }
+  for (const b of $('farvepalet').children) { const til = b.dataset.v === farve; b.classList.toggle('til', til); b.setAttribute('aria-checked', til); }
+  $('bakkekerne').value = q.get('bakkekerne') === 'ja' ? 'B' : 'A';
   // bynavnestørrelse: en værdi fra adressen, der ikke er i listen, får sin egen linje
   const bn = String(num('bynavne', 1)), sel = $('bynavne');
   if (![...sel.options].some(o => o.value === bn)) { sel.querySelector('[data-egen]')?.remove(); sel.add(new Option('× ' + bn.replace('.', ','), bn)); sel.options[sel.options.length - 1].dataset.egen = ''; }
@@ -455,13 +457,21 @@ function knapper() {
   $('medKompas').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? null : 'nej')));
   $('medKartusche').addEventListener('change', e => aendr(() => saet('kompas', e.target.checked ? 'kartusche' : null)));
   $('sejlstil').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.value, 'D')));
-  $('symbolsaet').addEventListener('change', e => aendr(() => saet('saet', e.target.value, 'janssonius')));
-  $('farvepalet').addEventListener('change', e => aendr(() => saet('farve', e.target.value, '')));
+  $('symbolsaet').addEventListener('click', e => {
+    const v = e.target.closest('.kort')?.dataset.v; if (v === undefined || v === saetKode()) return;
+    aendr(() => { if (saetKode() === '2mt' && !q.has('farve')) q.set('farve', '2mt'); saet('saet', v, 'janssonius'); });
+  });
+  $('farvepalet').addEventListener('click', e => {
+    const v = e.target.closest('.kort')?.dataset.v; if (v === undefined) return;
+    // et farvevalg på den gamle farveudgave skifter til den sort/hvide 2-Minute Tabletop, så farven kan ses
+    aendr(() => { if (saetKode() === '2mt') q.set('saet', '2mt-sh'); saet('farve', v, ''); });
+  });
   $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
   $('bynavne').addEventListener('change', e => aendr(() => saet('bynavne', e.target.value, '1')));
   $('glorie').addEventListener('change', e => aendr(() => saet('glorie', e.target.value, '')));
-  $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.checked ? 'ja' : null)));
-  $('froe').addEventListener('change', e => aendr(() => saet('froe', Math.max(1, Math.round(Number(e.target.value) || 1)), 1)));
+  $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.value === 'B' ? 'ja' : null)));
+  $('tilSide2').addEventListener('click', () => visSide(2));
+  $('tilbage').addEventListener('click', () => visSide(1));
 
   // Navne
   $('navneliste').addEventListener('change', e => {
@@ -485,8 +495,16 @@ function opdaterVaerktoejSkyder(id) {
   el.nextElementSibling.textContent = id === 'opdyrket' ? '× ' + v.toFixed(2).replace('.', ',') : Math.round(v * 100) + ' %';
 }
 
+/** "Flere muligheder" har to sider: 1 = de vigtige valg, 2 = "Flere indstillinger" (erstatter side 1, så intet forlænges nedad). */
+function visSide(n) {
+  $('side1').hidden = n !== 1;
+  $('side2').hidden = n !== 2;
+  $('panel').scrollTop = 0;
+  (n === 2 ? $('tilbage') : $('tilSide2')).focus({ preventScroll: true });
+}
 function visPanel(navn) {
   const aktiv = navn && (navn === 'flere' ? $('panelFlere').hidden : $('panelNavne').hidden);
+  if (aktiv && navn === 'flere' && $('panelFlere').hidden) { $('side1').hidden = false; $('side2').hidden = true; }
   $('panelFlere').hidden = !(aktiv && navn === 'flere');
   $('panelNavne').hidden = !(aktiv && navn === 'navne');
   $('panel').hidden = !aktiv;
@@ -702,6 +720,8 @@ async function main() {
   trækOgZoom();
   if (q.has('taethed') && !q.has('stil')) { q.set('stil', q.get('taethed')); q.delete('taethed'); saet('stil', q.get('stil'), 'taet'); }
   if (q.has('land') && !q.has('x0')) { const r = landRamme(q.get('land')); if (r) saetRamme(r); }
+  // "Flere muligheder" er åben fra start (Søren 25.12.2026), undtagen på smalle skærme, hvor panelet ville dække kortet
+  if (!matchMedia('(max-width: 800px)').matches) visPanel('flere');
   await tegn();
   $('gem').disabled = false;
 }

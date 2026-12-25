@@ -36,16 +36,13 @@
       <button data-v="auto" title="Den retning, der giver størst kort">Auto</button><button data-v="A3L">Liggende</button><button data-v="A3S">Stående</button>
     </div>
   </div>
-  <div class="felt"><span>Stil</span>
-    <div class="knapper" id="stil" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button></div>
-  </div>
   <div class="felt"><span>Byer</span>
     <div id="byer" role="group" title="Hvilke bystørrelser kommer med (4 = storstad, 1 = flække)">
       <button class="rund" data-v="1">1</button><button class="rund" data-v="2">2</button><button class="rund" data-v="3">3</button><button class="rund" data-v="4">4</button>
     </div>
   </div>
   <button id="nyOpstilling" title="Samme kort med symbolerne placeret på en ny måde (nyt frø)">↻ Ny opstilling</button>
-  <button id="visFlere" class="panelknap" data-panel="flere">⚙ Flere</button>
+  <button id="visFlere" class="panelknap" data-panel="flere">⚙ Flere muligheder</button>
   <button id="visNavne" class="panelknap" data-panel="navne" title="Sidste trin før du gemmer: navne og titel">Aa Navne</button>
   <span class="fyld"></span>
   <button id="kopier">🔗 Kopiér link</button>
@@ -67,48 +64,69 @@
     <div id="hjaelp">Træk for at flytte udsnittet · rul for at zoome · kortet tegnes om, når du slipper</div>
   </section>
   <aside id="panel" hidden>
+    <!-- "Flere muligheder" (Søren 25.12.2026): åben som standard. Side 1 = de vigtige valg; "Flere indstillinger" er en side for sig
+         (erstatter side 1, ‹ Tilbage giver den igen), så panelet aldrig forlænges nedad. -->
     <div id="panelFlere" hidden>
-      <h2>Flere indstillinger <button class="luk" aria-label="Luk">×</button></h2>
-      <h3>Forudindstilling</h3>
-      <div class="knapper" id="forud" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button><button data-v="egen" title="Dine egne justeringer (huskes i browseren)">Min egen</button></div>
-      <h3>Landskab</h3>
-      <label class="skyder">Skovtæthed <input type="range" id="skovtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
-      <label class="skyder">Bjergtæthed <input type="range" id="bjergtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
-      <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
-      <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
-      <h3>Navne</h3>
-      <label class="valg">Bynavne <select id="bynavne">
-        <option value="1">Normal</option><option value="1.25">Store (× 1,25)</option><option value="1.5">Meget store (× 1,5)</option></select></label>
-      <h3>Med på kortet</h3>
-      <div class="flueben">
-        <label><input type="checkbox" id="medTerraen"> Terræn</label>
-        <label><input type="checkbox" id="medAabent"> Marker, krat og steppe</label>
-        <label><input type="checkbox" id="medSejlruter"> Sejlruter</label>
-        <label><input type="checkbox" id="medKompas"> Kompasrose og målestok</label>
-        <label><input type="checkbox" id="medKartusche"> … i kartusche</label>
+      <div id="side1">
+        <h2>Flere muligheder <button class="luk" aria-label="Luk">×</button></h2>
+        <h3>Symbolsæt</h3>
+        <div class="valgkort" id="symbolsaet" role="radiogroup" aria-label="Symbolsæt">
+          <button class="kort" data-v="janssonius" role="radio"><img src="img/valg/saet-janssonius.jpg" alt=""><span>Janssonius</span></button>
+          <button class="kort" data-v="klassiskfantasy" role="radio"><img src="img/valg/saet-klassiskfantasy.jpg" alt=""><span>KlassiskFantasy</span></button>
+          <button class="kort" data-v="wuggy" role="radio" title="Wuggy's Classic Cartography Set (CC BY 4.0)"><img src="img/valg/saet-wuggy.jpg" alt=""><span>Wuggy</span></button>
+          <button class="kort" data-v="2mt-sh" role="radio" title="2-Minute Tabletop (CC BY-NC 4.0)"><img src="img/valg/saet-2mt-sh.jpg" alt=""><span>2-Minute Tabletop</span></button>
+        </div>
+        <h3>Farver</h3>
+        <div class="valgkort tre" id="farvepalet" role="radiogroup" aria-label="Farver">
+          <button class="kort lille" data-v="" role="radio"><div class="ingen">sort/hvid</div><span>Ingen</span></button>
+          <button class="kort lille" data-v="A" role="radio" title="Blaeu-kontur (1630–1670)"><img src="img/valg/farve-A.jpg" alt=""><span>Blaeu</span></button>
+          <button class="kort lille" data-v="B" role="radio" title="Ortelius-fuldfarve (1570–1600)"><img src="img/valg/farve-B.jpg" alt=""><span>Ortelius</span></button>
+          <button class="kort lille" data-v="C" role="radio" title="Van Santen-luksus (1660–1700)"><img src="img/valg/farve-C.jpg" alt=""><span>Van Santen</span></button>
+          <button class="kort lille" data-v="ereb" role="radio" title="Det oprindelige Erebaltor-kort"><img src="img/valg/farve-ereb.jpg" alt=""><span>Ereb</span></button>
+          <button class="kort lille" data-v="2mt" role="radio" title="2-Minute Tabletops farver"><img src="img/valg/farve-2mt.jpg" alt=""><span>2-Minute Tabletop</span></button>
+        </div>
+        <h3>Stil</h3>
+        <div class="knapper bred" id="stil" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button></div>
+        <h3>Med på kortet</h3>
+        <div class="flueben">
+          <label><input type="checkbox" id="medTerraen"> Terræn</label>
+          <label><input type="checkbox" id="medAabent"> Marker, krat og steppe</label>
+          <label><input type="checkbox" id="medSejlruter"> Sejlruter</label>
+          <label><input type="checkbox" id="medKompas"> Kompasrose og målestok</label>
+          <label><input type="checkbox" id="medKartusche"> … i kartusche</label>
+        </div>
+        <button id="tilSide2" class="mereknap"><span>Flere indstillinger</span><small>tæthed, navne, detaljer</small><b>›</b></button>
       </div>
-      <details id="avanceret">
-        <summary>Avanceret</summary>
+      <div id="side2" hidden>
+        <div class="side2top"><button id="tilbage" class="tilbage">‹ Tilbage</button><button class="luk" aria-label="Luk">×</button></div>
+        <h2>Flere indstillinger</h2>
+        <h3>Tæthed</h3>
+        <div class="knapper" id="forud" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button><button data-v="egen" title="Dine egne justeringer (huskes i browseren)">Min egen</button></div>
+        <h3>Landskab</h3>
+        <label class="skyder">Skovtæthed <input type="range" id="skovtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Bjergtæthed <input type="range" id="bjergtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
+        <h3>Navne</h3>
+        <label class="valg">Bynavne <select id="bynavne">
+          <option value="1">Normal</option><option value="1.25">Store (× 1,25)</option><option value="1.5">Meget store (× 1,5)</option></select></label>
+        <label class="valg">Lys kant om navne <select id="glorie">
+          <option value="">standard (kun uden farver)</option><option value="ja">altid</option><option value="nej">aldrig</option></select></label>
+        <h3>Detaljer</h3>
         <label class="valg">Tæt skovkerne <select id="skovkerne">
           <option value="A">A: ingen</option><option value="B">B: 1,8 mm fra 10 mm inde</option><option value="C">C: 1,6 mm fra 8 mm inde</option><option value="D">D: 1,2 mm fra 6 mm inde</option></select></label>
         <label class="valg">Tæt bjergkerne <select id="bjergkerne">
           <option value="A">A: ingen</option><option value="B">B: afstand × 0,7</option><option value="C">C: afstand × 0,5</option></select></label>
+        <label class="valg">Tæt bakkekerne <select id="bakkekerne">
+          <option value="A">A: ingen</option><option value="B">B: 2,75 mm, 6 mm inde</option></select></label>
         <label class="valg">Bakker i skov <select id="skovbakker">
           <option value="">standard</option><option value="0">ingen</option><option value="16">tætte (16 mm)</option><option value="20">20 mm</option><option value="24">spredte (24 mm)</option></select></label>
-        <label class="valg">Sejlruter <select id="sejlstil">
-          <option value="A">A: stiplet</option><option value="B">B: prikket</option><option value="C">C: streg-prik</option><option value="D">D: fin stiplet med skibe</option></select></label>
-        <label class="valg">Symbolsæt <select id="symbolsaet">
-          <option value="janssonius">Janssonius (standard)</option><option value="klassiskfantasy">KlassiskFantasy</option><option value="wuggy">Wuggy (prøve, CC BY 4.0)</option><option value="2mt">Farve: 2-Minute Tabletop (prøve, CC BY-NC)</option><option value="2mt-kant">Farve med hvid kant (prøve, CC BY-NC)</option></select></label>
-        <label class="valg">Farver <select id="farvepalet">
-          <option value="">ingen (som stregsættet)</option><option value="A">A: Blaeu-kontur (1630–1670)</option><option value="B">B: Ortelius-fuldfarve (1570–1600)</option><option value="C">C: Van Santen-luksus (1660–1700)</option><option value="ereb">Ereb: det oprindelige Erebaltor-kort</option></select></label>
         <label class="valg">Floder i bjerge <select id="flodbjerg">
           <option value="nu">fri af hele bjerget</option><option value="A">A: bag bjergene</option><option value="B">B: smal kløft</option><option value="C">C: udspring skjult</option><option value="D">D: kun gennembrud</option></select></label>
-        <label class="valg">Lys kant om navne <select id="glorie">
-          <option value="">standard (kun uden farver)</option><option value="ja">altid</option><option value="nej">aldrig</option></select></label>
-        <label class="valg"><input type="checkbox" id="bakkekerne"> Tæt kerne også i bakker</label>
-        <label class="valg">Frø <input type="number" id="froe" min="1" max="99999" step="1"></label>
+        <label class="valg">Sejlruter <select id="sejlstil">
+          <option value="A">A: stiplet</option><option value="B">B: prikket</option><option value="C">C: streg-prik</option><option value="D">D: fin stiplet med skibe</option></select></label>
         <p class="note">Alle mål er i mm på A3. Hvert valg står i adressen, så et kopieret link tegner præcis det samme kort.</p>
-      </details>
+      </div>
     </div>
     <div id="panelNavne" hidden>
       <h2>Navne på kortet <button class="luk" aria-label="Luk">×</button></h2>
