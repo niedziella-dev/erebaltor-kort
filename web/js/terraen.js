@@ -248,7 +248,7 @@ export function lavTerraen(ctx) {
       if (LANDTYPER.has(navn)) {
         const BL = FELLES.bjergLand;
         const iVand = vandSum({ x0: x - w / 2, x1: x + w / 2, y0: yf - h * BL.fod, y1: yf }) > 0
-          || vandSum({ x0: x - w * BL.krop / 2, x1: x + w * BL.krop / 2, y0: yf - h, y1: yf }) > 0;
+          || (BL.krop > 0 && vandSum({ x0: x - w * BL.krop / 2, x1: x + w * BL.krop / 2, y0: yf - h, y1: yf }) > 0);
         if (iVand) { if (ctx.bjergLand !== false) return false; stat.iVand = (stat.iVand ?? 0) + 1; }
       }
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
