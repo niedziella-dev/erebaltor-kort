@@ -4,6 +4,7 @@ import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING } f
 import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
+const LANDTYPER = new Set(['hoejfjeld', 'bjerge', 'bakker', 'skovbakker']);   // FELLES.bjergLand: symbolet skal holde sig på land
 const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'krat', 'steppe'];  // placeringsprioritet
 const AABNE = new Set(['sump', 'marker', 'krat', 'steppe']);
 const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reglen   // åbent land (trin 03)
@@ -244,6 +245,12 @@ export function lavTerraen(ctx) {
         const f = ctx.markerFri ?? AABENT.markerFri, mw = w * f / 2, mh = h * f;
         if (optSum({ x0: x - mw, x1: x + mw, y0: yf - h / 2 - mh / 2, y1: yf - h / 2 + mh / 2 }) > 0) return false;
       } else if (optSum(boks) > 0) return false;
+      if (LANDTYPER.has(navn)) {
+        const BL = FELLES.bjergLand;
+        const iVand = vandSum({ x0: x - w / 2, x1: x + w / 2, y0: yf - h * BL.fod, y1: yf }) > 0
+          || vandSum({ x0: x - w * BL.krop / 2, x1: x + w * BL.krop / 2, y0: yf - h, y1: yf }) > 0;
+        if (iVand) { if (ctx.bjergLand !== false) return false; stat.iVand = (stat.iVand ?? 0) + 1; }
+      }
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
       if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;

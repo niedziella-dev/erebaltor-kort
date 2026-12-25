@@ -109,6 +109,10 @@ export const FELLES = {
   // Forsøg: ?flodbjerg=nu|A|B|C|D (se rapporter/06-floder-i-bjerge-analyse.md)
   flodBjerg: 'B',
   flodBjergFod: { bredde: 0.4, hoejde: 0.2 },   // fodens andel af symbolets bredde (midterst) og højde (nederst)
+  // Bjerge, højfjeld og bakker må ikke gå ud i vandet (Søren 25.12.2026: "Bjergene på kysten ... tegnes ud i vandet").
+  // fod = nederste andel af højden, hvor hele bredden skal være land (flankernes ender);
+  // krop = midterste andel af bredden, hvor hele højden skal være land (toppen ved en nordvendt kyst). ?bjergland=nej = som før
+  bjergLand: { fod: 0.25, krop: 0.5 },
   froe: 1,             // standardfrø
 };
 
