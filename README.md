@@ -19,14 +19,14 @@ Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstillin
 &aabentstil=M1–M3,S1–S2,U1–U2|nej                    åbent land i farveudgaven (standard M3,S2,U2)
 &bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
-&skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3
+&skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &steppetaethed=1.2 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
 &undertitel=… &titelpos=x,y
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)
 ```
-Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Et nyt valg, mens der tegnes, afbryder tegningen, så kun det nyeste valg tegnes færdigt. Svarer arbejderen ikke inden for 60 s (`&arbejdervagt=ms` til test), startes en ny arbejder, og tegningen prøves én gang til. Vagten tæller kun tid, hvor fanen er synlig og siden kører, så tid i baggrunden eller på pause tæller ikke med. Går en tegning galt, eller svarer arbejderen heller ikke anden gang, vises fejlen i statuslinjen med knappen "Kopiér fejl", og det forrige kort bliver stående. Tegningen venter ikke på skærmbilleder i et skjult vindue. jsPDF og svg2pdf hentes først ved "Gem som PDF". Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har bjergtæthed 75 % som standard.
+Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Et nyt valg, mens der tegnes, afbryder tegningen, så kun det nyeste valg tegnes færdigt. Svarer arbejderen ikke inden for 60 s (`&arbejdervagt=ms` til test), startes en ny arbejder, og tegningen prøves én gang til. Vagten tæller kun tid, hvor fanen er synlig og siden kører, så tid i baggrunden eller på pause tæller ikke med. Går en tegning galt, eller svarer arbejderen heller ikke anden gang, vises fejlen i statuslinjen med knappen "Kopiér fejl", og det forrige kort bliver stående. Tegningen venter ikke på skærmbilleder i et skjult vindue. jsPDF og svg2pdf hentes først ved "Gem som PDF". Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har `bjergtaethed` 0,75 som standard, som skyderne viser som 100 %. Uden `bakketaethed` følger bakkerne `bjergtaethed`.
 
 Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
