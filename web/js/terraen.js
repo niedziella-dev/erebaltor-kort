@@ -47,7 +47,11 @@ export function lavTerraen(ctx) {
   if (ctx.bjergKerne === null) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = { ...cfg[t], kerne: null };
   const skaler = (c, f) => ({ ...c, afstand: c.afstand / f, ...(c.kerne ? { kerne: { ...c.kerne, afstand: c.kerne.afstand / f } } : {}) });
   if (ctx.skovFaktor && ctx.skovFaktor !== 1) cfg.skov = skaler(cfg.skov, ctx.skovFaktor);
-  if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge', 'bakker']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
+  if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
+  // bakker har egen skyder (26.12.2026); uden den følger de bjergene, så gamle links tegner det samme kort
+  const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
+  if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
+  if (ctx.steppeFaktor && ctx.steppeFaktor !== 1 && cfg.steppe) cfg.steppe = skaler(cfg.steppe, ctx.steppeFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -317,7 +321,9 @@ export function lavTerraen(ctx) {
     // d) huller i bjergmassen (forsøg, saet.udfyld): celler, som intet bjergs krop dækker, får et ekstra bjerg
     //    uden afstandsreglen (navne, byer og floder holdes stadig fri)
     if (saet.udfyld && BJERGTYPER.has(navn)) {
-      const U = saet.udfyld, dekket = g.ny8();
+      // under sættets standardtæthed må hullerne være tilsvarende større, ellers fylder efterfyldningen kæden op igen, og skyderen virker ikke
+      const luft = Math.max(1, (saet.bjergFaktor ?? 1) / (ctx.bjergFaktor || 1));
+      const U = { ...saet.udfyld, bredde: saet.udfyld.bredde * luft, hoejde: saet.udfyld.hoejde * luft }, dekket = g.ny8();
       const daek = p => g.rekt({ x0: p.x - p.w * U.bredde / 2, x1: p.x + p.w * U.bredde / 2, y0: p.y - p.h * U.hoejde, y1: p.y }, k => (dekket[k] = 1));
       for (const p of placeret) if (BJERGTYPER.has(p.type)) daek(p);
       const huller = [];

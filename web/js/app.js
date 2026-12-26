@@ -8,7 +8,7 @@
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
 //   Symbolsæt: &saet=klassiskfantasy|wuggy|2mt-sh|2mt (standard: Janssonius)   Farver: &farve=A|B|C|ereb|2mt (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7 (sættes af "Ny opstilling"; ikke i panelet)
-//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
+//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &steppetaethed=1.2 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 //   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
@@ -48,7 +48,7 @@ async function hentAtlas() {
 }
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
-const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'skovbakker', 'skov'];
+const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'steppetaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'skovbakker', 'skov'];
 
 const status = t => ($('status').textContent = t);
 const lærred = document.createElement('canvas').getContext('2d');
@@ -61,6 +61,31 @@ let atlas, res = null, valgt = null;
 const saetKode = () => { const k = q.get('saet') === '2mt-kant' ? '2mt' : q.get('saet'); return SYMBOLSAET[k]?.fil ? k : 'janssonius'; };
 /** Bjergtæthedens standard: sættets egen (fx KlassiskFantasy 0,75), ellers 1. */
 const bjergStd = () => SYMBOLSAET[saetKode()]?.bjergFaktor ?? 1;
+const bjergFaktor = () => num('bjergtaethed', bjergStd());
+/** Bakkerne har egen skyder, men følger bjergene, når adressen ikke siger andet (så gamle links tegner det samme kort). */
+const bakkeFaktor = () => num('bakketaethed', bjergFaktor());
+/**
+ * Tæthedsskyderne (Søren 26.12.2026): 50–150 %, hvor 100 % er sættets standard. Adressen har fortsat selve faktoren
+ * (KlassiskFantasy: 100 % = 0,75 for bjerge og bakker). std = faktoren ved 100 %, nu = den gældende faktor.
+ */
+const TAETHEDSSKYDERE = {
+  skovtaethed: { std: () => 1, nu: () => num('skovtaethed', 1) },
+  bjergtaethed: { std: bjergStd, nu: bjergFaktor },
+  bakketaethed: { std: bjergStd, nu: bakkeFaktor },
+  steppetaethed: { std: () => 1, nu: () => num('steppetaethed', 1) },
+};
+const r4 = v => Math.round(v * 1e4) / 1e4;
+/** Skriver bjergenes og bakkernes faktorer sammen, fordi bakkernes standard er bjergenes. */
+function skrivBjergBakke(bjerg, bakke) {
+  saet('bjergtaethed', r4(bjerg), bjergStd());
+  saet('bakketaethed', r4(bakke), bjergFaktor());
+}
+function skrivTaethed(id, andel) {
+  const v = andel * TAETHEDSSKYDERE[id].std();
+  if (id === 'bjergtaethed') skrivBjergBakke(v, bakkeFaktor());
+  else if (id === 'bakketaethed') skrivBjergBakke(bjergFaktor(), v);
+  else saet(id, r4(v), 1);
+}
 let grundSymboler = null;
 const saetSymboler = new Map();
 async function symbolerTil(kode) {
@@ -167,7 +192,7 @@ function kortValg() {
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
     flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
-    skovFaktor: num('skovtaethed', 1), bjergFaktor: num('bjergtaethed', bjergStd()),
+    skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), steppeFaktor: num('steppetaethed', 1),
     navne: laesNavne(), tekster: laesTekster(),
     // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
     sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },
@@ -364,8 +389,7 @@ function opdaterVaerktoej() {
   for (const b of $('forud').children) b.classList.toggle('til', egen ? b.dataset.v === 'egen' : b.dataset.v === stil());
   const skyd = (id, v, fmt) => { const el = $(id); if (document.activeElement !== el) el.value = v; el.nextElementSibling.textContent = fmt(Number(el.value)); };
   const pct = v => Math.round(v * 100) + ' %';
-  skyd('skovtaethed', num('skovtaethed', 1), pct);
-  skyd('bjergtaethed', num('bjergtaethed', bjergStd()), pct);
+  for (const [id, t] of Object.entries(TAETHEDSSKYDERE)) skyd(id, t.nu() / t.std(), pct);
   skyd('opdyrket', num('opdyrket', AABENT.markSkala), v => '× ' + v.toFixed(2).replace('.', ','));
   skyd('budget', num('budget', st.blaekbudget), pct);
   $('medTerraen').checked = q.get('terraen') !== 'nej';
@@ -443,9 +467,8 @@ function knapper() {
     });
   });
   const flere = (id, k, std) => $(id).addEventListener('change', () => aendr(() => { saet(k, $(id).value, std()); gemEgen(); }));
-  for (const id of ['skovtaethed', 'bjergtaethed', 'opdyrket', 'budget']) $(id).addEventListener('input', () => opdaterVaerktoejSkyder(id));
-  flere('skovtaethed', 'skovtaethed', () => 1);
-  flere('bjergtaethed', 'bjergtaethed', bjergStd);
+  for (const id of [...Object.keys(TAETHEDSSKYDERE), 'opdyrket', 'budget']) $(id).addEventListener('input', () => opdaterVaerktoejSkyder(id));
+  for (const id of Object.keys(TAETHEDSSKYDERE)) $(id).addEventListener('change', () => aendr(() => { skrivTaethed(id, Number($(id).value)); gemEgen(); }));
   flere('opdyrket', 'opdyrket', () => AABENT.markSkala);
   flere('budget', 'budget', () => (TAETHED[stil()] ?? TAETHED.taet).blaekbudget);
   flere('skovkerne', 'skovkerne', () => (stil() === 'let' ? 'A' : 'B'));
@@ -459,7 +482,13 @@ function knapper() {
   $('sejlstil').addEventListener('change', e => aendr(() => saet('sejlruter', e.target.value, 'D')));
   $('symbolsaet').addEventListener('click', e => {
     const v = e.target.closest('.kort')?.dataset.v; if (v === undefined || v === saetKode()) return;
-    aendr(() => { if (saetKode() === '2mt' && !q.has('farve')) q.set('farve', '2mt'); saet('saet', v, 'janssonius'); });
+    aendr(() => {
+      if (saetKode() === '2mt' && !q.has('farve')) q.set('farve', '2mt');
+      // skyderne beholder deres procent, selv om sættene har hver sin standard for bjerge og bakker
+      const bjerg = bjergFaktor() / bjergStd(), bakke = bakkeFaktor() / bjergStd();
+      saet('saet', v, 'janssonius');
+      skrivBjergBakke(bjerg * bjergStd(), bakke * bjergStd());
+    });
   });
   $('farvepalet').addEventListener('click', e => {
     const v = e.target.closest('.kort')?.dataset.v; if (v === undefined) return;

@@ -103,8 +103,11 @@
         <h3>Tæthed</h3>
         <div class="knapper" id="forud" role="group"><button data-v="let">Let</button><button data-v="taet">Tæt</button><button data-v="egen" title="Dine egne justeringer (huskes i browseren)">Min egen</button></div>
         <h3>Landskab</h3>
-        <label class="skyder">Skovtæthed <input type="range" id="skovtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
-        <label class="skyder">Bjergtæthed <input type="range" id="bjergtaethed" min="0.6" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Skovtæthed <input type="range" id="skovtaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Bjerge <input type="range" id="bjergtaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Bakker <input type="range" id="bakketaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder" title="Virker, når symbolerne til vildmark er lagt ind">Vildmark <input type="range" id="vildmarktaethed" min="0.5" max="1.5" step="0.05" value="1" disabled><output>snart</output></label>
+        <label class="skyder">Steppe <input type="range" id="steppetaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
         <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
         <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
         <h3>Navne</h3>
