@@ -214,7 +214,7 @@ export const SYMBOLSAET = {
     maal: {
       hoejfjeld: { bredde: [14, 17] }, bjerge: { bredde: [10.5, 13] }, bakker: { bredde: [7, 9] },
       skov: { hoejde: [2.3, 2.8] }, skovBakker: { bredde: [9, 11] },
-      marker: { bredde: [6, 8] }, krat: { bredde: [3.5, 4.5] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },
+      marker: { bredde: [6, 8] }, krat: { hoejde: [1.8, 2.3] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },   // krat: efter højde, så græsset aldrig bliver højere end træerne (Søren 27.12.2026)
     },
     praefiks: 'Wuggy ',
     ingenStreg: true,   // ingen ekstra streg om træer og åbent land (Wuggy-stregen er kraftig nok i sig selv)
