@@ -2,6 +2,7 @@
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
 import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE, SNE } from './indstillinger.js';
 import { aabentLand, LAG } from './aabentland.js';
+import { flettedeTyper } from './overgang.js';
 
 const TYPER = { bakker: LAG.bakker, skov: LAG.skov, jungle: LAG.jungle, mangrove: LAG.mangrove, bjerge: LAG.bjerge, hoejfjeld: LAG.hoejfjeld };   // højere tal = øverste lag
 const LANDTYPER = new Set(['hoejfjeld', 'bjerge', 'bakker', 'skovbakker']);   // FELLES.bjergLand: symbolet skal holde sig på land
@@ -59,12 +60,14 @@ export function lavTerraen(ctx) {
 
   // ---------- 1. Lagdeling ----------
   const type = g.ny8(), bakkeUnder = g.ny8();
+  const flettet = ctx.overgang ? flettedeTyper(ctx, T) : null;   // bløde overgange mellem skov, jungle, mangrove, sump, ørken og åbent land
   for (const f of T?.flader ?? []) {
-    const v = TYPER[f.type]; if (!v || f.til != null) continue;
+    const v = TYPER[f.type]; if (!v || f.til != null || (flettet && TRAETYPER.includes(f.type))) continue;
     if (!overlapper(bbox(f.punkter), K)) continue;
     const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
     g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; if (v === TYPER.bakker) bakkeUnder[k] = 1; });
   }
+  if (flettet) for (const t of TRAETYPER) if (flettet[t]) { const M = flettet[t].maske, v = TYPER[t]; for (let k = 0; k < N; k++) if (M[k] && type[k] < v) type[k] = v; }
   for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
   // afstand (mm) fra hver celle til nærmeste bjerg/højfjeld (til bakkernes højde)
   let afstBjerg = null;
@@ -145,7 +148,7 @@ export function lavTerraen(ctx) {
     const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
     g.fyld([pg.map(P)], k => { if (land[k]) { sne[k] = 1; harSne = true; } });
   }
-  const AL = ctx.aabent === false ? null : aabentLand({ ...ctx, sne: harSne ? sne : null }, type, zoneAt);
+  const AL = ctx.aabent === false ? null : aabentLand({ ...ctx, flettet, sne: harSne ? sne : null }, type, zoneAt);
 
   // Åbent land-symboler må ikke overlappe terrænsymboler eller hinanden (de har ingen dækkende silhuet).
   let symOpt = null;
@@ -413,7 +416,7 @@ export function lavTerraen(ctx) {
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
   stat.flodbjerg = { variant: fb, ...flodStat };
-  return { defs: defs + sneDefs, svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke };
+  return { defs: defs + sneDefs, svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke, flettet: flettet && Object.fromEntries(Object.entries(flettet).map(([t, v]) => [t, v.farve])) };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }

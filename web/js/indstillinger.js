@@ -492,6 +492,12 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
 export const IS_FARVE = ['#d9e4e4', 0.8];
+// Overgangszonen mellem terræntyperne (js/overgang.js), i mm på kortet: bugternes længde (boelge) og hvor langt de når (udsving).
+export const OVERGANG = {
+  lag: [{ boelge: 24, udsving: 5 }, { boelge: 7, udsving: 3.2 }],
+  farve: 1.8,   // farvernes bløde kant
+};
+
 // Sne følger klimagrænserne: arktisk er dækket, subarktisk er en overgang, og længere mod syd er der ingen (Søren 27.12.2026).
 // Tallene er sneens styrke (1 ved den arktiske grænse, 0 ved den subarktiske zones sydgrænse).
 export const SNE = {
@@ -500,7 +506,7 @@ export const SNE = {
   daekke: 0.75,         // herfra er jorden dækket: issymboler i stedet for græs, sten og marker
   symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
   vand: 0.75,           // herfra er søer og floder frosne
-  lys: 0.45,            // symbolernes sne: så meget lysere end snefarven (0 = samme farve, 1 = hvid)
+  lys: 0,               // symbolernes sne: så meget lysere end snefarven (0 = samme farve som sneen på jorden, valgt af Søren 28.12.2026; 1 = hvid)
   revner: { bredde: [4, 6], afstand: 9, kant: 1.2 },   // revner i isen på frosne søer (mm); følger skyderen Sne og is
   isblaa: '#a9c3d3',    // farven, søernes og flodernes is blandes med snefarven
 };

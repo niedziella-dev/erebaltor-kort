@@ -12,7 +12,7 @@ const vaerdi = (i, j, f) => {
 };
 const bloed = t => t * t * (3 - 2 * t);
 /** Jævn støj fra -1 til 1 (to lag); samme punkt og frø giver altid samme værdi. */
-function stoej(x, y, f) {
+export function stoej(x, y, f) {
   let s = 0;
   for (const [skala, v] of [[1, 0.68], [2.3, 0.32]]) {
     const X = x * skala, Y = y * skala, i = Math.floor(X), j = Math.floor(Y), u = bloed(X - i), w = bloed(Y - j);

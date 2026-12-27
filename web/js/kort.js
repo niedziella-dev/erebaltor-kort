@@ -509,7 +509,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
     const t = lavTerraen({ sneFyld, frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, overgang: opt.overgang !== false && (pal || !saet.farver), skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
@@ -532,7 +532,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Farvelag (palet) ----------
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, flettet: terraenRes?.flettet, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 

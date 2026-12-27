@@ -23,6 +23,7 @@ export function aabentLand(ctx, type, zoneAt) {
   // Flader tegnet direkte i atlasset (typerne findes i atlassets terrænlag; nogle er tomme i dag).
   const fra = {};
   for (const navn of ['sump', 'opdyrket', 'oerken', 'steppe']) {
+    if (ctx.flettet && (navn === 'sump' || navn === 'oerken')) { fra[navn] = ctx.flettet[navn]?.maske ?? null; continue; }
     const M = g.ny8(); let n = 0;
     for (const f of T?.flader ?? []) {
       if (f.type !== navn || f.til != null || !overlapper(bbox(f.punkter), K)) continue;

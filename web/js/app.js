@@ -8,7 +8,7 @@
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
 //   Symbolsæt: &saet=klassiskfantasy|wuggy|2mt-sh|2mt (standard: Janssonius)   Farver: &farve=A|B|C|ereb|2mt (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7 (sættes af "Ny opstilling"; ikke i panelet)
-//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &vildmarktaethed=1.2 &snetaethed=1.2 &opdyrket=0.7 &markform=terraen|bygder|lapper|cirkel &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
+//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &vildmarktaethed=1.2 &snetaethed=1.2 &opdyrket=0.7 &markform=terraen|bygder|lapper|cirkel &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &overgang=nej (skarpe kanter mellem terræntyperne) &kompas=nej|kartusche
 //   Avanceret: &skovkerne=lidt|mellem|meget &bjergkerne=… &bakkekerne=… (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
@@ -216,7 +216,7 @@ function kortValg() {
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
     flodBjerg: q.get('flodbjerg') ?? undefined, skovKerne: laesKerne('skovkerne')[1], bjergKerne: laesKerne('bjergkerne')[1], bakkeKerne: laesKerne('bakkekerne')[1], lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
     markForm: q.get('markform') ?? undefined, markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
-    skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), vildmarkFaktor: num('vildmarktaethed', 1), sneFaktor: num('snetaethed', 1),
+    skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), vildmarkFaktor: num('vildmarktaethed', 1), sneFaktor: num('snetaethed', 1), overgang: q.get('overgang') !== 'nej',
     navne: laesNavne(), tekster: laesTekster(),
     // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
     sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },

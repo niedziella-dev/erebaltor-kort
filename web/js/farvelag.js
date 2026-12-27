@@ -4,7 +4,7 @@
 //
 // Farvelagets faste del (land, regioner, afstande til kyst og grænse) og terrænfladerne gemmes mellem tegninger og
 // genbruges, når deres inddata er de samme. Et skift af fx bjergtæthed regner dem derfor ikke forfra.
-import { FARVELAG, IS_FARVE } from './indstillinger.js';
+import { FARVELAG, IS_FARVE, OVERGANG } from './indstillinger.js';
 import { hash } from './geometri.js';
 import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 
@@ -149,7 +149,25 @@ export function farveLag(pal, c) {
     mc.putImageData(id, 0, 0);
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.imageSmoothingEnabled = true;
     bl.drawImage(m, 0, 0, g.nx * g.c * k, g.ny * g.c * k);
-    aaben.push({ a: alfa(bl), t: gennem(farve), styrke });
+    aaben.push({ a: alfa(bl), t: gennem(farve), styrke, type });
+  }
+  // flettede overgange (js/overgang.js): typernes andel w i hvert punkt. Dækkende farver lægges på med w / (resten under de øverste lag),
+  // vaskfarver, der ganges sammen, med w. Så blandes to typer jævnt uden en lys eller mørk stribe mellem dem.
+  if (c.flettet && c.g) {
+    const g = c.g, rest = new Float32Array(N).fill(1), typer = ['sump', 'oerken', 'skov', 'jungle', 'mangrove'];
+    for (const type of typer.reverse()) {
+      const M = c.flettet[type]; if (!M) continue;
+      const m = nytLaerred(g.nx, g.ny), mc = m.getContext('2d', { willReadFrequently: true }), id = mc.createImageData(g.nx, g.ny);
+      for (let i = 0; i < M.length; i++) id.data[i * 4 + 3] = M[i];
+      mc.putImageData(id, 0, 0);
+      const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${OVERGANG.farve * k}px)`; bl.imageSmoothingEnabled = true;
+      bl.drawImage(m, 0, 0, g.nx * g.c * k, g.ny * g.c * k);
+      const w = alfa(bl), a = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const v = w[i] / 255; a[i] = v <= 0 ? 0 : 255 * (pal.type === 'daek' ? Math.min(1, v / Math.max(rest[i], 1e-3)) : v); rest[i] = Math.max(0, rest[i] - v); }
+      const lagT = terr.find(t => t.type === type) ?? aaben.find(t => t.type === type);
+      if (lagT) lagT.w = a;
+    }
+    for (const t of aaben) if (t.type === 'marker') for (let i = 0; i < N; i++) t.a[i] *= rest[i];
   }
   // sne og is: styrken følger klimaet
   let is = null;
@@ -201,12 +219,12 @@ export function farveLag(pal, c) {
       const t = regT[farveNr.get(enhed[lab[i]]) ?? 0];
       const d = dLand[i] / k;
       laeg(Math.max(R.flade, R.kant * Math.pow(Math.max(0, 1 - d / R.bredde), R.fald)), t);
-      for (const ab of aaben) laeg(ab.a[i] / 255 * ab.styrke, ab.t);
+      for (const ab of aaben) laeg((ab.w ?? ab.a)[i] / 255 * ab.styrke, ab.t);
       for (const tr of terr) {
         let t = tr.t;
         if (tr.type === 'skov' && naal && naal[i] > 0) { const f = naal[i]; t = [0, 1, 2].map(j => tr.t[j] * (1 - f) + naalT[j] * f); }
-        let a = tr.a[i] / 255 * tr.styrke;
-        if (tr.type === 'skov') for (const b of traer) a *= 1 - b.a[i] / 255;   // jungle og mangrove ligger oven på skov: farverne må ikke ganges sammen
+        let a = (tr.w ?? tr.a)[i] / 255 * tr.styrke;
+        if (tr.type === 'skov' && !tr.w) for (const b of traer) a *= 1 - b.a[i] / 255;   // jungle og mangrove ligger oven på skov: farverne må ikke ganges sammen
         if (traer.includes(tr)) for (const b of fjeld) a *= 1 - b.a[i] / 255;   // ... og bjerge oven på dem
         laeg(a, t);
       }
