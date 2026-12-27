@@ -42,7 +42,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/markform.js` | Markernes form om byerne: vækst fra byen efter floder, bakker, skov og naboer |
 | `web/js/sejlruter.js` | Sejlruter: vejsøgning over vand mellem havne uden at krydse atlassets sejlspærringer, udtynding, glatning (tjek: `tools/test_spaerringer.mjs`) |
 | `web/js/sejltider.js` | Sejltider mellem byer, regnet præcis som ErebAltors "Sejltidstabel" (havgitter, spærringer, floder, fart); en anden beregning end de tegnede sejlruter |
-| `web/js/sejltidstabel.js`, `web/js/sejltid-arbejder.js` | Knappen "⛵ Sejltider": tabel for havnebyerne på kortet, udskrift (A4 til 25 byer, ellers A3) og CSV; regnes i egne arbejdere |
+| `web/js/sejltidstabel.js`, `web/js/sejltid-arbejder.js` | Knappen "⛵ Sejltider": tabel for havnebyerne på kortet, udskrift (A4) og CSV; er der flere end 25 havnebyer, sorteres de mindste fra; regnes i egne arbejdere |
 | `tools/test_sejltider.mjs` | Tjekker sejltidstabellen mod verdenskortets eget værktøj; køres igen, når ErebAltors beregning ændres (Node + Playwright) |
 | `web/js/navne.js` | Navne på kortet: områder regnet ud som i atlasset (frø + grænser), navneliste for udsnittet, placering af navne |
 | `web/js/app.js` / `web/kortside.css` | Kortsiden: værktøjslinje, paneler, træk/zoom, adressen |

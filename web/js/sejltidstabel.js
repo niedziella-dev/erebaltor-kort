@@ -4,8 +4,8 @@
 import { atlasTilSejltider, havnebyer, havfart, lavSejltider, FLOD_FART_NED_MIL, FLOD_FART_OP_MIL, PX_PR_MIL } from './sejltider.js';
 import { hent } from './eksport.js';
 
-const STOR_SKRIFT_BYER = 20, A4_BYER = 25;   // som i verdenskortet: op til 25 byer på A4 (over 20 med mindre skrift)
-const A3_BYER = 45;                          // flere byer: A3, og over 45 deles tabellen på flere sider
+const MAKS_BYER = 25;            // som i verdenskortet: én A4-side; er der flere, sorteres de mindste byer fra (Søren 27.12.2026)
+const STOR_SKRIFT_BYER = 20;     // over 20 byer bruges mindre skrift
 const PAR_AD_GANGEN = 4;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -58,7 +58,7 @@ function matrix(B) {
 }
 
 const REGEL = '<h2>Vejrets indflydelse</h2>Tabellen viser, hvor mange dage det i gennemsnit tager at sejle mellem byerne. Vejret kan gøre rejsen op til 50 % hurtigere eller langsommere – eller i værste fald sænke skibet. Slå <b>1T100−50</b>: er resultatet negativt, forsinkes rejsen med så mange procent; er det positivt, går den så mange procent hurtigere. <i>(EA Kampanjbok s. 39)</i>';
-const css = (n, sider) => `@page{size:${n <= A4_BYER ? 'A4' : 'A3'} landscape;margin:10mm 14mm 8mm 14mm}
+const css = n => `@page{size:A4 landscape;margin:10mm 14mm 8mm 14mm}
 body{font-family:'TeX Gyre Schola','Century Schoolbook','New Century Schoolbook',Georgia,serif;color:#111;margin:0;background:#fff}
 h1{font-family:'TeX Gyre Heros Cn','Arial Narrow','Helvetica Neue Condensed',Arial,sans-serif;font-weight:700;font-size:28pt;letter-spacing:.5pt;text-align:center;margin:0 0 1mm}
 .under{text-align:center;font-size:9.5pt;margin:0 0 2.5mm;font-style:italic}
@@ -70,25 +70,23 @@ tr.graa td{background:#cfcfcf}td.asym,tr.graa td.asym{background:#ffd966;font-we
 .regel{margin:3mm auto 0;width:88%;font-size:9pt;line-height:1.35;border-top:1.2pt solid #111;padding-top:2mm}
 .regel h2{font-family:'TeX Gyre Heros Cn','Arial Narrow',Arial,sans-serif;font-size:12pt;margin:0 0 1mm;text-transform:uppercase}
 .fod{margin:3mm auto 0;width:88%;font-size:7pt;color:#555;text-align:center}
-@media print{table+table{break-before:page}}
 @media screen{body{padding:14px 18px}h1{font-size:22px;margin:0}.under{font-size:13px;margin:0 0 8px}table{margin-bottom:10px}
-th,td{font-size:var(--skrift,13px);padding:${sider > 1 ? '.1em .4em' : '.14em .45em'}}td.navn{padding-right:1em}td.navn b{width:2.1em}th.retning{font-size:.8em}
+th,td{font-size:var(--skrift,13px);padding:.14em .45em}td.navn{padding-right:1em}td.navn b{width:2.1em}th.retning{font-size:.8em}
 .regel{font-size:12px;margin-top:8px;padding-top:6px}.regel h2{font-size:13px;margin:0}.fod{font-size:11px;margin-top:6px}}`;
 
 /** Tabellen som en hel HTML-side (den vises i rammen og er den, der udskrives). */
-function side({ B, M, titel }) {
-  const n = B.length, medFlod = B.some(b => !b.havnepunkt), trin = n <= A3_BYER ? n : A3_BYER;
-  const bidder = []; for (let i = 0; i < n; i += trin) bidder.push(B.map((_, k) => k).slice(i, i + trin));
+function side({ B, M, titel, ialt }) {
+  const n = B.length, medFlod = B.some(b => !b.havnepunkt);
   const asym = (i, j) => M[i][j] != null && M[j][i] != null && M[i][j] !== M[j][i];
-  const tabel = (raekker, soejler) => `<table><thead><tr><th${medFlod ? ' class="retning">Fra ↓ Til →' : '>'}</th>${soejler.map(j => `<th title="${esc(B[j].navn)}">${j + 1}</th>`).join('')}</tr></thead><tbody>`
-    + raekker.map(i => `<tr class="${i % 2 ? '' : 'graa'}"><td class="navn"><b>${i + 1}.</b>${esc(B[i].navn)}${B[i].havnepunkt ? '' : ' ⛵'}</td>`
-      + soejler.map(j => (i === j ? '<td>—</td>' : `<td${asym(i, j) ? ' class="asym"' : ''} title="${esc(B[i].navn)} → ${esc(B[j].navn)}">${M[i][j] ?? '×'}</td>`)).join('') + '</tr>').join('') + '</tbody></table>';
-  const fod = (medFlod ? '⛵ = flodhavn. Gul: tiden er forskellig de to veje. Læs fra rækkens by til søjlens by. ' : '')
+  const tabel = `<table><thead><tr><th${medFlod ? ' class="retning">Fra ↓ Til →' : '>'}</th>${B.map((b, j) => `<th title="${esc(b.navn)}">${j + 1}</th>`).join('')}</tr></thead><tbody>`
+    + B.map((a, i) => `<tr class="${i % 2 ? '' : 'graa'}"><td class="navn"><b>${i + 1}.</b>${esc(a.navn)}${a.havnepunkt ? '' : ' ⛵'}</td>`
+      + B.map((b, j) => (i === j ? '<td>—</td>' : `<td${asym(i, j) ? ' class="asym"' : ''} title="${esc(a.navn)} → ${esc(b.navn)}">${M[i][j] ?? '×'}</td>`)).join('') + '</tr>').join('') + '</tbody></table>';
+  const fod = (ialt > n ? `De ${n} største af ${ialt} havnebyer på kortet. ` : '') + (medFlod ? '⛵ = flodhavn. Gul: tiden er forskellig de to veje. Læs fra rækkens by til søjlens by. ' : '')
     + `Søvej på atlasset (atlas v${esc(atlas.meta?.version ?? '?')}, Nu ${esc(atlas.meta?.nu_dato ?? '?')}) ÷ ${tal(havfart(atlas) / PX_PR_MIL)} mil pr. døgn, hele dage, `
     + (medFlod ? `fra rækkens by til søjlens by; på floderne ${tal(FLOD_FART_NED_MIL)} mil pr. døgn med strømmen og ${tal(FLOD_FART_OP_MIL)} mod strømmen` : 'samme tid begge veje')
     + (M.some(r => r.includes(null)) ? '; × = ingen søvej' : '') + '. Regnet som i verdenskortets sejltidstabel.';
-  return `<!DOCTYPE html><html lang="da"><head><meta charset="utf-8"><title>Rejsetidstabel${titel ? ' – ' + esc(titel) : ''}</title><style>${css(n, bidder.length)}</style></head><body>
-<h1>REJSETIDSTABEL</h1><p class="under">${titel ? esc(titel) : 'Ereb Altor'} – rejsetid angivet i dage</p>${bidder.map(r => bidder.map(s => tabel(r, s)).join('')).join('')}
+  return `<!DOCTYPE html><html lang="da"><head><meta charset="utf-8"><title>Rejsetidstabel${titel ? ' – ' + esc(titel) : ''}</title><style>${css(n)}</style></head><body>
+<h1>REJSETIDSTABEL</h1><p class="under">${titel ? esc(titel) : 'Ereb Altor'} – rejsetid angivet i dage</p>${tabel}
 <div class="regel">${REGEL}</div><div class="fod">${fod}</div></body></html>`;
 }
 
@@ -110,16 +108,24 @@ function regneark({ B, M }) {
 const besked = t => { $('sejltidStatus').textContent = t; };
 function saetFaerdig(til) { $('sejltidUdskriv').disabled = $('sejltidCsv').disabled = !til; $('sejltidRamme').hidden = !til; }
 
+/** De største byer først; blandt lige store hovedstæder og derefter dem nærmest kortets midte. */
+function efterStoerrelse(midte) {
+  const afstand = b => Math.hypot(b.x - midte[0], b.y - midte[1]);
+  return (a, b) => b.st - a.st || b.hovedstad - a.hovedstad || afstand(a) - afstand(b) || (a.id < b.id ? -1 : 1);
+}
+
 /**
  * Åbner tabellen for byerne på kortet.
- * @param hent_ { atlas, byer: [id] (byerne på kortet), titel }
+ * @param valg { atlas, byer: [{ id, st, hovedstad, x, y }] (byerne på kortet), midte: [x, y] (kortets midte), titel }
  */
-export async function visSejltidstabel({ atlas: a, byer, titel }) {
+export async function visSejltidstabel({ atlas: a, byer, midte, titel }) {
   if (atlas !== a) { atlas = a; udsnitAtlas = atlasTilSejltider(a); havne = havnebyer(udsnitAtlas); kendte.clear(); }
   koersel?.stop?.();
   const k = (koersel = { stoppet: false }); vist = null;
-  const B = byer.map(id => havne.get(String(id))).filter(Boolean).sort((x, y) => x.navn.localeCompare(y.navn, 'da') || (x.id < y.id ? -1 : 1));
-  const uden = byer.length - B.length, rest = uden ? ` · ${uden} ${uden === 1 ? 'by' : 'byer'} uden havn er ikke med` : '';
+  const alle = byer.filter(b => havne.has(b.id)).sort(efterStoerrelse(midte)), ialt = alle.length;
+  const B = alle.slice(0, MAKS_BYER).map(b => havne.get(b.id)).sort((x, y) => x.navn.localeCompare(y.navn, 'da') || (x.id < y.id ? -1 : 1));
+  const fra = alle.slice(MAKS_BYER).map(b => havne.get(b.id).navn);
+  const uden = byer.length - ialt, rest = uden ? ` · ${uden} ${uden === 1 ? 'by' : 'byer'} uden havn er ikke med` : '';
   saetFaerdig(false);
   if (!$('sejltider').open) $('sejltider').showModal();
   if (B.length < 2) { besked('Der skal være mindst to havnebyer på kortet. Zoom ud, eller slå flere bystørrelser til.'); return; }
@@ -129,10 +135,11 @@ export async function visSejltidstabel({ atlas: a, byer, titel }) {
     if (par.length) { frem(0); await regn(par, k, frem); }
   } catch (e) { if (koersel === k) { console.error(e); besked('Sejltiderne kunne ikke regnes ud: ' + e.message); } return; }
   if (koersel !== k || k.stoppet) return;
-  vist = { B, M: matrix(B), titel };
+  vist = { B, M: matrix(B), titel, ialt };
   const ramme = $('sejltidRamme');
   ramme.onload = tilpasSkrift; saetFaerdig(true); ramme.srcdoc = side(vist);
-  besked(`${B.length} havnebyer${rest}`);
+  besked((fra.length ? `De ${B.length} største af ${ialt} havnebyer` : `${B.length} havnebyer`) + rest);
+  $('sejltidStatus').title = fra.length ? 'Sorteret fra: ' + fra.join(', ') : '';
   window.sejltidResultat = { byer: B.map(b => b.id), dage: vist.M };   // til test
 }
 

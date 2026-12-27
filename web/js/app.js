@@ -451,7 +451,11 @@ function knapper() {
     aendr(() => skrivByer([...s]));
   });
   $('nyOpstilling').addEventListener('click', () => aendr(() => saet('froe', 2 + Math.floor(Math.random() * 9998), 1)));
-  $('visSejltider').addEventListener('click', () => { if (res) visSejltidstabel({ atlas, byer: res.stat.byliste.map(b => b.id), titel: korttitel() }); });
+  $('visSejltider').addEventListener('click', () => {
+    if (!res) return;
+    const U = res.stat.udsnit;
+    visSejltidstabel({ atlas, midte: [(U.x0 + U.x1) / 2, (U.y0 + U.y1) / 2], titel: korttitel(), byer: res.stat.byliste.map(b => ({ ...b, id: String(b.id), st: b.st ?? 1 })) });
+  });
   sejltidKnapper(filnavn);
   for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
   for (const b of document.querySelectorAll('#panel .luk')) b.addEventListener('click', () => visPanel(null));
