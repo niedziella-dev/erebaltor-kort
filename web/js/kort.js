@@ -316,7 +316,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   if (opt.sejlruter !== false) {
     const sOpt = opt.sejlruter ?? {};
     const stil = { ...SEJL.stile[sOpt.stil ?? SEJL.standardStil], ...(sOpt.stregmoenster ? { streg: sOpt.stregmoenster } : {}) };
-    const res = beregnSejlruter({ atlas, U, s, opt: { ...(opt.byer ? { byer: opt.byer } : {}), ...sOpt.beregning } });
+    const res = beregnSejlruter({ atlas, U, s, spaerringer: spaerringerNu(atlas), opt: { ...(opt.byer ? { byer: opt.byer } : {}), ...sOpt.beregning } });
     const t = tegnSejlruter(res, { P, felt, stil, blaek: STIL.blaek });
     lag[ruterPlads] = `<g id="sejlruter" clip-path="url(#vand)">${t.svg}</g>`;
     for (const l of t.linjer) for (let i = 0; i < l.mm.length; i += 2) { const [x, y] = l.mm[i]; ruteBokse.push({ x0: x - 0.6, x1: x + 0.6, y0: y - 0.6, y1: y + 0.6 }); }
@@ -558,6 +558,14 @@ export function byerNu(atlas) {
     return ny;
   }).filter(b => b.status !== 'udslettet');
   return { ...atlas, byer: { ...atlas.byer, byer } };
+}
+
+// Sejlspærringerne, der gælder på Nu-datoen (samme regel som i atlasset): uden perioder altid, ellers når Nu ligger i en af dem
+// (begge ender med; en tom ende er åben). En spærring uden linje er ikke tegnet endnu og springes over.
+export function spaerringerNu(atlas) {
+  const nu = datoTal(atlas.meta?.nu_dato);
+  return (atlas.farvande?.spaerringer ?? []).filter(x => x.punkter?.length >= 2 && (nu == null || !x.perioder?.length
+    || x.perioder.some(p => (datoTal(p.fra) ?? -Infinity) <= nu && nu <= (datoTal(p.til) ?? Infinity))));
 }
 
 // Skibe på de længste ruter: midt på et frit stræk af åbent vand, mindst SEJL.skib.afstand fra hinanden.

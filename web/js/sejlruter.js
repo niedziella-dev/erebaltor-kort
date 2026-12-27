@@ -9,6 +9,8 @@
 //     (A–C og C–B er begge kortere end A–B). Det giver et net uden lange omveje og parallelle linjer.
 //  4. Vejen glattes: lige stræk, hvor der er frit vand, og bløde kurver (Chaikin).
 // Ruterne holder sig lidt fra kysten (strafbånd), men kan gå gennem smalle sund.
+// Atlassets sejlspærringer må ingen rute krydse: de prøves som linjer (class Spaerre), ikke som celler i vandmasken,
+// så de er lige tætte ved alle målestokke, også når en celle er bredere end sundet.
 import { klipPolygon, klipLinje, overlapper, bbox, chaikin, afstandsfelt, Gitter, laengde } from './geometri.js';
 import { SEJL } from './indstillinger.js';
 
@@ -35,11 +37,79 @@ class Hob {
   }
 }
 
+const BIT = NB.map((_, n) => 1 << n);
+const RETNING = (di, dj) => NB.findIndex(([x, y]) => x === di && y === dj);
+
+// Skærer linjestykkerne a–b og c–d hinanden (berøring tæller med)?
+function skaerer(a, b, c, d) {
+  const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0])) return false;
+  if (Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) return false;
+  return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+}
+function naermestePaa(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  return [a[0] + t * dx, a[1] + t * dy];
+}
+
 /**
- * @param ctx { atlas, U (udsnit i scan-px), s (mm pr. scan-px), opt }
+ * Sejlspærringerne som linjestykker. Kysten tæt på en spærring er med: i et groft gitter kan en smal landtange
+ * falde mellem cellerne, og så ville ruten smutte uden om spærringens ende hen over land.
+ */
+class Spaerre {
+  constructor(g, spaerringer, ringe, cfg) {
+    this.g = g;
+    this.linjer = [];     // spærringerne selv
+    this.alle = [];       // ... og kysten omkring dem
+    const naer = Math.max(cfg.spaerringKystPx, cfg.spaerringKystCeller * g.c);
+    const kyst = [];
+    for (const sp of spaerringer) {
+      const b = bbox(sp.punkter);
+      for (let i = 1; i < sp.punkter.length; i++) this.linjer.push([sp.punkter[i - 1], sp.punkter[i]]);
+      const omr = { x0: b.x0 - naer, y0: b.y0 - naer, x1: b.x1 + naer, y1: b.y1 + naer }, her = [];
+      for (const r of ringe) for (let i = 0; i < r.length; i++) {
+        const st = [r[i], r[(i + 1) % r.length]];
+        if (overlapper(bbox(st), omr)) her.push(st);
+      }
+      kyst.push(...her);
+      // en ende, der er tegnet lidt for kort, føres helt ind til kysten
+      for (const e of [sp.punkter[0], sp.punkter[sp.punkter.length - 1]]) {
+        let bd = cfg.spaerringEndePx, bp = null;
+        for (const [p, q] of her) { const n = naermestePaa(e, p, q), d = Math.hypot(n[0] - e[0], n[1] - e[1]); if (d < bd) { bd = d; bp = n; } }
+        if (bp) this.linjer.push([e, bp]);
+      }
+    }
+    this.alle = this.linjer.concat(kyst);
+    // lukkede skridt i gitteret: ét bit pr. retning i NB
+    this.lukket = g.ny8();
+    for (const [p, q] of this.alle) {
+      const i0 = Math.max(0, g.i(Math.min(p[0], q[0])) - 1), i1 = Math.min(g.nx - 1, g.i(Math.max(p[0], q[0])) + 1);
+      const j0 = Math.max(0, g.j(Math.min(p[1], q[1])) - 1), j1 = Math.min(g.ny - 1, g.j(Math.max(p[1], q[1])) + 1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const a = [g.cx(i), g.cy(j)];
+        NB.forEach(([di, dj], n) => { if (skaerer(a, [g.cx(i + di), g.cy(j + dj)], p, q)) this.lukket[j * g.nx + i] |= BIT[n]; });
+      }
+    }
+  }
+  /** Krydser a–b en spærring eller kysten lige omkring den? */
+  krydser(a, b) { return this.alle.some(([p, q]) => skaerer(a, b, p, q)); }
+  /** Krydser a–b selve spærringen? (havnepunkter ligger på kysten, så dér tæller kysten ikke) */
+  krydserSpaerring(a, b) { return this.linjer.some(([p, q]) => skaerer(a, b, p, q)); }
+  /** Er hele vejen fri? Første og sidste stykke går ind til havnen og prøves kun mod selve spærringerne. */
+  vejFri(pts) {
+    for (let i = 1; i < pts.length; i++) {
+      if (i === 1 || i === pts.length - 1 ? this.krydserSpaerring(pts[i - 1], pts[i]) : this.krydser(pts[i - 1], pts[i])) return false;
+    }
+    return true;
+  }
+}
+
+/**
+ * @param ctx { atlas, U (udsnit i scan-px), s (mm pr. scan-px), spaerringer (de aktive sejlspærringer), opt }
  * @returns { havne:[{id,navn,px}], ruter:[{a,b,px:[[x,y]...], laengde_px}] } i scan-px
  */
-export function beregnSejlruter({ atlas, U, s, opt = {} }) {
+export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
   const cfg = { ...SEJL, ...opt };
   const M = cfg.margenMm / s;
   const R = { x0: U.x0 - M, y0: U.y0 - M, x1: U.x1 + M, y1: U.y1 + M };
@@ -54,6 +124,10 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   g.fyld(ringe, k => (land[k] = 1));
   const vand = new Uint8Array(N); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
   const D = afstandsfelt(g, vand);    // afstand til land i scan-px
+
+  // Sejlspærringer inden for søgeområdet (null = ingen)
+  const sp = spaerringer.filter(x => overlapper(bbox(x.punkter), R));
+  const spaerre = sp.length ? new Spaerre(g, sp, ringe, cfg) : null;
 
   // Strafbånd: dyrere tæt på kysten
   const D0 = cfg.kystafstandMm / s;
@@ -97,7 +171,7 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
     if (hx < R.x0 || hx > R.x1 || hy < R.y0 || hy > R.y1) continue;
     let k = g.idx(hx, hy);
     if (k < 0) continue;
-    if (!vand[k]) k = naermesteVand(g, vand, k, Math.ceil(6 / c));
+    if (!vand[k]) k = naermesteVand(g, vand, k, Math.ceil(6 / c), spaerre && (q => !spaerre.krydserSpaerring([hx, hy], q)));
     if (k < 0) continue;
     havne.push({ id: b.id, navn: b.navn, st: b.stoerrelse, k, px: [hx, hy] });
   }
@@ -117,12 +191,14 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
       if (dk > dist[k]) continue;
       if (stop?.has(k)) return { dist, lab, par, naaet: k };
       const i = k % nx, j = (k - i) / nx;
-      for (const [di, dj, l] of NB) {
+      for (let n = 0; n < NB.length; n++) {
+        const [di, dj, l] = NB[n];
         const ii = i + di, jj = j + dj;
         if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
         const q = jj * nx + ii;
         if (!vand[q]) continue;
         if (di && dj && (!vand[k + di] || !vand[k + dj * nx])) continue;   // ingen diagonal gennem et landhjørne
+        if (spaerre && spaerre.lukket[k] & BIT[n]) continue;
         const nd = dk + l * c * (pris[k] + pris[q]) / 2;
         if (nd < dist[q]) { dist[q] = nd; lab[q] = lab[k]; par[q] = k; h.push(nd, q); }
       }
@@ -140,6 +216,7 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
       const ii = i + di, q = k + dj * nx + di;
       if (ii < 0 || ii >= nx || q < 0 || q >= N) continue;
       const b = lab[q]; if (b < 0 || b === a) continue;
+      if (spaerre && spaerre.lukket[k] & BIT[RETNING(di, dj)]) continue;
       const d = dist[k] + dist[q] + l * c * (pris[k] + pris[q]) / 2;
       const [x, y, kx, ky] = a < b ? [a, b, k, q] : [b, a, q, k];
       const nøgle = x * 100000 + y;
@@ -157,9 +234,12 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   const lavRute = (a, b, celler, d, type = 'nabo') => {
     const pts = celler.map(k => [g.cx(k % nx), g.cy(Math.floor(k / nx))]);
     pts[0] = havne[a].px; pts[pts.length - 1] = havne[b].px;
-    let lige = traek(pts, g, vand, D, D0 * cfg.fritVand);
-    if (cfg.krumning > 0) lige = krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, a * 31 + b);
-    const glat = chaikin(cfg.afrundingMm > 0 ? afrund(lige, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : lige, 3);
+    const lige = traek(pts, g, vand, D, D0 * cfg.fritVand, spaerre);
+    const buet = cfg.krumning > 0 ? krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, a * 31 + b, spaerre) : lige;
+    const rundet = cfg.afrundingMm > 0 ? afrund(buet, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : buet;
+    let glat = chaikin(rundet, 3);
+    // glatningen må ikke føre linjen over en spærring: ellers bruges den blødeste udgave, der går fri
+    if (spaerre && !spaerre.vejFri(glat)) glat = [rundet, chaikin(lige, 3), lige].find(v => spaerre.vejFri(v)) ?? pts;
     ruter.push({ a: havne[a].id, b: havne[b].id, px: glat, laengde_px: laengde(glat), d, type });
   };
   for (const e of kand.values()) {
@@ -195,20 +275,20 @@ export function beregnSejlruter({ atlas, U, s, opt = {} }) {
   return { havne, ruter, R };
 }
 
-function naermesteVand(g, vand, k0, maks) {
+function naermesteVand(g, vand, k0, maks, maa = null) {
   const i0 = k0 % g.nx, j0 = Math.floor(k0 / g.nx);
   let bedst = -1, bd = Infinity;
   for (let dj = -maks; dj <= maks; dj++) for (let di = -maks; di <= maks; di++) {
     const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) continue;
     const k = j * g.nx + i; const d = di * di + dj * dj;
-    if (vand[k] && d < bd) { bd = d; bedst = k; }
+    if (vand[k] && d < bd && (!maa || maa([g.cx(i), g.cy(j)]))) { bd = d; bedst = k; }
   }
   return bedst;
 }
 
 // Snorstramning: spring mellempunkter over, så længe den lige linje ligger i vand og ikke kommer
 // tættere på kysten end den oprindelige vej (dog højst kravet `fri`).
-function traek(pts, g, vand, D, fri) {
+function traek(pts, g, vand, D, fri, spaerre = null) {
   if (pts.length < 3) return pts;
   const dPaa = p => { const k = g.idx(p[0], p[1]); return k < 0 ? 0 : vand[k] ? D[k] : -1; };
   const ud = [pts[0]];
@@ -218,7 +298,7 @@ function traek(pts, g, vand, D, fri) {
     let j = i + 1, minD = dPaa(pts[i + 1]);
     for (let t = i + 2; t < pts.length; t++) {
       minD = Math.min(minD, dPaa(pts[t]));
-      if (!fri_linje(pts[i], pts[t], dPaa, Math.min(fri, minD), g.c / 2)) break;
+      if (!fri_linje(pts[i], pts[t], dPaa, Math.min(fri, minD), g.c / 2) || spaerre?.krydser(pts[i], pts[t])) break;
       j = t;
     }
     ud.push(pts[j]); i = j;
@@ -258,7 +338,7 @@ function afrund(pts, R, g, vand, D, fri) {
 
 // Krumning: lange lige stræk får et midtpunkt skubbet lidt til siden (andel k af længden), så linjen bliver
 // en svag bue som på håndtegnede kort. Siden vælges efter, hvor der er mest vand; ellers skiftes der.
-function krum(pts, k, minL, g, vand, D, fri, froe) {
+function krum(pts, k, minL, g, vand, D, fri, froe, spaerre = null) {
   const dPaa = p => { const q = g.idx(p[0], p[1]); return q < 0 ? Infinity : vand[q] ? D[q] : -1; };
   const ud = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
@@ -269,7 +349,7 @@ function krum(pts, k, minL, g, vand, D, fri, froe) {
       for (const side of ((froe + i) % 2 ? [1, -1] : [-1, 1])) for (const f of [1, 0.6, 0.3]) {
         const m = [mx + nx * side * k * L * f, my + ny * side * k * L * f];
         // hele buen (to halvdele) skal holde sig fri af land
-        if (fri_linje(a, m, dPaa, fri, 1) && fri_linje(m, b, dPaa, fri, 1)) { bedst = m; break; }
+        if (fri_linje(a, m, dPaa, fri, 1) && fri_linje(m, b, dPaa, fri, 1) && !(spaerre && (spaerre.krydser(a, m) || spaerre.krydser(m, b)))) { bedst = m; break; }
         if (bedst) break;
       }
       if (bedst) ud.push(bedst);
