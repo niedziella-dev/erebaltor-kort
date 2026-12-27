@@ -204,7 +204,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.graenser = gr[1].length + gr[2].length;
   let farveCtx = null;   // farvepalet: males efter terrænet (bruger dets masker for marker/steppe/sump og træsorterne)
   if (pal) {
-    const fl = (T.terraen?.flader ?? []).filter(f => f.til == null && pal.terraen?.[f.type] && overlapper(bbox(f.punkter), K));
+    const fl = (T.terraen?.flader ?? []).filter(f => f.til == null && (pal.terraen?.[f.type] || f.type === 'is') && overlapper(bbox(f.punkter), K));
     const terraenD = {};
     for (const f of fl) { const pg = klipPolygon(f.punkter, K); if (pg.length >= 3) terraenD[f.type] = (terraenD[f.type] ?? '') + sti(pg.map(P), true); }
     const froe = (T.politisk?.froe ?? []).filter(f => f.til == null).map(f => ({ enhed: f.enhed_id, p: P(f.punkt) }));

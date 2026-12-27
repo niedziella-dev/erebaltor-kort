@@ -1,14 +1,15 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE } from './indstillinger.js';
 import { aabentLand, LAG } from './aabentland.js';
 
-const TYPER = { bakker: LAG.bakker, skov: LAG.skov, jungle: LAG.jungle, bjerge: LAG.bjerge, hoejfjeld: LAG.hoejfjeld };   // højere tal = øverste lag
+const TYPER = { bakker: LAG.bakker, skov: LAG.skov, jungle: LAG.jungle, mangrove: LAG.mangrove, bjerge: LAG.bjerge, hoejfjeld: LAG.hoejfjeld };   // højere tal = øverste lag
 const LANDTYPER = new Set(['hoejfjeld', 'bjerge', 'bakker', 'skovbakker']);   // FELLES.bjergLand: symbolet skal holde sig på land
-const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'jungle', 'sump', 'marker', 'oerken', 'steppe', 'vildmark'];  // placeringsprioritet
-const AABNE = new Set(['sump', 'marker', 'oerken', 'steppe', 'vildmark']);
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'jungle', 'mangrove', 'sump', 'marker', 'oerken', 'is', 'steppe', 'vildmark'];  // placeringsprioritet
+const AABNE = new Set(['sump', 'marker', 'oerken', 'is', 'steppe', 'vildmark']);
+const TRAETYPER = ['skov', 'jungle', 'mangrove'];   // følger skyderen Skovtæthed og skovkernen
 const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reglen   // åbent land (trin 03)
-// skovbakker = spredte bakkesymboler, hvor skov eller jungle ligger oven på bakker
+// skovbakker = spredte bakkesymboler, hvor skov, jungle eller mangrove ligger oven på bakker
 
 /**
  * ctx: { atlas, S (symboler), felt, P (scan-px -> mm), K (klipperamme i scan-px), land (Uint8Array på gitteret),
@@ -22,7 +23,9 @@ export function lavTerraen(ctx) {
   const cfg = { ...(TAETHED[ctx.taethed] ?? TAETHED.taet) };
   // symbolsæt (trin 12): sættets symbolnavne og størrelser lægges oven på standarden; placeringsreglerne er de samme
   const saet = ctx.saet ?? {};
-  const SYM = saet.symboler ? { ...SYMBOLER, ...saet.symboler, trae: { ...SYMBOLER.trae, ...saet.symboler.trae } } : SYMBOLER;
+  const SYM = saet.symboler ? { ...SYMBOLER, ...saet.symboler, trae: { ...SYMBOLER.trae, ...saet.symboler.trae } } : { ...SYMBOLER };
+  // en type uden egne symboler i sættet låner fra en anden (SYMBOL_RESERVE)
+  for (const [t, r] of Object.entries(SYMBOL_RESERVE)) if (!SYM[t]?.some(n => S[n])) SYM[t] = SYM[r];
   for (const [t, m] of Object.entries(saet.maal ?? {})) if (cfg[t]) cfg[t] = { ...cfg[t], ...m };
   // sættets egne tætheder pr. stil (let/taet): afstand, kant, kerne osv. for de enkelte typer
   for (const [t, m] of Object.entries(saet.taethed?.[ctx.taethed ?? 'taet'] ?? {})) cfg[t] = typeof m === 'object' && !Array.isArray(m) && cfg[t] ? { ...cfg[t], ...m } : m;
@@ -39,16 +42,16 @@ export function lavTerraen(ctx) {
   if (ctx.sump?.afstand) cfg.sump = { ...cfg.sump, afstand: ctx.sump.afstand };
   // tæt kerne (KERNETRIN; fra som standard): { faktor, dybde, fast }, hvor faktor ganges på typens egen afstand; null = ingen
   const saetKerne = (t, k) => { if (k !== undefined && cfg[t]) cfg[t] = { ...cfg[t], kerne: k && { afstand: k.afstand ?? cfg[t].afstand * k.faktor, dybde: k.dybde, fast: k.fast ?? true } }; };
-  for (const t of ['skov', 'jungle']) saetKerne(t, ctx.skovKerne);
+  for (const t of TRAETYPER) saetKerne(t, ctx.skovKerne);
   for (const t of ['hoejfjeld', 'bjerge']) saetKerne(t, ctx.bjergKerne);
   saetKerne('bakker', ctx.bakkeKerne);
   const skaler = (c, f) => ({ ...c, afstand: c.afstand / f, ...(c.kerne ? { kerne: { ...c.kerne, afstand: c.kerne.afstand / f } } : {}) });
-  if (ctx.skovFaktor && ctx.skovFaktor !== 1) for (const t of ['skov', 'jungle']) cfg[t] = skaler(cfg[t], ctx.skovFaktor);
+  if (ctx.skovFaktor && ctx.skovFaktor !== 1) for (const t of TRAETYPER) cfg[t] = skaler(cfg[t], ctx.skovFaktor);
   if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
   // bakker har egen skyder (26.12.2026); uden den følger de bjergene, så gamle links tegner det samme kort
   const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
   if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
-  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['oerken', 'steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
+  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['oerken', 'is', 'steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -60,6 +63,12 @@ export function lavTerraen(ctx) {
     if (!overlapper(bbox(f.punkter), K)) continue;
     const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
     g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; if (v === TYPER.bakker) bakkeUnder[k] = 1; });
+  }
+  // sne og is dækker skov, jungle og mangrove; bakker og bjerge står op af isen
+  for (const f of T?.flader ?? []) {
+    if (f.type !== 'is' || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
+    const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
+    g.fyld([pg.map(P)], k => { if (type[k] > TYPER.bakker && type[k] < TYPER.bjerge) type[k] = bakkeUnder[k] ? TYPER.bakker : 0; });
   }
   for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
   // afstand (mm) fra hver celle til nærmeste bjerg/højfjeld (til bakkernes højde)
@@ -159,7 +168,7 @@ export function lavTerraen(ctx) {
       symOpt = g.ny8();
       for (const p of placeret) markerBoks({ x0: p.x - p.w * 0.45, x1: p.x + p.w * 0.45, y0: p.y - p.h * 0.9, y1: p.y });
     }
-    const lag = sb ? [TYPER.skov, TYPER.jungle] : [TYPER[navn]];
+    const lag = sb ? TRAETYPER.map(t => TYPER[t]) : [TYPER[navn]];
     const c = sb ? { ...cfg.bakker, ...cfg.skovBakker } : cfg[navn];
     let region = g.ny8(), n = 0;
     if (aaben) { region = AL.masker[navn]; for (let k = 0; k < N; k++) n += region[k]; }
@@ -255,7 +264,7 @@ export function lavTerraen(ctx) {
         if (iVand) { if (ctx.bjergLand !== false) return false; stat.iVand = (stat.iVand ?? 0) + 1; }
       }
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
-      if ((navn === 'skov' || navn === 'jungle') && cfg.skovBakker?.friTraeer) {
+      if (TRAETYPER.includes(navn) && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;
         for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
       }
@@ -362,8 +371,8 @@ export function lavTerraen(ctx) {
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
   const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
-  // farvestil: junglens kroner fyldes med fladens grønne farve, og klitterne fyldes ikke, så papirfarven ikke lyser op i fladen
-  const fyldFarve = s => { const t = saet.farver && hSum.get(s).type; return t === 'jungle' ? saet.farver.terraen?.jungle ?? ctx.papir : t === 'oerken' ? 'none' : ctx.papir; };
+  // farvestil: junglens og mangrovens kroner fyldes med fladens grønne farve, og klitterne fyldes ikke, så papirfarven ikke lyser op i fladen
+  const fyldFarve = s => { const t = saet.farver && hSum.get(s).type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || t === 'is' ? 'none' : ctx.papir; };
   const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
@@ -419,10 +428,27 @@ function aflangheden(g, komp) {
 }
 
 // Klimazoner: klimagrænserne deler kortet i regioner; hvert klimamærke navngiver sin region.
+// Gitteret er Ereb-kortets ramme og udvides, hvis kysten rækker længere (den ydre verden, også med negative koordinater).
+// Rammen må ikke være større end kortet: ErebAltors klimagrænser slutter lige uden for kortkanten, og med en rand (7600 i stedet
+// for 7512) løb den tempererede zone uden om enden på dem og ned over hele det sydlige Ereb (rettet 27.12.2026).
+const EREB_FELT = { x0: 0, y0: 0, x1: 7512, y1: 4971 }, KLIMA_RAND = 80, KLIMA_SLIP = 20;   // scan-px; slip: Ereb-kortets egen kyst må ligge lidt uden for rammen
+function klimaFelt(atlas) {
+  const E = EREB_FELT, S = KLIMA_SLIP;
+  let { x0, y0, x1, y1 } = E;
+  for (const r of atlas.kyst?.ringe ?? []) {
+    if (r.til != null) continue;
+    for (const [x, y] of r.punkter) {
+      if (x < E.x0 - S) x0 = Math.min(x0, x - KLIMA_RAND); else if (x > E.x1 + S) x1 = Math.max(x1, x + KLIMA_RAND);
+      if (y < E.y0 - S) y0 = Math.min(y0, y - KLIMA_RAND); else if (y > E.y1 + S) y1 = Math.max(y1, y + KLIMA_RAND); }
+  }
+  return { x0, y0, x1, y1 };
+}
 const zoneCacheAtlas = new WeakMap();
 function klimaZoner(atlas, T) {
   if (zoneCacheAtlas.has(atlas)) return zoneCacheAtlas.get(atlas);
-  const C = 8, W = Math.ceil(7600 / C), H = Math.ceil(5100 / C);
+  const C = 8, felt = klimaFelt(atlas);
+  const I0 = Math.floor(felt.x0 / C), J0 = Math.floor(felt.y0 / C), W = Math.ceil(felt.x1 / C) - I0, H = Math.ceil(felt.y1 / C) - J0;
+  const ci = x => Math.floor(x / C) - I0, cj = y => Math.floor(y / C) - J0;   // scan-px -> celle
   const bar = new Uint8Array(W * H), lab = new Int16Array(W * H).fill(-1);
   const saet = (x, y) => { for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) { const i = x + dx, j = y + dy; if (i >= 0 && j >= 0 && i < W && j < H) bar[j * W + i] = 1; } };
   for (const l of T?.klimagraenser ?? []) {
@@ -430,13 +456,13 @@ function klimaZoner(atlas, T) {
     for (let n = 0; n + 1 < l.punkter.length; n++) {
       const [x0, y0] = l.punkter[n], [x1, y1] = l.punkter[n + 1];
       const st = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (C / 2)));
-      for (let s = 0; s <= st; s++) saet(Math.floor((x0 + (x1 - x0) * s / st) / C), Math.floor((y0 + (y1 - y0) * s / st) / C));
+      for (let s = 0; s <= st; s++) saet(ci(x0 + (x1 - x0) * s / st), cj(y0 + (y1 - y0) * s / st));
     }
   }
   const zoner = [];
   for (const m of T?.klimamaerker ?? []) {
     if (m.til != null) continue;
-    const i = Math.floor(m.punkt[0] / C), j = Math.floor(m.punkt[1] / C);
+    const i = ci(m.punkt[0]), j = cj(m.punkt[1]);
     if (i < 0 || j < 0 || i >= W || j >= H) continue;
     const s = j * W + i; if (bar[s] || lab[s] >= 0) continue;
     const z = zoner.push(m.zone) - 1; lab[s] = z; const q = [s];
@@ -450,17 +476,17 @@ function klimaZoner(atlas, T) {
   }
   const fn = (pmm, ctx) => {
     const p = ctx.tilPx(pmm);
-    const i = Math.floor(p[0] / C), j = Math.floor(p[1] / C);
+    const i = ci(p[0]), j = cj(p[1]);
     for (let r = 0; r <= 3; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
       const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
       const l = lab[jj * W + ii]; if (l >= 0) return zoner[l];
     }
     return 'udenfor';
   };
-  // zonen i cellen med scan-px-punktet p; null, hvis en klimagrænse går gennem cellen, så siden må afgøres finere
+  // zonen i cellen med scan-px-punktet p; null, hvis en klimagrænse går gennem cellen, eller den ligger uden for kortet, så siden må afgøres af naboerne
   fn.celle = p => {
-    const i = Math.floor(p[0] / C), j = Math.floor(p[1] / C);
-    if (i < 0 || j < 0 || i >= W || j >= H) return 'udenfor';
+    const i = ci(p[0]), j = cj(p[1]);
+    if (i < 0 || j < 0 || i >= W || j >= H) return null;
     const k = j * W + i; return bar[k] ? null : zoner[lab[k]] ?? 'udenfor';
   };
   zoneCacheAtlas.set(atlas, fn);
