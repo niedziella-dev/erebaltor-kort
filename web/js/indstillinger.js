@@ -51,7 +51,7 @@ export const AABENT = {
   // vildmark = alt åbent land, der ikke er sump eller opdyrket, og den følger klimaet (Søren 27.12.2026; krat er udgået)
   steppeZoner: ['kobberhav', 'subtropisk'],   // varm vildmark: steppens symboler
   koldeZoner: ['arktisk', 'subarktisk'],      // kold vildmark: vildmarkens symboler uden buske
-  zoneOpsl: 2,                                // klimazone slås op pr. 2 × 2 mm (hastighed)
+  klimaOvergang: 14,                          // farven glider fra varm til anden vildmark over 14 mm på papiret, midt på klimagrænsen (valgt af Søren 27.12.2026)
   frirum: 0.3,                                // åbent land-symboler holder denne afstand (mm) til terræn og hinanden
   kerne: 0.3,                                 // åbent land-symboler spærrer kun ± 30 % af bredden og 60 % af højden for hinanden
   streg: { marker: 0.05, steppe: 0.1 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge; sump (Harrewyn) får ingen
