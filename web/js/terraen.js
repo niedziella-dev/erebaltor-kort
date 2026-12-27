@@ -217,7 +217,11 @@ export function lavTerraen(ctx) {
       const kd = iRyg && saet.kaede?.[navn];
       if (kd && !(sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn])) return { sym: kd.symboler[Math.floor(R() * kd.symboler.length)], bredde: kd.bredde };
       // på sne: sneklædte træer og bjerge, hvis sættet har dem (ellers de almindelige)
-      if (harSne && sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn]) return { sym: sneListe[Math.floor(R() * sneListe.length)], sort: navn === 'skov' ? 'snetrae' : undefined };
+      if (harSne && sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn]) {
+        // løvtræerne blandt de sneklædte bruges kun, hvor zonen har løvskov (Søren 28.12.2026)
+        const l = navn === 'skov' && !(SKOV_SAET[zoneAt([x, y], ctx)] ?? SKOV_SAET.udenfor).loev ? sneListe.slice(0, SNE.naaletraeer) : sneListe;
+        return { sym: l[Math.floor(R() * l.length)], sort: navn === 'skov' ? 'snetrae' : undefined };
+      }
       let liste;
       if (navn === 'skov') {
         const z = zoneAt([x, y], ctx);
@@ -403,31 +407,31 @@ export function lavTerraen(ctx) {
   const fyldFarve = s => { const type = hSum.get(s).type, t = saet.farver && type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || type === 'is' || type === 'isrevne' ? 'none' : ctx.papir; };
   const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
-  // symboler på sne fyldes med en lysere snefarve (kun på farvede kort; på sort-hvide er fyldet i forvejen papirets farve)
+  // symboler, der har sne på (kun på farvede kort; på sort-hvide er fyldet i forvejen papirets farve)
   const medSne = p => { if (!harSne || !ctx.sneFyld || !(S[p.sym].fyld || S[p.sym].img) || !(p.type in SNE.symbol)) return false; const k = g.idx(p.x, p.y); return k >= 0 && sne[k] >= SNE.symbol[p.type]; };
   // Farvede billeder (2-Minute Tabletops bakker) får sne på ved at lægge lysheden om: skygger bliver blæk, resten sne
-  const sneSyms = [...new Set(placeret.filter(medSne).map(p => p.sym))];
+  const sneSyms = [...new Set(placeret.filter(p => S[p.sym].img && medSne(p)).map(p => p.sym))];
   const kanaler = hex => [1, 3, 5].map(i => f2(parseInt(hex.slice(i, i + 2), 16) / 255));
-  const sneFilter = !sneSyms.some(s => S[s].img) ? '' : `<filter id="sne-paa-billede" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${'.3 .59 .11 0 0 '.repeat(3)}0 0 0 1 0"/><feComponentTransfer>${kanaler(ctx.sneFyld).map((v, i) => `<feFunc${'RGB'[i]} type="table" tableValues="${[0.15, 0.35, 0.8, 1, 1, 1].map(q => f2(v * q)).join(' ')}"/>`).join('')}</feComponentTransfer></filter>`;
-  const sneDefs = sneFilter + sneSyms.map(s => S[s].img ? `<g id="${id(s)}-sne"><use href="#${id(s)}" filter="url(#sne-paa-billede)"/></g>` : `<g id="${id(s)}-sne"><path fill="${ctx.sneFyld}" d="${S[s].fyld}"/>${S[s].streg ? `<path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/>` : `<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/>`}</g>`).join('');
-  // Hvor jorden om bjerget er bar (overgangen i det subarktiske), har kun toppen over snegrænsen sne på (Søren 28.12.2026).
-  // Resten får bjergfladens farve, blandet med sneen på jorden i fire trin.
-  const TRIN = 4, topDefs = new Map();
-  const sneSlut = p => {
-    if (!medSne(p)) return '';
-    const v = sne[g.idx(p.x, p.y)], sy = S[p.sym];
-    if (!sy.top || v >= SNE.daekke) return '-sne';
-    const t = Math.max(0, Math.min(1, (v - SNE.bund[0]) / (SNE.bund[1] - SNE.bund[0]))), trin = Math.round(t * t * (3 - 2 * t) * TRIN), slut = `-top-${p.type}-${trin}`, n = id(p.sym) + slut;
-    if (!topDefs.has(n)) topDefs.set(n, `<g id="${n}"><path fill="${ctx.bjergFarve(p.type, trin / TRIN)}" d="${sy.fyld}"/><path fill="${ctx.sneFyld}" d="${sy.top}"/><path fill="${ctx.blaek}" fill-rule="evenodd"${streg(p.sym)} d="${sy.d}"/></g>`);
-    return slut;
+  const sneFilter = !sneSyms.length ? '' : `<filter id="sne-paa-billede" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${'.3 .59 .11 0 0 '.repeat(3)}0 0 0 1 0"/><feComponentTransfer>${kanaler(ctx.sneFyld).map((v, i) => `<feFunc${'RGB'[i]} type="table" tableValues="${[0.15, 0.35, 0.8, 1, 1, 1].map(q => f2(v * q)).join(' ')}"/>`).join('')}</feComponentTransfer></filter>`;
+  const sneDefs = sneFilter + sneSyms.map(s => `<g id="${id(s)}-sne"><use href="#${id(s)}" filter="url(#sne-paa-billede)"/></g>`).join('');
+  // Bjerge og træer på sne har kun sne på toppen (symbolets felt top; Søren 28.12.2026). Resten har områdets egen farve, som selv
+  // er hvid, hvor jorden er dækket af sne: kort.js bytter mærket <!--fod N--> ud med et udsnit af farvelaget (fod[N]), så symbolet stadig dækker dem bagved.
+  const topDefs = new Map(), fod = [];
+  const tegn = p => {
+    const t = `transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"`, n = id(p.sym), sy = S[p.sym];
+    if (!medSne(p)) return `<use href="#${n}" ${t}/>`;
+    if (sy.img) return `<use href="#${n}-sne" ${t}/>`;
+    if (!topDefs.has(n)) topDefs.set(n, `<clipPath id="${n}-fod"><path d="${sy.fyld}"/></clipPath><g id="${n}-top">${sy.top ? `<path fill="${ctx.sneFyld}" d="${sy.top}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(p.sym)} d="${sy.d}"/></g>`);
+    fod.push({ x: p.x, y: p.y, w: sy.w, h: p.h, type: p.type, klip: `${n}-fod`, d: sy.fyld });
+    return `<g ${t}><!--fod ${fod.length - 1}--><use href="#${n}-top"/></g>`;
   };
-  const svg = placeret.map(p => `<use href="#${id(p.sym)}${sneSlut(p)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
+  const svg = placeret.map(tegn).join('');
   stat.symboler_brugt = brugte;
   stat.traesorter = placeret.filter(p => p.sort).reduce((a, p) => ((a[p.sort] = (a[p.sort] ?? 0) + 1), a), {});
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
   stat.flodbjerg = { variant: fb, ...flodStat };
-  return { defs: defs + sneDefs + [...topDefs.values()].join(''), svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke, flettet: flettet && Object.fromEntries(Object.entries(flettet).map(([t, v]) => [t, v.farve])) };
+  return { defs: defs + sneDefs + [...topDefs.values()].join(''), svg, fod, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke, flettet: flettet && Object.fromEntries(Object.entries(flettet).map(([t, v]) => [t, v.farve])) };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }

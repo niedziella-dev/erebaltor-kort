@@ -10,7 +10,7 @@ Symbolnavnet bliver "<præfiks><rolle> <nr>", fx "KF bjerg 03". Koordinater som 
 Papirsilhuet (feltet "fyld", tegnes i papirfarve bag symbolet, så symboler foran dækker dem bagved):
   - hoejtbjerg, bjerg, bakke, krat, oerken, is (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
   - alle andre: det ydre omrids
-Snebjerg får desuden feltet "top": fladen over snegrænsen, som får sne på, når jorden om bjerget er bar.
+Snebjerg og snetrae får desuden feltet "top": den øverste del, som har sne på. Resten får områdets farve på kortet.
 Bygger på Sørens referenceværktøjer lav_json.py og fyld.py (D:\\DoD\\test\\kortsymboler_01_v1_04\\).
 Kræver: opencv-python-headless, cairosvg, numpy.
 """
@@ -85,6 +85,24 @@ def snetop(ink, w):
     return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
 
 
+def snetrae(ink, w):
+    """Sneklædt træ: den øverste del af hver krone. En lukket flade med en anden flade lige over sig er snefri."""
+    n, lab, st, mid = cv2.connectedComponentsWithStats((ink == 0).astype(np.uint8), connectivity=4)
+    H, W = ink.shape
+    kant = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) | {0}
+    krone = [i for i in range(1, n) if i not in kant and st[i, 4] > 0.01 * PX * PX]
+    M = np.zeros_like(ink)
+    for i in krone:
+        xs = np.where((lab == i).any(0))[0]; over = 0
+        for x in xs[::4]:
+            y = int((lab[:, x] == i).argmax()); s = lab[max(0, y - PX // 7):y, x]
+            over += any(k in s for k in krone if k != i)
+        if over < 0.5 * len(xs[::4]): M[lab == i] = 1
+    M = cv2.dilate(M, np.ones((5, 5), np.uint8))
+    cs, _ = cv2.findContours(M, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
+
+
 def main(mappe, ud, praefiks, kilde=None):
     S, roller = {}, {}
     for fil in sorted(glob.glob(os.path.join(mappe, '*.svg'))):
@@ -99,6 +117,7 @@ def main(mappe, ud, praefiks, kilde=None):
                                         'fyld': fyld(ink, w, rolle in UDEN_FOD)}
         if rolle == 'snebjerg':
             S[f'{praefiks}{rolle} {nr}']['top'] = snetop(ink, w)
+        if rolle == 'snetrae': S[f'{praefiks}{rolle} {nr}']['top'] = snetrae(ink, w)
         roller[rolle] = roller.get(rolle, 0) + 1
     meta = {'kilde': kilde or os.path.basename(os.path.normpath(mappe)),
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd; fyld = papirsilhuet',

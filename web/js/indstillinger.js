@@ -505,6 +505,7 @@ export const SNE = {
   bund: [0.35, 1],      // snefarven på jorden begynder ved det første tal og er fuld ved det andet
   daekke: 0.75,         // herfra er jorden dækket: issymboler i stedet for græs, sten og marker
   symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
+  naaletraeer: 6,       // de første sneklædte træer i hvert sæt er nåletræer, resten løvtræer
   vand: 0.75,           // herfra er søer og floder frosne
   lys: 0,               // symbolernes sne: så meget lysere end snefarven (0 = samme farve som sneen på jorden, valgt af Søren 28.12.2026; 1 = hvid)
   revner: { bredde: [4, 6], afstand: 9, kant: 1.2 },   // revner i isen på frosne søer (mm); følger skyderen Sne og is
