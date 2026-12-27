@@ -1,11 +1,11 @@
 // Tjek af sejlspærringerne: ingen sejlrute må krydse en spærring, uanset udsnit og målestok, og kort uden spærringer er uændrede.
 // Regner kun ruterne (ingen browser). Krydsningerne findes her uafhængigt af sejlruter.js.
-// Brug: node tools/test_spaerringer.mjs <atlas.json>
+// Brug: node tools/test_spaerringer.mjs <atlas.json> [del/antal]   (fx 1/4 … 4/4 for at køre udsnittene fordelt på fire processer)
 import fs from 'node:fs';
 import { beregnSejlruter } from '../web/js/sejlruter.js';
 import { byerNu, spaerringerNu } from '../web/js/kort.js';
 
-const fil = process.argv[2];
+const fil = process.argv[2], [del, dele] = (process.argv[3] ?? '1/1').split('/').map(Number);
 if (!fil) { console.error('brug: node tools/test_spaerringer.mjs <atlas.json>'); process.exit(2); }
 const atlas = byerNu(JSON.parse(fs.readFileSync(fil)));
 const spaerringer = spaerringerNu(atlas);
@@ -27,8 +27,9 @@ const noegle = r => JSON.stringify(r.ruter);
 console.log(`atlas ${atlas.meta.version}, Nu ${atlas.meta.nu_dato}: ${spaerringer.map(x => x.navn).join(', ')}\n`);
 
 // 1. Udsnit om hver spærring, forskudt og i mange størrelser (A3 liggende, 400 mm bredt)
-let foer = 0;
+let foer = 0, nr = 0;
 for (const x of spaerringer) for (const b of [200, 400, 700, 1100, 1800, 3000, 5000, 7500]) for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.6], [0.65, 0.35]]) {
+  if (nr++ % dele !== del - 1) continue;
   const [mx, my] = midt(x.punkter), h = b * 0.7;
   const U = { x0: mx - b * fx, y0: my - h * fy, x1: mx + b * (1 - fx), y1: my + h * (1 - fy) }, s = 400 / b;
   const uden = kryds(beregnSejlruter({ atlas, U, s }), spaerringer);

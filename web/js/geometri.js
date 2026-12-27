@@ -125,15 +125,18 @@ export class Gitter {
   cy(j) { return this.y0 + (j + 0.5) * this.c; }
   // Fyld polygoner (lige-ulige-regel) med scanlinjer; kalder saet(k) for hver celle indeni.
   fyld(polygoner, saet) {
-    const kanter = [];
-    for (const pg of polygoner) for (let i = 0; i < pg.length; i++) kanter.push(pg[i], pg[(i + 1) % pg.length]);
-    const xs = [];
-    for (let j = 0; j < this.ny; j++) {
-      const y = this.cy(j); xs.length = 0;
-      for (let k = 0; k < kanter.length; k += 2) {
-        const a = kanter[k], b = kanter[k + 1];
-        if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+    // skæringerne samles række for række, så hver kant kun ses på de rækker, den krydser
+    const raekker = Array.from({ length: this.ny }, () => []);
+    for (const pg of polygoner) for (let i = 0; i < pg.length; i++) {
+      const a = pg[i], b = pg[(i + 1) % pg.length];
+      const j0 = Math.max(0, this.j(Math.min(a[1], b[1])) - 1), j1 = Math.min(this.ny - 1, this.j(Math.max(a[1], b[1])) + 1);
+      for (let j = j0; j <= j1; j++) {
+        const y = this.cy(j);
+        if ((a[1] > y) !== (b[1] > y)) raekker[j].push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
       }
+    }
+    for (let j = 0; j < this.ny; j++) {
+      const xs = raekker[j];
       xs.sort((p, q) => p - q);
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const i0 = Math.max(0, Math.ceil((xs[k] - this.x0) / this.c - 0.5));

@@ -538,7 +538,7 @@ ${lag.join('\n')}
 ${rammeSvg}
 </svg>`;
   stat.ms = Math.round(performance.now() - t0);
-  stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, symbol, navnekonflikt: !!navnekonflikt }));
+  stat.byliste = byer.map(({ b, symbol, navnekonflikt }) => ({ id: b.id, navn: b.navn, st: b.stoerrelse, x: b.x, y: b.y, hovedstad: !!b.hovedstad, symbol, navnekonflikt: !!navnekonflikt }));
   return { svg, stat, papir: papirKode };
 }
 

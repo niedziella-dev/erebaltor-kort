@@ -22,6 +22,7 @@ import { lavKort, PAPIR } from './kort.js';
 import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
+import { visSejltidstabel, sejltidKnapper } from './sejltidstabel.js';
 import { TAETHED, KERNETRIN, AABENT, MARKFORM, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
@@ -450,6 +451,12 @@ function knapper() {
     aendr(() => skrivByer([...s]));
   });
   $('nyOpstilling').addEventListener('click', () => aendr(() => saet('froe', 2 + Math.floor(Math.random() * 9998), 1)));
+  $('visSejltider').addEventListener('click', () => {
+    if (!res) return;
+    const U = res.stat.udsnit;
+    visSejltidstabel({ atlas, midte: [(U.x0 + U.x1) / 2, (U.y0 + U.y1) / 2], titel: korttitel(), byer: res.stat.byliste.map(b => ({ ...b, id: String(b.id), st: b.st ?? 1 })) });
+  });
+  sejltidKnapper(filnavn);
   for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
   for (const b of document.querySelectorAll('#panel .luk')) b.addEventListener('click', () => visPanel(null));
   $('kopierFejl').addEventListener('click', async () => {
@@ -740,10 +747,12 @@ async function svgTilGem() {
   return (res.fuldSvg = r.svg);
 }
 window.kortside = { svgTilGem: () => svgTilGem() };   // til test
+const korttitel = () => q.get('titel') ?? res?.stat.titeltekst ?? '';
+const filnavn = () => (korttitel() || 'kort').toLowerCase().replace(/[^a-z0-9æøåäöü]+/gi, '-');
 async function gem(art) {
   if (!res) return;
   const papir = PAPIR[res.papir];
-  const navn = `${(q.get('titel') ?? res.stat.titeltekst ?? 'kort').toLowerCase().replace(/[^a-z0-9æøåäöü]+/gi, '-')}-${stil()}`;
+  const navn = `${filnavn()}-${stil()}`;
   $('gem').disabled = true; const s = performance.now(); status('Gemmer …');
   try {
     const svg = await svgTilGem(); status('Gemmer …');
@@ -773,6 +782,6 @@ async function main() {
   // "Flere muligheder" er åben fra start (Søren 25.12.2026), undtagen på smalle skærme, hvor panelet ville dække kortet
   if (!matchMedia('(max-width: 800px)').matches) visPanel('flere');
   await tegn();
-  $('gem').disabled = false;
+  $('gem').disabled = $('visSejltider').disabled = false;
 }
 main().catch(e => { visFejl(e); $('tegner').hidden = true; });

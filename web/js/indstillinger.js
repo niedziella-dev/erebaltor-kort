@@ -177,6 +177,8 @@ export const SEJL = {
   margenMm: 60,          // havne op til 60 mm uden for kortet tages med, så ruter kan løbe ud over kanten
   cellePx: 1.5,          // gitter til vejsøgning (scan-px), mindst
   celleMm: 1,            // ... og mindst 1 mm på papiret, så store udsnit ikke får millioner af celler (Zorakin: 1,5 px ≈ 1 mm, uændret)
+  finPx: 2.2,            // om vandet hænger sammen, afgøres i celler på højst så mange scan-px, også når søgecellerne er større (store udsnit)
+  soeForbindPx: 10,      // en flods ende så tæt på en sø hører til søen (3 mil som i atlasset)
   kystafstandMm: 7,      // ruterne holder sig helst uden for vandlinjerne (5,2 mm) og så langt fra kysten ...
   kystStraf: 8,          // ... med denne ekstra pris tæt på kysten (0 = ingen)
   fritVand: 0.8,         // glatning: lige stræk må komme ned til 0,6 × kystafstand fra kysten

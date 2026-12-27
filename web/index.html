@@ -19,6 +19,8 @@
 <link rel="modulepreload" href="js/kompas.js">
 <link rel="modulepreload" href="js/sejlruter.js">
 <link rel="modulepreload" href="js/aabentland.js">
+<link rel="modulepreload" href="js/sejltidstabel.js">
+<link rel="modulepreload" href="js/sejltider.js">
 <link rel="modulepreload" href="js/markform.js">
 <link rel="preload" href="data/symboler.json" as="fetch" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -45,6 +47,7 @@
   <button id="nyOpstilling" title="Samme kort med symbolerne placeret på en ny måde (nyt frø)">↻ Ny opstilling</button>
   <button id="visFlere" class="panelknap" data-panel="flere">⚙ Flere muligheder</button>
   <button id="visNavne" class="panelknap" data-panel="navne" title="Sidste trin før du gemmer: navne og titel">Aa Navne</button>
+  <button id="visSejltider" disabled title="Tabel med sejltider i dage mellem havnebyerne på kortet, regnet som i verdenskortet">⛵ Sejltider</button>
   <span class="fyld"></span>
   <button id="kopier">🔗 Kopiér link</button>
   <div class="menu">
@@ -146,6 +149,13 @@
     </div>
   </aside>
 </main>
+<dialog id="sejltider" aria-label="Sejltider">
+  <div class="top"><h2>Sejltider</h2><span id="sejltidStatus" role="status"></span><span class="fyld"></span>
+    <button id="sejltidCsv" title="CSV-fil, der kan åbnes i Excel og andre regneark">⬇ Hent til regneark</button>
+    <button id="sejltidUdskriv" class="moerk" title="Vælg „Gem som PDF“ i udskriftsvinduet for at få en PDF">Udskriv / gem som PDF</button>
+    <button id="sejltidLuk">Luk</button></div>
+  <iframe id="sejltidRamme" title="Sejltidstabel" hidden></iframe>
+</dialog>
 <footer><span id="status">Henter atlas …</span> <button id="kopierFejl" hidden>Kopiér fejl</button></footer>
 <script type="module" src="js/app.js"></script>
 </body>
