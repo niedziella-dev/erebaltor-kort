@@ -108,20 +108,20 @@
         <label class="skyder">Bakker <input type="range" id="bakketaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
         <label class="skyder" title="Virker, når symbolerne til vildmark er lagt ind">Vildmark <input type="range" id="vildmarktaethed" min="0.5" max="1.5" step="0.05" value="1" disabled><output>snart</output></label>
         <label class="skyder">Steppe <input type="range" id="steppetaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
+        <label class="skyder">Krat <input type="range" id="krattaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
         <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
         <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
+        <h3 title="Symbolerne står tættere midt i store flader end ved kanten">Tæt kerne</h3>
+        <label class="skyder trin">Skov <input type="range" id="skovkerne" min="0" max="3" step="1" value="0" list="kernetrin"><output></output></label>
+        <label class="skyder trin">Bjerge <input type="range" id="bjergkerne" min="0" max="3" step="1" value="0" list="kernetrin"><output></output></label>
+        <label class="skyder trin">Bakker <input type="range" id="bakkekerne" min="0" max="3" step="1" value="0" list="kernetrin"><output></output></label>
+        <datalist id="kernetrin"><option value="0"><option value="1"><option value="2"><option value="3"></datalist>
         <h3>Navne</h3>
         <label class="valg">Bynavne <select id="bynavne">
           <option value="1">Normal</option><option value="1.25">Store (× 1,25)</option><option value="1.5">Meget store (× 1,5)</option></select></label>
         <label class="valg">Lys kant om navne <select id="glorie">
           <option value="">standard (kun uden farver)</option><option value="ja">altid</option><option value="nej">aldrig</option></select></label>
         <h3>Detaljer</h3>
-        <label class="valg">Tæt skovkerne <select id="skovkerne">
-          <option value="A">A: ingen</option><option value="B">B: 1,8 mm fra 10 mm inde</option><option value="C">C: 1,6 mm fra 8 mm inde</option><option value="D">D: 1,2 mm fra 6 mm inde</option></select></label>
-        <label class="valg">Tæt bjergkerne <select id="bjergkerne">
-          <option value="A">A: ingen</option><option value="B">B: afstand × 0,7</option><option value="C">C: afstand × 0,5</option></select></label>
-        <label class="valg">Tæt bakkekerne <select id="bakkekerne">
-          <option value="A">A: ingen</option><option value="B">B: 2,75 mm, 6 mm inde</option></select></label>
         <label class="valg">Bakker i skov <select id="skovbakker">
           <option value="">standard</option><option value="0">ingen</option><option value="16">tætte (16 mm)</option><option value="20">20 mm</option><option value="24">spredte (24 mm)</option></select></label>
         <label class="valg">Floder i bjerge <select id="flodbjerg">

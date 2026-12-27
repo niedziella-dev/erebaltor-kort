@@ -76,15 +76,12 @@ export const TAETHED = {
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
   },
   taet: {
-    // tæt kerne i bjergflader (Søren valgte C 2026-12-13): afstand × 0,5 fra 6 mm inde i fladen, fri af blækbudgettet
-    hoejfjeld: { bredde: [17, 21], afstand: 7, kant: 3.0, kerne: { afstand: 3.5, dybde: 6, fast: true } },
-    bjerge: { bredde: [13, 16], afstand: 6.5, kant: 2.5, kerne: { afstand: 3.25, dybde: 6, fast: true } },
-    // bakker: ingen tæt kerne (Søren 14.12.2026, efter Klomellien-testkortet); gammel kerne kan prøves med ?bakkekerne=ja
+    // tæt kerne er slået fra som standard for alle typer (Søren 27.12.2026); den vælges med KERNETRIN nedenfor.
+    // fast: skov og bjerge er stadig fri af blækbudgettet, ellers tynder det tilfældige huller i dem
+    hoejfjeld: { bredde: [17, 21], afstand: 7, kant: 3.0, fast: true },
+    bjerge: { bredde: [13, 16], afstand: 6.5, kant: 2.5, fast: true },
     bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0 },
-    bakkeKerne: { afstand: 2.75, dybde: 6, fast: true },
-    // tæt kerne i store skove (Søren valgte variant B 2026-12-13): afstanden falder fra 2,4 mm ved kanten
-    // til 1,8 mm 10 mm inde i skoven, så træerne overlapper; skov er fri af blækbudgettet
-    skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0, kerne: { afstand: 1.8, dybde: 10, fast: true } },
+    skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0, fast: true },
     // bakker i skov (skov oven på bakker): bredde, afstand mellem bakkerne, kantafstand, og fri afstand (mm) fra træer til bakken (0 = træer må overlappe)
     skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
@@ -95,6 +92,15 @@ export const TAETHED = {
     steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
     blaekbudget: 0.22,
   },
+};
+
+// Tæt kerne (Søren 27.12.2026: fra som standard, samme trin for skov, bjerge og bakker): afstanden mellem symbolerne
+// falder fra typens egen afstand ved kanten til afstand × faktor "dybde" mm inde i fladen.
+export const KERNETRIN = {
+  fra: null,
+  lidt: { faktor: 0.8, dybde: 6, fast: true },
+  mellem: { faktor: 0.65, dybde: 6, fast: true },
+  meget: { faktor: 0.5, dybde: 6, fast: true },
 };
 
 export const FELLES = {
@@ -291,7 +297,7 @@ const tmt = (fil) => ({
   },
   maal: {
     hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
-    skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5, kerne: { afstand: 3.0, dybde: 10, fast: true } }, skovBakker: { bredde: [10, 12] },
+    skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5 }, skovBakker: { bredde: [10, 12] },
   },
   aabent: false,
   bjergStil: 'U1',   // uden "rugged grey 10" + huller i kæden fyldes, valgt af Søren 14.12.2026; ?bjergstil=K0 giver den gamle
