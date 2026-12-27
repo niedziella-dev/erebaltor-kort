@@ -520,7 +520,7 @@ export const FARVEPALETTER = {
   // 2-Minute Tabletop: farveudgavens farver (lysegrønt land, blåligt hav, blå floder) som palet til alle stregsæt (Søren 25.12.2026)
   '2mt': {
     navn: '2-Minute Tabletop', type: 'daek', papir: '#f4eedb', blaek: '#3a2b1e', glorie: 0.45,
-    is: ['#d9e4e4', 0.85],
+    is: ['#d9e4e4', 0.92],
     regioner: [['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.9 },
     hav: { farve: ['#a8c8d2', HVID], flade: 0.95, kyst: -0.3, bredde: 3 },
@@ -531,7 +531,7 @@ export const FARVEPALETTER = {
   // Erebaltors eget oversigtskort (Äventyrsspels Erebaltor, gouache), målt på Sørens scanning 14.12.2026.
   ereb: {
     navn: 'Ereb: det oprindelige Erebaltor-kort', type: 'daek', papir: '#eeeadb', blaek: '#1c1d19', glorie: 0.45,
-    is: ['#c9d3cf', 0.85],
+    is: ['#ccd6d6', 0.95],
     regioner: [['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.8 },
     hav: { farve: ['#557bc6', HVID], flade: 0.9, kyst: -0.8, bredde: 3 },
