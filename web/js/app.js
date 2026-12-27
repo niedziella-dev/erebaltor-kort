@@ -18,6 +18,7 @@
 // Kortet regnes ud i en arbejder (Web Worker, js/arbejder.js), så siden ikke låser, mens der tegnes. Kan browseren ikke det
 // (ingen modul-arbejder eller OffscreenCanvas, eller skrifterne måler anderledes i arbejderen), regnes kortet på siden som før.
 // Farvelaget tegnes i lavere opløsning på skærmen og i fuld opløsning, når kortet gemmes.
+import { udenSoem } from './soem.js';
 import { lavKort, PAPIR } from './kort.js';
 import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
@@ -48,7 +49,7 @@ async function hentAtlas() {
   if (q.has('atlas') && !valgt) console.warn('?atlas= ignoreres: kun adresser på samme domæne er tilladt');
   // almindelig fetch: serverens ETag giver 304 ved næste besøg
   for (const url of valgt ? [valgt] : [OFFENTLIG, LOKAL]) {
-    try { const r = await fetch(url); if (r.ok) return await r.json(); }
+    try { const r = await fetch(url); if (r.ok) return udenSoem(await r.json()); }
     catch { /* prøv næste */ }
   }
   throw new Error('kunne ikke hente atlasset');
