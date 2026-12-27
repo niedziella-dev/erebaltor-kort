@@ -49,7 +49,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #panel .luk { border: 0; background: none; font-size: 1.3rem; padding: 0 .3rem; }
 #panel .note { color: var(--daempet); font-size: .85rem; margin: .3rem 0; }
 #panel input[type=text] { width: 100%; margin-bottom: .35rem; }
-.skyder { display: grid; grid-template-columns: 7.5rem 1fr 2.6rem; align-items: center; gap: .4rem; margin: .25rem 0; }
+.skyder { display: grid; grid-template-columns: 7.5rem 1fr 3.1rem; align-items: center; gap: .4rem; margin: .25rem 0; }
 .skyder output { font-size: .82rem; color: var(--daempet); text-align: right; }
 .flueben { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .flueben label { white-space: nowrap; }

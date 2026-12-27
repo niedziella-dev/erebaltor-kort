@@ -21,7 +21,7 @@ Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstillin
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
 &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &steppetaethed=1.2 &krattaethed=1.2 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
-&skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
+&skovkerne=lidt|mellem|meget &bjergkerne=lidt|mellem|meget &bakkekerne=lidt|mellem|meget (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D
 &undertitel=… &titelpos=x,y
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)

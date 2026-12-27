@@ -9,7 +9,7 @@
 //   Symbolsæt: &saet=klassiskfantasy|wuggy|2mt-sh|2mt (standard: Janssonius)   Farver: &farve=A|B|C|ereb|2mt (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7 (sættes af "Ny opstilling"; ikke i panelet)
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &steppetaethed=1.2 &krattaethed=1.2 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
-//   Avanceret: &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja &lukbaand=ja|nej &bakkegrad=ja|nej
+//   Avanceret: &skovkerne=lidt|mellem|meget &bjergkerne=… &bakkekerne=… (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
 //   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
@@ -22,7 +22,7 @@ import { lavKort, PAPIR } from './kort.js';
 import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
-import { TAETHED, AABENT, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
+import { TAETHED, KERNETRIN, AABENT, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ async function hentAtlas() {
 }
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
-const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'steppetaethed', 'krattaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'skovbakker', 'skov'];
+const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'steppetaethed', 'krattaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'bakkekerne', 'skovbakker', 'skov'];
 
 const status = t => ($('status').textContent = t);
 const lærred = document.createElement('canvas').getContext('2d');
@@ -178,11 +178,26 @@ function skrivByer(liste) {
 const stil = () => q.get('stil') ?? q.get('taethed') ?? 'taet';
 
 // ---------------- kortets valg ud fra adressen ----------------
-const SKOVKERNE = { A: null, B: { afstand: 1.8, dybde: 10, fast: true }, C: { afstand: 1.6, dybde: 8, fast: true }, D: { afstand: 1.2, dybde: 6, fast: true } };
-const BJERGKERNE = { A: null, B: { faktor: 0.7, dybde: 6, kunBjerge: true }, C: { faktor: 0.5, dybde: 6, kunBjerge: true } };
+// Tæt kerne: &skovkerne / &bjergkerne / &bakkekerne = lidt|mellem|meget (uden = fra). Gamle værdier (A–D, ja, 0.5,6) virker stadig
+// og vises på skyderen som det nærmeste trin.
+const KERNENAVNE = Object.keys(KERNETRIN), KERNETEKST = ['Fra', 'Lidt', 'Mellem', 'Meget'];
+const GAMLE_KERNER = {
+  skovkerne: { A: ['fra', null], B: ['lidt', { afstand: 1.8, dybde: 10, fast: true }], C: ['mellem', { afstand: 1.6, dybde: 8, fast: true }], D: ['meget', { afstand: 1.2, dybde: 6, fast: true }] },
+  bjergkerne: { A: ['fra', null], B: ['mellem', { faktor: 0.7, dybde: 6, fast: true }], C: ['meget', { faktor: 0.5, dybde: 6, fast: true }] },
+  bakkekerne: { ja: ['meget', { faktor: 0.5, dybde: 6, fast: true }] },
+};
+const KERNESKYDERE = Object.keys(GAMLE_KERNER);
+/** [trinnets navn, kernen] for en af de tre kerner ud fra adressen; kernen er undefined, når den ikke er valgt. */
+function laesKerne(k) {
+  const v = q.get(k); if (!v) return ['fra', undefined];
+  if (v in KERNETRIN) return [v, KERNETRIN[v]];
+  if (GAMLE_KERNER[k][v]) return GAMLE_KERNER[k][v];
+  const [faktor, dybde] = v.split(',').map(Number);
+  return faktor > 0 && dybde > 0 ? [faktor > 0.72 ? 'lidt' : faktor > 0.57 ? 'mellem' : 'meget', { faktor, dybde, fast: true }] : ['fra', undefined];
+}
 
 function kortValg() {
-  const sb = q.get('skovbakker'), skov = q.get('skov'), bk = q.get('bjergkerne');
+  const sb = q.get('skovbakker'), skov = q.get('skov');
   const sejl = q.get('sejlruter');
   const o = {
     ramme: laesRamme(), papir: q.get('papir') ?? 'auto', titel: q.get('titel') || undefined, undertitel: q.get('undertitel') || undefined,
@@ -191,7 +206,7 @@ function kortValg() {
     terraen: q.get('terraen') !== 'nej', aabent: q.get('aabent') !== 'nej',
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
-    flodBjerg: q.get('flodbjerg') ?? undefined, bakkeKerne: q.get('bakkekerne') === 'ja' ? true : undefined, lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
+    flodBjerg: q.get('flodbjerg') ?? undefined, skovKerne: laesKerne('skovkerne')[1], bjergKerne: laesKerne('bjergkerne')[1], bakkeKerne: laesKerne('bakkekerne')[1], lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
     markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), steppeFaktor: num('steppetaethed', 1), kratFaktor: num('krattaethed', 1),
     navne: laesNavne(), tekster: laesTekster(),
@@ -200,10 +215,8 @@ function kortValg() {
     marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) },
   };
   if (sb != null) { const [afstand, fri] = sb.split(',').map(Number); o.skovBakker = { afstand, ...(fri !== undefined && !isNaN(fri) ? { friTraeer: fri } : {}) }; }
-  // skov=afstand,kerneafstand,kernedybde,fast (gammel forsøgsparameter) eller skovkerne=A–D
+  // skov=afstand,kerneafstand,kernedybde,fast (gammel forsøgsparameter) (skovkerne= går forud)
   if (skov) { const [afstand, ka, kd, fast] = skov.split(',').map(Number); o.skov = { afstand, ...(kd ? { kerne: { afstand: ka, dybde: kd, fast: !!fast } } : {}) }; }
-  if (q.has('skovkerne') && q.get('skovkerne') in SKOVKERNE) o.skovKerne = SKOVKERNE[q.get('skovkerne')];
-  if (bk) o.bjergKerne = bk in BJERGKERNE ? BJERGKERNE[bk] : (([faktor, dybde]) => ({ faktor, dybde }))(bk.split(',').map(Number));
   return o;
 }
 
@@ -399,8 +412,7 @@ function opdaterVaerktoej() {
   $('medKompas').checked = q.get('kompas') !== 'nej';
   $('medKartusche').checked = q.get('kompas') === 'kartusche';
   $('medKartusche').disabled = q.get('kompas') === 'nej';
-  $('skovkerne').value = q.get('skovkerne') ?? (stil() === 'let' ? 'A' : 'B');
-  $('bjergkerne').value = BJERGKERNE[q.get('bjergkerne')] !== undefined ? q.get('bjergkerne') : (stil() === 'let' ? 'A' : 'C');
+  for (const k of KERNESKYDERE) skyd(k, KERNENAVNE.indexOf(laesKerne(k)[0]), v => KERNETEKST[v]);
   $('skovbakker').value = q.get('skovbakker') ?? '';
   $('sejlstil').value = ['A', 'B', 'C', 'D'].includes(q.get('sejlruter')) ? q.get('sejlruter') : 'D';
   $('flodbjerg').value = q.get('flodbjerg') ?? 'B';
@@ -408,7 +420,6 @@ function opdaterVaerktoej() {
   const sk = saetKode(), farve = FARVEPALETTER[q.get('farve')] ? q.get('farve') : (sk === '2mt' ? '2mt' : '');
   for (const b of $('symbolsaet').children) { const til = b.dataset.v === (sk === '2mt' ? '2mt-sh' : sk); b.classList.toggle('til', til); b.setAttribute('aria-checked', til); }
   for (const b of $('farvepalet').children) { const til = b.dataset.v === farve; b.classList.toggle('til', til); b.setAttribute('aria-checked', til); }
-  $('bakkekerne').value = q.get('bakkekerne') === 'ja' ? 'B' : 'A';
   // bynavnestørrelse: en værdi fra adressen, der ikke er i listen, får sin egen linje
   const bn = String(num('bynavne', 1)), sel = $('bynavne');
   if (![...sel.options].some(o => o.value === bn)) { sel.querySelector('[data-egen]')?.remove(); sel.add(new Option('× ' + bn.replace('.', ','), bn)); sel.options[sel.options.length - 1].dataset.egen = ''; }
@@ -472,8 +483,10 @@ function knapper() {
   for (const id of Object.keys(TAETHEDSSKYDERE)) $(id).addEventListener('change', () => aendr(() => { skrivTaethed(id, Number($(id).value)); gemEgen(); }));
   flere('opdyrket', 'opdyrket', () => AABENT.markSkala);
   flere('budget', 'budget', () => (TAETHED[stil()] ?? TAETHED.taet).blaekbudget);
-  flere('skovkerne', 'skovkerne', () => (stil() === 'let' ? 'A' : 'B'));
-  flere('bjergkerne', 'bjergkerne', () => (stil() === 'let' ? 'A' : 'C'));
+  for (const k of KERNESKYDERE) {
+    $(k).addEventListener('input', () => ($(k).nextElementSibling.textContent = KERNETEKST[$(k).value]));
+    $(k).addEventListener('change', () => aendr(() => { saet(k, KERNENAVNE[$(k).value], 'fra'); gemEgen(); }));
+  }
   flere('skovbakker', 'skovbakker', () => '');
   $('medTerraen').addEventListener('change', e => aendr(() => saet('terraen', e.target.checked ? null : 'nej')));
   $('medAabent').addEventListener('change', e => aendr(() => saet('aabent', e.target.checked ? null : 'nej')));
@@ -499,7 +512,6 @@ function knapper() {
   $('flodbjerg').addEventListener('change', e => aendr(() => saet('flodbjerg', e.target.value, 'B')));
   $('bynavne').addEventListener('change', e => aendr(() => saet('bynavne', e.target.value, '1')));
   $('glorie').addEventListener('change', e => aendr(() => saet('glorie', e.target.value, '')));
-  $('bakkekerne').addEventListener('change', e => aendr(() => saet('bakkekerne', e.target.value === 'B' ? 'ja' : null)));
   $('tilSide2').addEventListener('click', () => visSide(2));
   $('tilbage').addEventListener('click', () => visSide(1));
 

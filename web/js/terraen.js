@@ -37,14 +37,11 @@ export function lavTerraen(ctx) {
   if (ctx.marker?.afstand) cfg.marker = { ...cfg.marker, afstand: ctx.marker.afstand };
   if (ctx.sump?.bredde) cfg.sump = { ...cfg.sump, bredde: ctx.sump.bredde };
   if (ctx.sump?.afstand) cfg.sump = { ...cfg.sump, afstand: ctx.sump.afstand };
-  // forsøg: tæt kerne også for bjerge/højfjeld/bakker (afstand × faktor i dybden "dybde" mm)
-  if (ctx.bjergKerne) for (const t of ctx.bjergKerne.kunBjerge ? ['hoejfjeld', 'bjerge'] : ['hoejfjeld', 'bjerge', 'bakker'])
-    cfg[t] = { ...cfg[t], kerne: { afstand: cfg[t].afstand * ctx.bjergKerne.faktor, dybde: ctx.bjergKerne.dybde, fast: true } };
-  // bakker har ingen tæt kerne (standard fra 14.12.2026); forsøg ?bakkekerne=ja giver den gamle kerne (C) tilbage
-  if (ctx.bakkeKerne === true && cfg.bakkeKerne) cfg.bakker = { ...cfg.bakker, kerne: cfg.bakkeKerne };
-  // kortsidens "Flere"-panel (trin 10): skovkerne A–D (null = ingen), bjergkerne A (null = ingen) og tæthed som faktor (1 = standard, 1,2 = 20 % tættere)
-  if (ctx.skovKerne !== undefined) cfg.skov = { ...cfg.skov, kerne: ctx.skovKerne };
-  if (ctx.bjergKerne === null) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = { ...cfg[t], kerne: null };
+  // tæt kerne (KERNETRIN; fra som standard): { faktor, dybde, fast }, hvor faktor ganges på typens egen afstand; null = ingen
+  const saetKerne = (t, k) => { if (k !== undefined && cfg[t]) cfg[t] = { ...cfg[t], kerne: k && { afstand: k.afstand ?? cfg[t].afstand * k.faktor, dybde: k.dybde, fast: k.fast ?? true } }; };
+  saetKerne('skov', ctx.skovKerne);
+  for (const t of ['hoejfjeld', 'bjerge']) saetKerne(t, ctx.bjergKerne);
+  saetKerne('bakker', ctx.bakkeKerne);
   const skaler = (c, f) => ({ ...c, afstand: c.afstand / f, ...(c.kerne ? { kerne: { ...c.kerne, afstand: c.kerne.afstand / f } } : {}) });
   if (ctx.skovFaktor && ctx.skovFaktor !== 1) cfg.skov = skaler(cfg.skov, ctx.skovFaktor);
   if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
@@ -268,7 +265,7 @@ export function lavTerraen(ctx) {
       const kk = key(x, y); (pg.get(kk) ?? pg.set(kk, []).get(kk)).push(p);
       if (saet.lodret?.symboler.includes(valg.sym)) lodretPkt.push(p);
       placeret.push({ sym: valg.sym, x, y: yf, h, w, type: navn, sort: valg.sort, zone: valg.zone, bi, ink, prio: RAEKKEFOELGE.indexOf(navn),
-        fast: !!kerne?.fast });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
+        fast: !!(c.fast || kerne?.fast) });   // skov med tæt kerne er fri af blækbudgettet (navne og byer har egen frizone)
       if (sb) skovBakkeBokse.push(boks);
       // åbent land-symboler har en dækkende silhuet og må overlappe hinanden lidt: kun kernen af symbolet spærres
       if (aaben) markerBoks({ x0: x - w * AABENT.kerne, x1: x + w * AABENT.kerne, y0: yf - h * AABENT.kerne * 2, y1: yf });
