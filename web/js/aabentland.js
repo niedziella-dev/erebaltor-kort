@@ -2,7 +2,8 @@
 // i varme zoner tegnes den med steppens symboler (masken steppe), ellers med vildmarkens (masken vildmark).
 // Alle regler står i indstillinger.js (AABENT) og er godkendt af Søren 13.12.2026 (se projektets beslutninger).
 import { bbox, overlapper, klipPolygon, Gitter, afstandsfelt } from './geometri.js';
-import { AABENT } from './indstillinger.js';
+import { AABENT, MARKFORM } from './indstillinger.js';
+import { markFormer } from './markform.js';
 
 export const LAG = { intet: 0, bakker: 1, skov: 2, jungle: 3, bjerge: 4, hoejfjeld: 5 };
 
@@ -12,7 +13,7 @@ export const LAG = { intet: 0, bakker: 1, skov: 2, jungle: 3, bjerge: 4, hoejfje
  * Returnerer { masker: { sump, marker, oerken, steppe, vildmark }, styrke: { steppe } (farvens styrke 0–255), bakke (Uint8: celle ligger på bakker), stat }.
  */
 export function aabentLand(ctx, type, zoneAt) {
-  const { atlas, g, land, P, K } = ctx;
+  const { atlas, g, land, P, K, tilPx } = ctx;
   const N = g.nx * g.ny;
   const s = P([1, 0])[0] - P([0, 0])[0];           // mm pr. scan-px
   const mil = AABENT.pxPrMil * s;                   // mm pr. mil på dette kort
@@ -36,23 +37,30 @@ export function aabentLand(ctx, type, zoneAt) {
   const sump = g.ny8();
   if (fra.sump) for (let k = 0; k < N; k++) if (fra.sump[k] && aaben(k)) sump[k] = 1;
 
-  // ---------- Marker: zone om byer + bånd langs floder nær byer ----------
+  // ---------- Marker: zone om byer (formen: markform.js) + bånd langs floder nær byer ----------
   const marker = g.ny8(), bakke = g.ny8(), naerBy = g.ny8();
   // udbredelse (?opdyrket=): markzonens radius, flodbåndets bredde og flodbåndets rækkevidde skaleres med samme tal
   const ms = ctx.markSkala ?? AABENT.markSkala ?? 1;
   const ekstra = AABENT.flodMaksAfstand * ms * AABENT.pxPrMil;
-  const byer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt' &&
-    b.x > K.x0 - ekstra && b.x < K.x1 + ekstra && b.y > K.y0 - ekstra && b.y < K.y1 + ekstra);
+  const alleByer = (atlas.byer?.byer ?? []).filter(b => b.x != null && b.status !== 'ikke_grundlagt');
+  const byer = alleByer.filter(b => b.x > K.x0 - ekstra && b.x < K.x1 + ekstra && b.y > K.y0 - ekstra && b.y < K.y1 + ekstra);
   const zone = g.ny8();
+  const form = ctx.markForm === 'cirkel' || MARKFORM.former[ctx.markForm] ? ctx.markForm : MARKFORM.standard;
+  const radius = b => (AABENT.markRadius[b.stoerrelse ?? 1] ?? AABENT.markRadius[1]) * ms;   // mil
   for (const b of byer) {
     const [x, y] = P([b.x, b.y]);
-    const r = (AABENT.markRadius[b.stoerrelse ?? 1] ?? AABENT.markRadius[1]) * ms * mil;
-    g.disk(x, y, r, k => (zone[k] = 1));
+    if (form === 'cirkel') g.disk(x, y, radius(b) * mil, k => (zone[k] = 1));
     g.disk(x, y, AABENT.flodMaksAfstand * ms * mil, k => (naerBy[k] = 1));
+  }
+  if (form !== 'cirkel' && ms > 0) {
+    const erMark = markFormer(form, { atlas, U: { x0: tilPx([g.x0, g.y0])[0], y0: tilPx([g.x0, g.y0])[1], x1: tilPx([g.x0 + g.nx * g.c, 0])[0], y1: tilPx([0, g.y0 + g.ny * g.c])[1] },
+      mmPrPx: s, pxPrMil: AABENT.pxPrMil, ringe: atlas.kyst.ringe.filter(r => r.til == null), lag: LAG,
+      byer: alleByer.map(b => ({ id: String(b.id ?? b.navn), x: b.x, y: b.y, r: radius(b) * AABENT.pxPrMil, stoerrelse: b.stoerrelse ?? 1 })) });
+    for (let k = 0; k < N; k++) if (land[k] && erMark(tilPx([g.cx(k % g.nx), g.cy((k / g.nx) | 0)]))) zone[k] = 1;
   }
   const fb = AABENT.flodBaand * ms * mil;
   const flod = g.ny8();   // flodbåndet (uden for byzonerne); kun den del, der hænger sammen med en byzone, bliver marker
-  for (const fl of ctx.floder) {
+  if (fb > 0) for (const fl of ctx.floder) {   // opdyrket land = 0: intet flodbånd (ellers bliver løkken nedenfor uendelig)
     for (let i = 0; i < fl.length; i++) {
       const [x, y] = fl[i];
       const tilfoej = k => { if (naerBy[k] && !zone[k]) flod[k] = 1; };
@@ -107,7 +115,7 @@ export function aabentLand(ctx, type, zoneAt) {
     else if (type[k] !== LAG.intet) a.skov_bjerge_bakker++; else a.vildmark++;
   }
   const andel = Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v / Math.max(1, nLand) * 1000) / 10]));
-  return { masker: { sump, marker, oerken, steppe, vildmark }, styrke: { steppe: steppeStyrke }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, andel_af_land_pct: andel,
+  return { masker: { sump, marker, oerken, steppe, vildmark }, styrke: { steppe: steppeStyrke }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, markform: form, andel_af_land_pct: andel,
     atlasflader: Object.fromEntries(Object.entries(fra).map(([k, v]) => [k, !!v])) } };
 }
 

@@ -20,6 +20,7 @@ Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstillin
 &bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
 &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &vildmarktaethed=1.2 &opdyrket=0.7 &budget=0.3
+&markform=bygder|terraen|lapper|cirkel              markernes form om byerne (standard bygder = nabobyers marker vokser sammen; cirkel = som før 27.12.2026)
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=lidt|mellem|meget &bjergkerne=lidt|mellem|meget &bakkekerne=lidt|mellem|meget (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D
 &undertitel=… &titelpos=x,y
@@ -38,6 +39,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | --- | --- |
 | `web/js/kort.js` | Kortmotoren: atlas + udsnit -> SVG |
 | `web/js/terraen.js` | Terrænsymboler: lagdeling, klimazoner, Poisson-disk, optaget-gitter, blækbudget |
+| `web/js/markform.js` | Markernes form om byerne: vækst fra byen efter floder, bakker, skov og naboer |
 | `web/js/sejlruter.js` | Sejlruter: vejsøgning over vand mellem havne, udtynding, glatning |
 | `web/js/navne.js` | Navne på kortet: områder regnet ud som i atlasset (frø + grænser), navneliste for udsnittet, placering af navne |
 | `web/js/app.js` / `web/kortside.css` | Kortsiden: værktøjslinje, paneler, træk/zoom, adressen |
