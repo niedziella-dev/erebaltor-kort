@@ -3,6 +3,9 @@
 //   ind  { art: 'start', atlas, symboler, proever: [[tekst, skrift, kursiv, mm, bredde]] }
 //   ud   { art: 'klar', ok, grund? }   ok = false, hvis skrifterne ikke måler som på siden (så tegner siden selv)
 //   ind  { art: 'tegn', id, valg, saetUrl? }
+//   ud   { art: 'trin', id, trin, slags, t }   livstegn: arbejderen begynder på et nyt trin (vagten i app.js måler tiden siden det
+//        seneste). slags: 'regner', 'lærred' (læser eller skriver billedpunkter, evt. via grafikkortet) eller 'henter'; t: ur i ms
+//   ind  { art: 'ping' }  →  ud { art: 'pong' }   svarer arbejderen, er den ikke optaget af en løkke eller blokeret (fejlrapporten)
 //   ud   { art: 'kort', id, svg, stat, papir, rastere } eller { art: 'fejl', id, fejl }
 //        rastere: billedernes pixels (ImageData); siden koder dem og sætter dem ind i svg (raster.js)
 import { lavKort } from './kort.js';
@@ -19,11 +22,16 @@ const maal = (tekst, fam, kursiv, mm) => { lc.font = `${kursiv ? 'italic ' : ''}
 
 let atlas = null, grund = null;
 const saet = new Map();
-async function symbolerTil(url) {
+async function symbolerTil(url, trin) {
   if (!url) return grund;
   if (!saet.has(url)) {
-    const ekstra = await fetch(url).then(r => { if (!r.ok) throw new Error('symbolsættet kunne ikke hentes'); return r.json(); });
-    saet.set(url, { meta: grund.meta, symboler: { ...grund.symboler, ...ekstra.symboler } });
+    // En langsom forbindelse er ikke et stop: der sendes livstegn, mens der hentes (højst 60 s).
+    const t0 = performance.now(), ur = setInterval(() => { if (performance.now() - t0 < 60000) trin('henter symbolsættet', 'henter'); }, 500);
+    trin('henter symbolsættet', 'henter');
+    try {
+      const ekstra = await fetch(url).then(r => { if (!r.ok) throw new Error('symbolsættet kunne ikke hentes'); return r.json(); });
+      saet.set(url, { meta: grund.meta, symboler: { ...grund.symboler, ...ekstra.symboler } });
+    } finally { clearInterval(ur); }
   }
   return saet.get(url);
 }
@@ -49,12 +57,17 @@ onmessage = async e => {
     catch (f) { postMessage({ art: 'klar', ok: false, grund: String(f?.message ?? f) }); }
     return;
   }
+  if (d.art === 'ping') { postMessage({ art: 'pong' }); return; }
   if (d.art === 'tegn') {
+    const trin = (navn, slags = 'regner') => postMessage({ art: 'trin', id: d.id, trin: navn, slags, t: performance.timeOrigin + performance.now() });
     try {
-      const symboler = await symbolerTil(d.saetUrl);
+      trin('begyndt');
+      const symboler = await symbolerTil(d.saetUrl, trin);
       glemRastere();
-      const r = lavKort(atlas, symboler, d.valg, maal);
+      const r = lavKort(atlas, symboler, d.valg, maal, trin);
+      trin('billeder læses', 'lærred');
       const rastere = tagRastere();
+      trin('sendes');
       postMessage({ art: 'kort', id: d.id, svg: r.svg, stat: r.stat, papir: r.papir, rastere }, rastere.map(x => x.data.data.buffer));
     } catch (f) {
       glemRastere();

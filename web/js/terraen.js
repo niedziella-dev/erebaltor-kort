@@ -18,7 +18,7 @@ const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reg
  */
 export function lavTerraen(ctx) {
   const t0 = performance.now();
-  const { atlas, S, felt, P, K, land, g } = ctx;
+  const { atlas, S, felt, P, K, land, g, trin = () => {} } = ctx;
   const cfg = { ...(TAETHED[ctx.taethed] ?? TAETHED.taet) };
   // symbolsæt (trin 12): sættets symbolnavne og størrelser lægges oven på standarden; placeringsreglerne er de samme
   const saet = ctx.saet ?? {};
@@ -67,6 +67,7 @@ export function lavTerraen(ctx) {
   let afstBjerg = null;
   if (PL.bakkeGrad) { const ikkeBjerg = g.ny8(); for (let k = 0; k < N; k++) ikkeBjerg[k] = type[k] >= TYPER.bjerge ? 0 : 1; afstBjerg = afstandsfelt(g, ikkeBjerg); }
 
+  trin('terræn: optaget plads');
   // ---------- 2. Optaget-gitter (navne, byer, ankre, floder) ----------
   const opt = g.ny8();
   for (const b of ctx.optaget) {
@@ -132,6 +133,7 @@ export function lavTerraen(ctx) {
   for (const { boks, blaek } of ctx.blaekBokse) budget[bIdx((boks.x0 + boks.x1) / 2, (boks.y0 + boks.y1) / 2)] += blaek;
   let afvistBudget = 0;
 
+  trin('terræn: klimazone');
   // ---------- 4. Klimazone (kun hvis der er skov) ----------
   const zoneAt = klimaZoner(atlas, T);
   const AL = ctx.aabent === false ? null : aabentLand(ctx, type, zoneAt);
@@ -272,12 +274,14 @@ export function lavTerraen(ctx) {
       return true;
     };
 
+    trin(`terræn: ${navn}, kant`);
     // a) kant: celler i afstanden "kant" fra fladens kant, i tilfældig rækkefølge
     const kant = [];
     for (let k = 0; k < N; k++) if (region[k] && Math.abs(D[k] - c.kant) < g.c * 0.75) kant.push(k);
     bland(kant, R);
     for (const k of kant) proev(g.cx(k % g.nx) + (R() - 0.5) * g.c, g.cy((k / g.nx) | 0) + (R() - 0.5) * g.c, pc * 0.9);
 
+    trin(`terræn: ${navn}, kæder`);
     // b) bjergkæder: lange, smalle sammenhængende flader får symboler langs midterlinjen
     if (navn === 'hoejfjeld' || navn === 'bjerge') {
       for (const komp of komponenter(g, region)) {
@@ -291,6 +295,7 @@ export function lavTerraen(ctx) {
       }
     }
 
+    trin(`terræn: ${navn}, indre`);
     // c) det indre: Poisson-disk (Bridson) startende fra de allerede placerede punkter
     const aktive = pkt.slice();
     const indre = [];
@@ -316,6 +321,7 @@ export function lavTerraen(ctx) {
       if (!fandt) aktive.splice(ai, 1);
     }
 
+    trin(`terræn: ${navn}, huller`);
     // d) huller i bjergmassen (forsøg, saet.udfyld): celler, som intet bjergs krop dækker, får et ekstra bjerg
     //    uden afstandsreglen (navne, byer og floder holdes stadig fri)
     if (saet.udfyld && BJERGTYPER.has(navn)) {
@@ -336,6 +342,7 @@ export function lavTerraen(ctx) {
     }
     stat.antal[navn] = pkt.length;
   }
+  trin('terræn: blækbudget');
   // ---------- Blækbudget: tynd jævnt ud i felter, der er for sorte (laveste prioritet først) ----------
   const pr = new Map();
   for (const p of placeret) { if (p.fast) continue; budget[p.bi] += p.ink; (pr.get(p.bi) ?? pr.set(p.bi, []).get(p.bi)).push(p); }
@@ -353,6 +360,7 @@ export function lavTerraen(ctx) {
   let maksAndel = 0; for (const b of budget) maksAndel = Math.max(maksAndel, b / (bf * bf));
   stat.blaek_maks_andel = Math.round(maksAndel * 100) / 100;
 
+  trin('terræn: tegning');
   // ---------- 6. Tegning: bagfra og frem efter fodens y ----------
   placeret.sort((a, b) => a.y - b.y);
   const brugte = [...new Set(placeret.map(p => p.sym))];

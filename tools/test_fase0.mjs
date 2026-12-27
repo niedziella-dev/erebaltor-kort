@@ -71,7 +71,7 @@ console.log('\n2. Fejl under tegningen');
   const t = await pg.evaluate(() => ({ tegner: !document.getElementById('tegner').hidden, knap: !document.getElementById('kopierFejl').hidden,
     status: document.getElementById('status').textContent, har: !!document.querySelector('#flade svg') }));
   tjek('fejlen står i statuslinjen', /Fejl under tegningen/.test(t.status) && /symbolsættet kunne ikke hentes/.test(t.status), t.status);
-  tjek('"Tegner …" er skjult, og "Kopiér fejl" vises', !t.tegner && t.knap);
+  tjek('"Tegner …" er skjult, og "Kopiér fejlrapport" vises', !t.tegner && t.knap);
   tjek('det forrige kort står stadig', t.har && (await pg.evaluate(() => window.kortResultat.svg)) === foer);
   await pg.evaluate(() => document.querySelector('#symbolsaet [data-v="janssonius"]').click());   // billedkort i "Flere muligheder"
   await pg.waitForFunction(() => !document.body.classList.contains('harFejl') && document.getElementById('tegner').hidden && /tegnet på/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
@@ -110,31 +110,64 @@ for (const [navn, s] of [['ny', NY], ['tidligere', GL]]) {
 console.log('     ', JSON.stringify(tider));
 tjek('kun det sidste valg tegnes færdigt (1 tegning)', tider.ny.tegninger === 1 && tider.ny.stat.join() === 'klassiskfantasy,B', JSON.stringify(tider.ny));
 
+/** De første <antal> arbejdere går i en uendelig løkke, når de skal tegne. */
+async function haengendeArbejder(pg, antal) {
+  let nr = 0;
+  await pg.route('**/arbejder.js', async r => {
+    let t = await (await r.fetch()).text();
+    const foer = "      trin('begyndt');";
+    if (!t.includes(foer)) throw new Error('arbejder.js er ændret: ret testen');
+    if (nr++ < antal) t = t.replace(foer, foer + " trin('testløkke'); while (true);");
+    await r.fulfill({ body: t, contentType: 'text/javascript' });
+  });
+}
 // 5. Vagt: en arbejder, der ikke svarer inden for tiden, stoppes, og fejlen vises
 console.log('\n5. Vagt mod arbejder, der ikke svarer');
 {
   const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
+  await haengendeArbejder(pg, Infinity);   // fra 1.11 måler vagten tiden siden seneste livstegn, så arbejderen skal faktisk hænge
   await pg.goto(url(NY, 'x0=1500&y0=1500&x1=3500&y1=3000&arbejdervagt=500'));
   await pg.waitForFunction(() => document.body.classList.contains('harFejl'), null, { timeout: 60000 });
   const st = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, tegner: !document.getElementById('tegner').hidden }));
   tjek('"svarede ikke" vises, og "Tegner …" er skjult', /svarede ikke inden for/.test(st.s) && !st.tegner, st.s);
   const fejltekst = await pg.evaluate(() => { let t = ''; navigator.clipboard.writeText = x => (t = x, Promise.resolve()); document.getElementById('kopierFejl').click(); return new Promise(r => setTimeout(() => r(t), 200)); });
-  tjek('vagten prøvede igen én gang, og fejlteksten siger hvorfor', /også forsøget før/.test(fejltekst) && /i baggrunden/.test(fejltekst) && /på pause/.test(fejltekst), fejltekst.split('\n')[0]);
+  tjek('vagten prøvede igen én gang, og fejlteksten siger hvorfor', /prøvet 2 gange/.test(fejltekst) && /i baggrunden/.test(fejltekst) && /på pause/.test(fejltekst), fejltekst.split('\n')[0]);
+  await pg.close();
+}
+// 5a. Stop (kortside 1.11): en arbejder i en uendelig løkke genstartes, kortet lykkes i andet forsøg, og fejlrapporten er komplet
+{
+  const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
+  await haengendeArbejder(pg, 1);
+  const t0 = Date.now();
+  await pg.goto(url(NY, 'land=zorakin&farve=ereb'));
+  await pg.waitForFunction(() => window.kortResultat && document.getElementById('tegner').hidden && kortside.stop()[0]?.udfald, null, { timeout: 40000 });
+  const u = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, stop: kortside.stop(), knap: !document.getElementById('kopierFejl').hidden, tekst: kortside.fejlrapport(), roed: document.body.classList.contains('harFejl') }));
+  const x = u.stop[0];
+  tjek('arbejder i en løkke: kortet tegnes i andet forsøg', /genstartet 1 gang \(stoppet i: testløkke\)/.test(u.s) && !u.roed, `${Date.now() - t0} ms: ${u.s}`);
+  tjek('fejlrapporten har trin, forløb, ping, kort, browser, grafikkort og udfald', u.stop.length === 1 && x.trin === 'testløkke' && x.forloeb.length === 2 && /^nej/.test(x.svarer_paa_ping)
+    && x.kort.valg.froe === 1 && !!x.kort.atlas && !!x.browser.ua && !!x.browser.grafikkort && /lykkedes i forsøg 2/.test(x.udfald), JSON.stringify({ ping: x.svarer_paa_ping, udfald: x.udfald }));
+  tjek('"Kopiér fejlrapport" vises og indeholder stoppet', u.knap && u.tekst.includes('testløkke'));
+  await pg.close();
+}
+{
+  const pg = await side(NY, 'land=zorakin');
+  tjek('uden stop: ingen fejlrapport og ingen knap', await pg.evaluate(() => kortside.stop().length === 0 && document.getElementById('kopierFejl').hidden && !/genstartet/.test(document.getElementById('status').textContent)));
   await pg.close();
 }
 // 5b. Tid i baggrunden og tid, hvor siden står stille, tæller ikke med i vagten
-for (const [navn, foer] of [
-  ['fanen i baggrunden', () => Object.defineProperty(document, 'hidden', { get: () => true })],
-  ['siden står stille i 6 s', () => { let en = false; new MutationObserver(() => { const t = document.getElementById('tegner');
+// (1 ms: ethvert ur-tik uden livstegn ville give et stop, hvis tiden i baggrunden talte med; 2 s: kortere end pausen på 6 s)
+for (const [navn, vagt, foer] of [
+  ['fanen i baggrunden', 1, () => Object.defineProperty(document, 'hidden', { get: () => true })],
+  ['siden står stille i 6 s', 2000, () => { let en = false; new MutationObserver(() => { const t = document.getElementById('tegner');
     if (!en && t && !t.hidden && window.kortResultat === undefined) { en = true; setTimeout(() => { const s = Date.now(); while (Date.now() - s < 6000); }, 200); } })
     .observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); }],
 ]) {
   const pg = await b.newPage({ viewport: { width: 1900, height: 1250 } });
   await pg.addInitScript(foer);
-  await pg.goto(url(NY, 'x0=1500&y0=1500&x1=3500&y1=3000&arbejdervagt=500'));
+  await pg.goto(url(NY, 'x0=1500&y0=1500&x1=3500&y1=3000&arbejdervagt=' + vagt));
   await pg.waitForFunction(() => window.kortResultat || document.body.classList.contains('harFejl'), null, { timeout: 120000, polling: 100 });
   const st = await pg.evaluate(() => ({ s: document.getElementById('status').textContent, fejl: document.body.classList.contains('harFejl') }));
-  tjek(`${navn}: kortet tegnes uden vagtfejl`, !st.fejl && /tegnet på/.test(st.s), st.s);
+  tjek(`${navn}: kortet tegnes uden vagtfejl`, !st.fejl && /tegnet på/.test(st.s) && !/genstartet/.test(st.s), st.s);
   await pg.close();
 }
 

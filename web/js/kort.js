@@ -52,7 +52,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), steppeFaktor?, kratFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
-export function lavKort(atlas, symboler, opt, maal) {
+export function lavKort(atlas, symboler, opt, maal, trin = () => {}) {   // trin(navn): livstegn før hvert trin (arbejder.js)
   const t0 = performance.now();
   atlas = byerNu(atlas);
   const m = opt.margen ?? 10;
@@ -100,6 +100,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const stat = { papir: papirKode, skala_mm_pr_px: s, udsnit: U, felt, symbolsaet: saetKode ?? 'janssonius', farve: pal ? opt.farve : null };
 
   // ---------- Kyst ----------
+  trin('kyst');
   const ringe = atlas.kyst.ringe.filter(r => r.til == null);   // kun kystringe, der gælder nu (nedlagte øer ville blive huller)
   const ringById = new Map(ringe.map(r => [r.id, r]));
   const dybde = r => { let d = 0, q = r; while (q.foraelder != null && ringById.has(q.foraelder)) { d++; q = ringById.get(q.foraelder); } return d; };
@@ -162,6 +163,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const ruterPlads = lag.push('') - 1;   // sejlruter (udfyldes efter byerne)
 
   // ---------- Floder ----------
+  trin('floder');
   const kystGitter = new PunktGitter(10);
   for (const v of synlige) for (const p of v.raa) if (p[0] > K.x0 - 50 && p[0] < K.x1 + 50 && p[1] > K.y0 - 50 && p[1] < K.y1 + 50) kystGitter.add(p, -1);
   const floder = (T.geografisk?.floder ?? []).filter(f => f.punkter?.length > 1 && overlapper(bbox(f.punkter), K));
@@ -195,6 +197,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const floderPlads = lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${flodStier.join('')}"/></g>`) - 1;
 
   // ---------- Grænser ----------
+  trin('grænser');
   const gr = { 1: [], 2: [] };
   for (const l of T.politisk?.linjer ?? []) {
     if (l.til != null) continue; // nedlagte grænser
@@ -221,6 +224,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   lag.push(`</g>`);
 
   // ---------- Byer ----------
+  trin('byer');
   const S = saet.aabentFlader ? { ...symboler.symboler, ...TEGNEDE_SYMBOLER } : symboler.symboler;
   const alleTowns = Object.keys(S).filter(k => k.startsWith('Town '));
   const optaget = [];   // {x0,y0,x1,y1, type}
@@ -312,6 +316,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
 
   // ---------- Sejlruter ----------
+  trin('sejlruter');
   const ruteBokse = [];   // små bokse langs ruterne: titlen undgår dem, bynavne må gerne ligge over (glorie)
   if (opt.sejlruter !== false) {
     const sOpt = opt.sejlruter ?? {};
@@ -327,6 +332,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
 
   // ---------- Kompasrose og målestok (trin 05) ----------
+  trin('kompasrose');
   let kompasSvg = '';
   if (opt.kompas !== false) {
     const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font }, rose: saet.kompas });
@@ -334,6 +340,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
 
   // ---------- Navne ----------
+  trin('bynavne');
   const ramme = { x0: felt.x0 + 1, y0: felt.y0 + 1, x1: felt.x1 - 1, y1: felt.y1 - 1 };
   const inde = bx => bx.x0 >= ramme.x0 && bx.x1 <= ramme.x1 && bx.y0 >= ramme.y0 && bx.y1 <= ramme.y1;
   let konflikter = 0;
@@ -397,6 +404,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.navnekonflikter = konflikter;
 
   // ---------- Navne valgt på kortet (trin 10) ----------
+  trin('valgte navne');
   const ekstraNavne = [], navneStat = [];
   if (opt.navne?.length || opt.tekster?.length) {
     const kat = navneKatalog(atlas);
@@ -449,6 +457,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.navne = navneStat;
 
   // ---------- Titel og undertitel ----------
+  trin('titel');
   const titel = opt.titel ?? gaetTitel(atlas, byer);
   let titelSvg = '';
   if (titel || opt.undertitel) {
@@ -488,9 +497,10 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.titeltekst = titel;
 
   // ---------- Terræn ----------
+  trin('terræn');
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
-    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ trin, atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, steppeFaktor: opt.steppeFaktor, kratFaktor: opt.kratFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
@@ -513,13 +523,15 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
   if (terraenDefs || rasterDefs.size || friDef) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}${friDef}</defs>`;
   // ---------- Farvelag (palet) ----------
+  trin('farvelag');
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm, trin });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 
   // ---------- Ramme og kolofon ----------
+  trin('ramme');
   const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? [saet.kredit, saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)'].filter(Boolean).map(esc).join(' · ') : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>

@@ -56,19 +56,21 @@ function husk(navn, k, lav) { const g = GEMT.get(navn); if (g && g.k === k) retu
 
 export function farveLag(pal, c) {
   if (!kanRastere()) return { svg: '', stat: null };
+  const trin = c.trin ?? (() => {});
   const k = c.pxPrMm ?? FARVELAG.pxPrMm, { felt } = c;
   const W = Math.round((felt.x1 - felt.x0) * k), H = Math.round((felt.y1 - felt.y0) * k), N = W * H;
   const laerred = () => { const cv = nytLaerred(W, H); const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, -felt.x0 * k, -felt.y0 * k); return [cv, x]; };
-  const alfa = (x) => { const d = x.getImageData(0, 0, W, H).data, a = new Uint8Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + 3]; return a; };
+  const alfa = (x, navn) => { trin('farvelag: ' + navn, 'lærred'); const d = x.getImageData(0, 0, W, H).data, a = new Uint8Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + 3]; return a; };
 
   const F = husk('fast', noegle(k, W, H, felt, c.kystD, c.graenseD, FARVELAG.grBarriere), () => {
   // land og grænser
   const [, lx] = laerred(); lx.fillStyle = '#000'; lx.fill(new Path2D(c.kystD), 'evenodd');
-  const landA = alfa(lx), land = new Uint8Array(N); for (let i = 0; i < N; i++) land[i] = landA[i] > 127;
+  const landA = alfa(lx, 'læser land'), land = new Uint8Array(N); for (let i = 0; i < N; i++) land[i] = landA[i] > 127;
   const [, bx] = laerred(); bx.strokeStyle = '#000'; bx.lineWidth = FARVELAG.grBarriere; bx.lineCap = 'round'; bx.lineJoin = 'round';
   if (c.graenseD) bx.stroke(new Path2D(c.graenseD));
-  const bar = alfa(bx);
+  const bar = alfa(bx, 'læser grænser');
 
+  trin('farvelag: finder regioner');
   // regioner: sammenhængende land mellem grænserne (4-naboskab)
   const lab = new Int32Array(N); let n = 0; const areal = [0], stak = new Int32Array(N);
   for (let i = 0; i < N; i++) {
@@ -94,6 +96,7 @@ export function farveLag(pal, c) {
   }
   for (let i = 0; i < N; i++) { if (!lab[i]) continue; const x = i % W; if (x < W - 1 && lab[i + 1]) par(lab[i], lab[i + 1]); if (i + W < N && lab[i + W]) par(lab[i], lab[i + W]); }
 
+  trin('farvelag: afstande');
   // afstande: i land til regionens kant (grænse/kyst), i havet til kysten
   const kant = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -106,6 +109,7 @@ export function farveLag(pal, c) {
   });
   const { land, lab, n, areal, naboer, dLand, dHav } = F;
 
+  trin('farvelag: regioner');
   // enhed pr. region (frø, ellers byernes land), farve pr. enhed (naboer forskellige)
   const labAt = p => { const x = Math.floor((p[0] - felt.x0) * k), y = Math.floor((p[1] - felt.y0) * k); return x >= 0 && y >= 0 && x < W && y < H ? lab[y * W + x] : 0; };
   const enhed = new Array(n + 1).fill(null);
@@ -125,6 +129,7 @@ export function farveLag(pal, c) {
   }
   const regT = pal.regioner.map(gennem);
 
+  trin('farvelag: terrænflader');
   // terrænflader (bløde)
   const terr = husk('terr', noegle(k, W, H, felt, pal.terraen, pal.blur, c.terraenD), () => {
   const terr = [];
@@ -132,11 +137,12 @@ export function farveLag(pal, c) {
     if (!c.terraenD[type]) continue;
     const [cv] = laerred(); const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fill(new Path2D(c.terraenD[type]));
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.drawImage(cv, 0, 0);
-    terr.push({ a: alfa(bl), t: gennem(farve), styrke, type });
+    terr.push({ a: alfa(bl, 'læser terrænflade ' + type), t: gennem(farve), styrke, type });
   }
   return terr;
   });
 
+  trin('farvelag: åbent land');
   // åbent land fra terrænets masker (0,5 mm-gitter), blødt skaleret op
   const aaben = [];
   for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
@@ -149,22 +155,23 @@ export function farveLag(pal, c) {
     mc.putImageData(id, 0, 0);
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.imageSmoothingEnabled = true;
     bl.drawImage(m, 0, 0, g.nx * g.c * k, g.ny * g.c * k);
-    aaben.push({ a: alfa(bl), t: gennem(farve), styrke });
+    aaben.push({ a: alfa(bl, 'læser åbent land ' + type), t: gennem(farve), styrke });
   }
   // nåleskov: andelen af nåletræer omkring hvert punkt blander skovfarven mellem løv- og nåleskov
   let naal = null;
   if (pal.naaleskov && c.traer?.length) {
     const prik = (hvilke) => { const [, x] = laerred(); x.fillStyle = '#000'; for (const t of hvilke) { x.beginPath(); x.arc(t.p[0], t.p[1], 1.2, 0, 2 * Math.PI); x.fill(); }
-      const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${3 * k}px)`; bl.drawImage(x.canvas, 0, 0); return alfa(bl); };
+      const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${3 * k}px)`; bl.drawImage(x.canvas, 0, 0); return alfa(bl, 'læser nåleskov'); };
     const an = prik(c.traer.filter(t => t.naal)), al = prik(c.traer.filter(t => !t.naal));
     naal = new Float32Array(N); for (let i = 0; i < N; i++) naal[i] = an[i] + al[i] ? an[i] / (an[i] + al[i]) : 0;
   }
   const naalT = pal.naaleskov ? gennem(pal.naaleskov) : null;
   // søer
   let soe = null;
-  if (c.soeD) { const [, sx] = laerred(); sx.fillStyle = '#000'; sx.fill(new Path2D(c.soeD), 'evenodd'); soe = alfa(sx); }
+  if (c.soeD) { const [, sx] = laerred(); sx.fillStyle = '#000'; sx.fill(new Path2D(c.soeD), 'evenodd'); soe = alfa(sx, 'læser søer'); }
   const soeT = pal.soe ? gennem(pal.soe) : null;
 
+  trin('farvelag: vandlinjer');
   // vandlinjer langs kysten (ringe) i rasteret, så havets farve ikke dækker dem
   const [, rx] = laerred(); rx.lineJoin = 'round'; const kystSti = new Path2D(c.kystD);
   for (let i = c.boelger.length - 1; i >= 0; i--) {
@@ -174,8 +181,9 @@ export function farveLag(pal, c) {
   }
   // navne uden glorie: vandlinjerne afbrydes under teksten
   if (c.fri) { rx.globalCompositeOperation = 'destination-out'; rx.fillStyle = '#000'; for (const pg of c.fri) { rx.beginPath(); pg.forEach(([x, y], i) => (i ? rx.lineTo(x, y) : rx.moveTo(x, y))); rx.closePath(); rx.fill(); } }
-  const ring = alfa(rx), ringT = gennem([pal.boelge ?? FARVELAG.boelge, pal.papir]);
+  const ring = alfa(rx, 'læser vandlinjer'), ringT = gennem([pal.boelge ?? FARVELAG.boelge, pal.papir]);
 
+  trin('farvelag: sammensætning');
   // sammensætning
   const daek = pal.type === 'daek', p = rgb(pal.papir), R = pal.region, hv = pal.hav;
   const havT = hv ? gennem(hv.farve) : null;
@@ -200,6 +208,7 @@ export function farveLag(pal, c) {
     }
     o[i * 4] = p[0] * T[0]; o[i * 4 + 1] = p[1] * T[1]; o[i * 4 + 2] = p[2] * T[2]; o[i * 4 + 3] = 255;
   }
+  trin('farvelag: skriver billedet', 'lærred');
   const uc = nytLaerred(W, H); uc.getContext('2d').putImageData(ud, 0, 0);
   const f2 = v => Math.round(v * 100) / 100;
   return {

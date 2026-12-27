@@ -225,34 +225,91 @@ function kortValg() {
 const SKRIFTPROEVER = [['Kobberhavet Zorakin', 'IM Fell English', false, 4.2], ['Kobberhavet Zorakin', 'IM Fell English', true, 3.6], ['KOBBERHAVET Zorakin', 'IM Fell English SC', false, 3]];
 let arbejder = Promise.resolve(null), naesteId = 0, arbejderW = null;
 const venter = new Map();
-// Vagt: svarer arbejderen ikke inden for denne tid, stoppes den og startes forfra (&arbejdervagt=ms til test).
-const ARBEJDER_VAGT_MS = num('arbejdervagt', 60000);
+// Vagt: arbejderen sender et livstegn før hvert trin. Er der stille længere end grænsen, stoppes den, og tegningen prøves igen.
+// Længste trin målt 27.12.2026: 1,1 s (hele verden, fire symbolsæt, også gem i fuld opløsning); første grænse er ca. 3 gange det.
+// Grænsen vokser for hvert forsøg, så en langsom computer også får sit kort. (&arbejdervagt=ms: to forsøg med den grænse, til test.)
+const VAGT_MS = q.has('arbejdervagt') ? [num('arbejdervagt', 3300), num('arbejdervagt', 3300)] : [3300, 10000, 60000];
 /** Stopper arbejderen og starter en ny. Ventende tegninger afvises med grunden (afbrudt = et nyere valg tog over). */
 function genstartArbejder(grund, afbrudt, vagt = false) {
   arbejderW?.terminate(); arbejderW = null;
-  for (const v of venter.values()) v.nej(Object.assign(new Error(grund), { afbrudt, vagt }));
+  historie.genstarter++;
+  if (afbrudt) { historie.afbrydelser++; historie.sidsteAfbrydelse = performance.now(); }
+  for (const v of venter.values()) v.nej(Object.assign(new Error(grund), { afbrudt, vagt, trin: sidsteTrin }));
   venter.clear();
   arbejder = startArbejder();
 }
 /**
- * Vagtens ur tæller kun tid, hvor fanen er synlig og siden faktisk kører. Ligger fanen i baggrunden, eller har
- * browseren sat siden på pause (fx et dækket vindue eller energisparer), tæller den tid ikke med, for så står
- * arbejderen måske også stille. Kalder ved(info), når ms synlig køretid er gået.
+ * Vagtens ur måler tiden siden arbejderens seneste livstegn (sidsteLiv), men kun tid, hvor fanen er synlig og siden faktisk
+ * kører. Ligger fanen i baggrunden, eller har browseren sat siden på pause (fx et dækket vindue eller energisparer), tæller den
+ * tid ikke med, for så står arbejderen måske også stille. Kalder ved(info), når der har været stille i ms.
  */
+let sidsteLiv = 0, sidsteTrin = '';
+// Til fejlrapporten: forløbet i den igangværende tegning [ms siden siden åbnede, trin, slags] og lidt om sidens historie.
+let forloeb = [], pingTid = null, pongTid = null;
+const historie = { tegninger: 0, genstarter: 0, afbrydelser: 0, sidsteAfbrydelse: null, sidsteSynlighed: null, stop: 0 };
+document.addEventListener('visibilitychange', () => { historie.sidsteSynlighed = performance.now(); });
+function livstegn(d) {
+  if (d.art === 'pong') { pongTid = performance.now(); return; }
+  sidsteLiv++; pingTid = pongTid = null;
+  if (d.art === 'trin') { sidsteTrin = d.trin; if (forloeb.length < 400) forloeb.push([d.t - performance.timeOrigin, d.trin, d.slags]); }
+}
 function startVagt(ms, ved) {
   const start = performance.now();
-  let talt = 0, skjult = 0, pause = 0, sidst = start;
+  let stille = 0, skjult = 0, pause = 0, sidst = start, set = sidsteLiv;
   const ur = setInterval(() => {
     const nu = performance.now(), d = nu - sidst; sidst = nu;
     if (document.hidden) skjult += d;
-    else if (d > 5000) pause += d;          // siden har stået stille (sat på pause af browseren)
-    else talt += d;
-    if (talt >= ms) {
+    else if (d > 1000) pause += d;          // siden har stået stille (sat på pause af browseren)
+    else stille += d;
+    if (set !== sidsteLiv) { set = sidsteLiv; stille = 0; }
+    // halvvejs: svarer arbejderen på et ping, er den ikke optaget af en løkke eller blokeret (kun til fejlrapporten)
+    if (stille >= ms / 2 && pingTid === null) { pingTid = nu; arbejderW?.postMessage({ art: 'ping' }); }
+    if (stille >= ms) {
       clearInterval(ur);
       ved(`ventet ${Math.round((nu - start) / 1000)} s i alt, heraf ${Math.round(skjult / 1000)} s i baggrunden og ${Math.round(pause / 1000)} s på pause`);
     }
-  }, 1000);
+  }, 200);
   return { stop: () => clearInterval(ur) };
+}
+// ---------------- fejlrapporten ----------------
+// Ved et stop gemmes en rapport i browseren (de seneste 20). Ved en almindelig tegning sker der intet her ud over livstegnene.
+// Ses med kortside.stop() i konsollen og kopieres med knappen „Kopiér fejlrapport“. Intet sendes nogen steder hen.
+const STOP = 'erebaltor-kort:stop';
+const laesStop = () => { try { return JSON.parse(localStorage.getItem(STOP) ?? '[]'); } catch { return []; } };
+const skrivStop = l => { try { localStorage.setItem(STOP, JSON.stringify(l.slice(-20))); } catch { /* privat tilstand eller fuldt lager */ } };
+const siden = t => (t === null ? null : Math.round(performance.now() - t));
+function lavRapport(e, forsoeg, graense, startet, valg, gemmes) {
+  const m = performance.memory, sidste = forloeb.at(-1);
+  return {
+    id: `${Date.now()}-${forsoeg}`, tid: new Date().toISOString(), trin: e.trin, slags: sidste?.[2] ?? null, forsoeg, graense_ms: graense, grund: e.message,
+    // ja: arbejderens beskedkø kører, så den venter på noget; nej: den er optaget af en løkke eller blokeret
+    svarer_paa_ping: pingTid === null ? 'ikke spurgt' : pongTid !== null ? `ja, efter ${Math.round(pongTid - pingTid)} ms` : `nej, ventet ${siden(pingTid)} ms`,
+    tegnede: gemmes ? 'gem i fuld opløsning' : 'skærm',
+    forloeb: forloeb.map(([t, navn, slags]) => [Math.round(t - startet), navn, slags]), stoppet_efter_ms: siden(startet),
+    side: { aaben_s: Math.round(performance.now() / 1000), tegninger: historie.tegninger, genstarter_foer: historie.genstarter - 1, afbrydelser: historie.afbrydelser,
+      ms_siden_afbrydelse: siden(historie.sidsteAfbrydelse), synlig: !document.hidden, ms_siden_synlighed_skiftede: siden(historie.sidsteSynlighed) },
+    kort: { adresse: adresse(), atlas: atlas.meta?.version ?? null, lande_kanon: atlas.kanon?.meta?.version ?? null, valg },
+    browser: { ua: navigator.userAgent, kerner: navigator.hardwareConcurrency, hukommelse_gb: navigator.deviceMemory ?? null, skaerm_dpr: devicePixelRatio,
+      side_mb: m ? Math.round(m.usedJSHeapSize / 1e6) : null, side_maks_mb: m ? Math.round(m.jsHeapSizeLimit / 1e6) : null },
+    udfald: null,
+  };
+}
+/** Grafikkort og nøjagtig browserversion slås først op efter et stop, og først når tegningen er afsluttet. */
+let maskine = null;
+async function laesMaskine() {
+  if (maskine) return maskine;
+  const ud = { grafikkort: null, version: null };
+  try {
+    const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info');
+    ud.grafikkort = g ? g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'ingen webgl';
+    g?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch (e) { ud.grafikkort = 'fejl: ' + e.message; }
+  try { const v = await navigator.userAgentData?.getHighEntropyValues(['fullVersionList', 'platformVersion']); if (v) ud.version = { browser: v.fullVersionList, platform: v.platform, platformversion: v.platformVersion }; } catch { /* findes ikke i alle browsere */ }
+  return (maskine = ud);
+}
+async function afslutRapporter(ider, udfald) {
+  const m = await laesMaskine();
+  skrivStop(laesStop().map(r => (ider.includes(r.id) ? { ...r, udfald, browser: { ...r.browser, ...m } } : r)));
 }
 /** Afbryder en igangværende tegning i arbejderen (ikke en gemning), så det nyeste valg tegnes med det samme. */
 function afbrydTegning() {
@@ -272,7 +329,7 @@ function startArbejder() {
       if (!d.ok) return opgiv(d.grund);
       clearTimeout(ur);
       arbejderW = w;
-      w.onmessage = ev => { const v = venter.get(ev.data.id); if (!v) return; venter.delete(ev.data.id); ev.data.art === 'kort' ? v.ok(ev.data) : v.nej(new Error(ev.data.fejl)); };
+      w.onmessage = ev => { livstegn(ev.data); if (ev.data.art === 'trin' || ev.data.art === 'pong') return; const v = venter.get(ev.data.id); if (!v) return; venter.delete(ev.data.id); ev.data.art === 'kort' ? v.ok(ev.data) : v.nej(new Error(ev.data.fejl)); };
       // går arbejderen ned under en tegning, tegner siden selv fremover
       w.onerror = ev => { ev.preventDefault?.(); console.warn('Arbejderen stoppede:', ev.message); arbejder = Promise.resolve(null); w.terminate(); arbejderW = null;
         for (const v of venter.values()) v.nej(Object.assign(new Error('arbejderen stoppede'), { igen: true })); venter.clear(); };
@@ -281,14 +338,39 @@ function startArbejder() {
     w.postMessage({ art: 'start', atlas, symboler: grundSymboler, proever: SKRIFTPROEVER.map(([t, f, k, mm]) => [t, f, k, mm, maal(t, f, k, mm)]) });
   });
 }
+/** Regner kortet ud. Giver vagten op, prøves der igen med en ny arbejder og en længere grænse, før fejlen vises. */
 async function udregn(valg, afbrydelig = false) {
+  const stop = [], ider = [], t0 = performance.now();
+  const slut = udfald => { if (ider.length) afslutRapporter(ider, udfald); };
+  for (let n = 0; ; n++) {
+    const startet = performance.now();
+    try {
+      const r = await udregnEn(valg, afbrydelig, VAGT_MS[n]);
+      slut(`samme kort lykkedes i forsøg ${n + 1} på ${siden(startet)} ms`);
+      return { ...r, stop };
+    } catch (e) {
+      if (!e.vagt) { slut(e.afbrudt ? 'afbrudt af et nyere valg, før kortet blev færdigt' : 'fejl: ' + e.message); throw e; }
+      const rapport = lavRapport(e, n + 1, VAGT_MS[n], startet, valg, !afbrydelig);
+      skrivStop([...laesStop(), rapport]); ider.push(rapport.id); stop.push(e.trin); historie.stop++;
+      if (n + 1 >= VAGT_MS.length) {
+        e.message += ` · prøvet ${stop.length} gange (stoppet i: ${stop.join(', ')})`;
+        slut(`mislykkedes efter ${stop.length} forsøg og ${siden(t0)} ms`); throw e;
+      }
+      console.warn('Vagten genstartede arbejderen, prøver igen:', e.message);
+      status('Tegningen svarede ikke, prøver igen …');
+    }
+  }
+}
+async function udregnEn(valg, afbrydelig, vagtMs) {
   const w = await arbejder;
   if (w) {
     const fil = SYMBOLSAET[valg.saet]?.fil;
     try {
       const d = await new Promise((ok, nej) => {
         const id = ++naesteId;
-        const vagt = startVagt(ARBEJDER_VAGT_MS, info => { if (venter.has(id)) genstartArbejder(`tegningen svarede ikke inden for ${Math.round(ARBEJDER_VAGT_MS / 1000)} s (${info})`, false, true); });
+        if (!venter.size) { sidsteTrin = 'ikke begyndt'; forloeb = []; pingTid = pongTid = null; }
+        historie.tegninger++;
+        const vagt = startVagt(vagtMs, info => { if (venter.has(id)) genstartArbejder(`tegningen svarede ikke inden for ${String(Math.round(vagtMs / 100) / 10).replace('.', ',')} s i trinnet „${sidsteTrin}“ (${info})`, false, true); });
         venter.set(id, { ok: x => { vagt.stop(); ok(x); }, nej: e => { vagt.stop(); nej(e); }, afbrydelig });
         w.postMessage({ art: 'tegn', id, valg, saetUrl: fil ? new URL(fil, location.href).href : null });
       });
@@ -331,7 +413,9 @@ function visFejl(e) {
   status('Fejl under tegningen: ' + tekst.split('\n')[0] + ' · det forrige kort står stadig');
   $('kopierFejl').hidden = false;
 }
-function ryd() { document.body.classList.remove('harFejl'); $('kopierFejl').hidden = true; }
+/** Knappen bliver stående, hvis der har været et stop, siden siden blev åbnet, også når kortet lykkedes i andet forsøg. */
+function ryd() { document.body.classList.remove('harFejl'); sidsteFejl = ''; $('kopierFejl').hidden = !historie.stop; }
+const fejlrapport = () => [sidsteFejl, ...(laesStop().length ? ['Stop i arbejderen (nyeste sidst):', JSON.stringify(laesStop().slice(-5), null, 1)] : [])].filter(Boolean).join('\n\n');
 async function tegnEn() {
   $('tegner').hidden = false;
   try { await tegnEnIndre(); }
@@ -341,16 +425,7 @@ async function tegnEnIndre() {
   await naesteBillede();
   const t1 = performance.now();
   const valg = { ...kortValg(), farvePxPrMm: FARVELAG.skaermPxPrMm };
-  let r;
-  // Gav vagten op, prøves én gang til med en ny arbejder, før fejlen vises.
-  try { r = await udregn(valg, true); }
-  catch (e) {
-    if (!e.vagt) throw e;
-    console.warn('Vagten genstartede arbejderen, prøver igen:', e.message);
-    status('Tegningen svarede ikke, prøver igen …');
-    try { r = await udregn(valg, true); }
-    catch (e2) { if (e2.vagt) e2.message += ` · også forsøget før: ${e.message}`; throw e2; }
-  }
+  const r = await udregn(valg, true);
   const t2 = performance.now();
   const flade = $('flade');
   flade.innerHTML = r.svg;
@@ -372,7 +447,8 @@ async function tegnEnIndre() {
   const ikke = r.stat.navne?.filter(n => n.ikkePlaceret).length;
   status(`${r.stat.byer} byer · ${r.stat.floder} floder · ${PAPIR[r.papir].navn} · tegnet på ${tid.generer_ms} ms` +
     (r.stat.navnekonflikter ? ` · ${r.stat.navnekonflikter} bynavne uden fri plads` : '') + (ikke ? ` · ${ikke} navne fandt ingen plads` : '') +
-    ` · atlas ${atlas.meta?.version ?? '?'}${atlas.kanon ? ', lande-kanon ' + (atlas.kanon.meta?.version ?? '?') : ''}`);
+    ` · atlas ${atlas.meta?.version ?? '?'}${atlas.kanon ? ', lande-kanon ' + (atlas.kanon.meta?.version ?? '?') : ''}` +
+    (r.stop.length ? ` · genstartet ${r.stop.length} gang${r.stop.length > 1 ? 'e' : ''} (stoppet i: ${r.stop.join(', ')})` : ''));
 }
 
 function tilpasVisning() {
@@ -447,9 +523,10 @@ function knapper() {
   for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
   for (const b of document.querySelectorAll('#panel .luk')) b.addEventListener('click', () => visPanel(null));
   $('kopierFejl').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(sidsteFejl); $('kopierFejl').textContent = '✓ Kopieret'; }
-    catch { prompt('Kopiér fejlen:', sidsteFejl); }
-    setTimeout(() => ($('kopierFejl').textContent = 'Kopiér fejl'), 1800);
+    const tekst = fejlrapport();
+    try { await navigator.clipboard.writeText(tekst); $('kopierFejl').textContent = '✓ Kopieret'; }
+    catch { prompt('Kopiér fejlrapporten:', tekst); }
+    setTimeout(() => ($('kopierFejl').textContent = 'Kopiér fejlrapport'), 1800);
   });
   $('kopier').addEventListener('click', async () => {
     const url = new URL(adresse(), location.href).href;
@@ -731,7 +808,7 @@ async function svgTilGem() {
   const r = await udregn({ ...res.valg, farvePxPrMm: FARVELAG.pxPrMm });
   return (res.fuldSvg = r.svg);
 }
-window.kortside = { svgTilGem: () => svgTilGem() };   // til test
+window.kortside = { svgTilGem: () => svgTilGem(), stop: laesStop, fejlrapport };   // til test og fejlsøgning (stop: de seneste stop i arbejderen)
 async function gem(art) {
   if (!res) return;
   const papir = PAPIR[res.papir];
