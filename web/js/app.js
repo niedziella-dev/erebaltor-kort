@@ -8,7 +8,7 @@
 //   Papir:   &papir=auto|A3L|A3S         Stil: &stil=let|taet (gammelt: taethed)
 //   Symbolsæt: &saet=klassiskfantasy|wuggy|2mt-sh|2mt (standard: Janssonius)   Farver: &farve=A|B|C|ereb|2mt (standard: ingen)
 //   Byer:    &byer=2-4 eller 1,3,4      Frø: &froe=7 (sættes af "Ny opstilling"; ikke i panelet)
-//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &vildmarktaethed=1.2 &opdyrket=0.7 &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
+//   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &vildmarktaethed=1.2 &opdyrket=0.7 &markform=terraen|bygder|lapper|cirkel &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 //   Avanceret: &skovkerne=lidt|mellem|meget &bjergkerne=… &bakkekerne=… (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
@@ -22,7 +22,7 @@ import { lavKort, PAPIR } from './kort.js';
 import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
 import { navneIUdsnit, navneKatalog, omraader, GRID } from './navne.js';
-import { TAETHED, KERNETRIN, AABENT, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
+import { TAETHED, KERNETRIN, AABENT, MARKFORM, SYMBOLSAET, FARVEPALETTER, FARVELAG } from './indstillinger.js';
 
 const $ = id => document.getElementById(id);
 let q = new URLSearchParams(location.search);
@@ -54,7 +54,7 @@ async function hentAtlas() {
 }
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
-const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'vildmarktaethed', 'opdyrket', 'budget', 'skovkerne', 'bjergkerne', 'bakkekerne', 'skovbakker', 'skov'];
+const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'vildmarktaethed', 'opdyrket', 'markform', 'budget', 'skovkerne', 'bjergkerne', 'bakkekerne', 'skovbakker', 'skov'];
 
 const status = t => ($('status').textContent = t);
 const lærred = document.createElement('canvas').getContext('2d');
@@ -212,7 +212,7 @@ function kortValg() {
     kompas: q.get('kompas') === 'nej' ? false : (q.get('kompas') ?? undefined),
     sejlruter: sejl === 'nej' ? false : { ...(sejl ? { stil: sejl } : {}), beregning: { ...(q.has('afrunding') ? { afrundingMm: num('afrunding') } : {}), ...(q.has('krumning') ? { krumning: num('krumning') } : {}), ...(q.has('havne') ? { mindsteBy: num('havne') } : {}) } },
     flodBjerg: q.get('flodbjerg') ?? undefined, skovKerne: laesKerne('skovkerne')[1], bjergKerne: laesKerne('bjergkerne')[1], bakkeKerne: laesKerne('bakkekerne')[1], lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
-    markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
+    markForm: q.get('markform') ?? undefined, markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), vildmarkFaktor: num('vildmarktaethed', 1),
     navne: laesNavne(), tekster: laesTekster(),
     // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
@@ -410,6 +410,7 @@ function opdaterVaerktoej() {
   const pct = v => Math.round(v * 100) + ' %';
   for (const [id, t] of Object.entries(TAETHEDSSKYDERE)) skyd(id, t.nu() / t.std(), pct);
   skyd('opdyrket', num('opdyrket', AABENT.markSkala), v => '× ' + v.toFixed(2).replace('.', ','));
+  $('markform').value = MARKFORM.former[q.get('markform')] ? q.get('markform') : q.get('markform') === 'cirkel' ? 'cirkel' : MARKFORM.standard;
   skyd('budget', num('budget', st.blaekbudget), pct);
   $('medTerraen').checked = q.get('terraen') !== 'nej';
   $('medAabent').checked = q.get('aabent') !== 'nej';
@@ -488,6 +489,7 @@ function knapper() {
   for (const id of [...Object.keys(TAETHEDSSKYDERE), 'opdyrket', 'budget']) $(id).addEventListener('input', () => opdaterVaerktoejSkyder(id));
   for (const id of Object.keys(TAETHEDSSKYDERE)) $(id).addEventListener('change', () => aendr(() => { skrivTaethed(id, Number($(id).value)); gemEgen(); }));
   flere('opdyrket', 'opdyrket', () => AABENT.markSkala);
+  flere('markform', 'markform', () => MARKFORM.standard);
   flere('budget', 'budget', () => (TAETHED[stil()] ?? TAETHED.taet).blaekbudget);
   for (const k of KERNESKYDERE) {
     $(k).addEventListener('input', () => ($(k).nextElementSibling.textContent = KERNETEKST[$(k).value]));

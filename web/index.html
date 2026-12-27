@@ -19,6 +19,7 @@
 <link rel="modulepreload" href="js/kompas.js">
 <link rel="modulepreload" href="js/sejlruter.js">
 <link rel="modulepreload" href="js/aabentland.js">
+<link rel="modulepreload" href="js/markform.js">
 <link rel="preload" href="data/symboler.json" as="fetch" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Italic.ttf" as="font" type="font/ttf" crossorigin>
@@ -108,6 +109,8 @@
         <label class="skyder">Bakker <input type="range" id="bakketaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
         <label class="skyder" title="Åbent land uden skov, bakker, bjerge, sump og marker; symbolerne følger klimaet">Vildmark <input type="range" id="vildmarktaethed" min="0.5" max="1.5" step="0.05"><output></output></label>
         <label class="skyder">Opdyrket land <input type="range" id="opdyrket" min="0" max="1.5" step="0.05"><output></output></label>
+        <label class="valg" title="Hvordan de opdyrkede områder om byerne ser ud">Markernes form <select id="markform">
+          <option value="terraen">følger terrænet</option><option value="bygder">sammenhængende bygder</option><option value="lapper">marklapper</option></select></label>
         <label class="skyder">Blækbudget <input type="range" id="budget" min="0.08" max="0.4" step="0.01"><output></output></label>
         <h3 title="Symbolerne står tættere midt i store flader end ved kanten">Tæt kerne</h3>
         <label class="skyder trin">Skov <input type="range" id="skovkerne" min="0" max="3" step="1" value="0" list="kernetrin"><output></output></label>

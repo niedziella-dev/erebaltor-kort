@@ -57,6 +57,24 @@ export const AABENT = {
   streg: { marker: 0.05, steppe: 0.1 },  // ekstra stregtykkelse (mm), så tynde symboler matcher træer og bjerge; sump (Harrewyn) får ingen
 };
 
+// Markernes form om byerne (Søren 27.12.2026: tre former at vælge mellem, sammenhængende bygder som standard; se markform.js).
+export const MARKFORM = {
+  standard: 'bygder',
+  // areal: markernes areal i forhold til cirklen med AABENT.markRadius · stoej: hvor ujævn formen er
+  former: {
+    terraen: { areal: 1, stoej: 2.16 },
+    // naboer: markerne vokser let i en bue mod byens nærmeste byer (afstand og bredde i mil)
+    bygder: { areal: 1.25, stoej: 1.84, naboer: { antal: 2, afstand: 11, bredde: 0.8, bue: 0.16 } },
+    // lapper: loddernes bredde og længde (mil), hvor meget ekstra land der udstykkes, og hvor spredt de yderste lodder ligger
+    lapper: { areal: 1, stoej: 1.44, lapper: { bredde: 1.35, laengde: 2.1, ekstra: 1.7, spredning: 0.7 } },
+  },
+  boelge: { stor: 0.75, lille: 1.05 },   // støjens bølgelængde × radius: byer str. 3–4 og str. 1–2
+  pris: { nem: 0.4, bakker: 1.8, udyrket: 3, vand: 6 },   // hvor trægt markerne vokser i forhold til åbent land (nem = langs floder og mod naboer)
+  flodBredde: 0.9,                       // mil på hver side af floden
+  raekkevidde: 2.6,                      // markerne når højst radius × dette tal fra byen
+  mindsteCelle: 0.35, maksCeller: 3e6,   // regnegitterets finhed (mm på papiret) og største størrelse
+};
+
 // Træsort pr. klimazone (samme fordeling som atlasets KLIMA_ZONER/SKOV_SAET).
 export const SKOV_SAET = {
   arktisk: { naale: 1 },
