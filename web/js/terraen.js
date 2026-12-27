@@ -51,7 +51,8 @@ export function lavTerraen(ctx) {
   // bakker har egen skyder (26.12.2026); uden den følger de bjergene, så gamle links tegner det samme kort
   const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
   if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
-  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['oerken', 'is', 'steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
+  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['oerken', 'steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
+  if (ctx.sneFaktor && ctx.sneFaktor !== 1) cfg.is = skaler(cfg.is, ctx.sneFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
