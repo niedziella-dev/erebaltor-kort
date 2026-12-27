@@ -8,7 +8,7 @@ symbolet rører alle fire kanter, foden nederst i midten.
 Symbolnavnet bliver "<præfiks><rolle> <nr>", fx "KF bjerg 03". Koordinater som symboler.json: højde = 1, x = 0 midte, y = 0 bund.
 
 Papirsilhuet (feltet "fyld", tegnes i papirfarve bag symbolet, så symboler foran dækker dem bagved):
-  - hoejtbjerg, bjerg, bakke, krat (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
+  - hoejtbjerg, bjerg, bakke, krat, oerken (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
   - alle andre: det ydre omrids
 Bygger på Sørens referenceværktøjer lav_json.py og fyld.py (D:\\DoD\\test\\kortsymboler_01_v1_04\\).
 Kræver: opencv-python-headless, cairosvg, numpy.
@@ -16,7 +16,7 @@ Kræver: opencv-python-headless, cairosvg, numpy.
 import sys, os, re, json, glob
 import numpy as np, cv2, cairosvg
 
-UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat'}
+UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat', 'oerken'}
 PX = 400   # rasterhøjde til blæk og silhuet
 
 

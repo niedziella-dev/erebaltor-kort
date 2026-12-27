@@ -180,7 +180,7 @@ export function farveLag(pal, c) {
   const daek = pal.type === 'daek', p = rgb(pal.papir), R = pal.region, hv = pal.hav;
   const havT = hv ? gennem(hv.farve) : null;
   const ud = new ImageData(W, H), o = ud.data;
-  const T = [1, 1, 1];
+  const T = [1, 1, 1], jungle = terr.find(t => t.type === 'jungle'), fjeld = terr.filter(t => t.type === 'bjerge' || t.type === 'hoejfjeld');
   const laeg = (a, t) => { if (a <= 0) return; if (a > 1) a = 1; for (let j = 0; j < 3; j++) T[j] = daek ? T[j] * (1 - a) + t[j] * a : T[j] * (1 - a * (1 - t[j])); };
   for (let i = 0; i < N; i++) {
     T[0] = T[1] = T[2] = 1;
@@ -192,7 +192,10 @@ export function farveLag(pal, c) {
       for (const tr of terr) {
         let t = tr.t;
         if (tr.type === 'skov' && naal && naal[i] > 0) { const f = naal[i]; t = [0, 1, 2].map(j => tr.t[j] * (1 - f) + naalT[j] * f); }
-        laeg(tr.a[i] / 255 * tr.styrke, t);
+        let a = tr.a[i] / 255 * tr.styrke;
+        if (tr.type === 'skov' && jungle) a *= 1 - jungle.a[i] / 255;   // jungle ligger oven på skov: farverne må ikke ganges sammen
+        if (tr.type === 'jungle') for (const b of fjeld) a *= 1 - b.a[i] / 255;           // ... og bjerge oven på jungle
+        laeg(a, t);
       }
     } else {
       if (hv) { const d = dHav[i] / k; laeg(hv.flade + hv.kyst * Math.pow(Math.max(0, 1 - d / hv.bredde), 1.6), soeT && soe && soe[i] > 127 ? soeT : havT); }
