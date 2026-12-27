@@ -19,14 +19,14 @@ Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstillin
 &aabentstil=M1–M3,S1–S2,U1–U2|nej                    åbent land i farveudgaven (standard M3,S2,U2)
 &bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
-&skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &steppetaethed=1.2 &krattaethed=1.2 &opdyrket=0.7 &budget=0.3
+&skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &vildmarktaethed=1.2 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=lidt|mellem|meget &bjergkerne=lidt|mellem|meget &bakkekerne=lidt|mellem|meget (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D
 &undertitel=… &titelpos=x,y
 &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12  (id[@x,y,vinkel])
 &tekst=Her bor drager@2600,2200,0                    (kan gentages)
 ```
-Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Et nyt valg, mens der tegnes, afbryder tegningen, så kun det nyeste valg tegnes færdigt. Svarer arbejderen ikke inden for 60 s (`&arbejdervagt=ms` til test), startes en ny arbejder, og tegningen prøves én gang til. Vagten tæller kun tid, hvor fanen er synlig og siden kører, så tid i baggrunden eller på pause tæller ikke med. Går en tegning galt, eller svarer arbejderen heller ikke anden gang, vises fejlen i statuslinjen med knappen "Kopiér fejl", og det forrige kort bliver stående. Tegningen venter ikke på skærmbilleder i et skjult vindue. jsPDF og svg2pdf hentes først ved "Gem som PDF". Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har `bjergtaethed` 0,75 som standard, som skyderne viser som 100 %. Uden `bakketaethed` følger bakkerne `bjergtaethed`.
+Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegnes. Et nyt valg, mens der tegnes, afbryder tegningen, så kun det nyeste valg tegnes færdigt. Svarer arbejderen ikke inden for 60 s (`&arbejdervagt=ms` til test), startes en ny arbejder, og tegningen prøves én gang til. Vagten tæller kun tid, hvor fanen er synlig og siden kører, så tid i baggrunden eller på pause tæller ikke med. Går en tegning galt, eller svarer arbejderen heller ikke anden gang, vises fejlen i statuslinjen med knappen "Kopiér fejl", og det forrige kort bliver stående. Tegningen venter ikke på skærmbilleder i et skjult vindue. jsPDF og svg2pdf hentes først ved "Gem som PDF". Farvelaget (`&farve=`) tegnes i 3 px/mm på skærmen og i 6 px/mm, når kortet gemmes; dets faste del (land, regioner, afstande) og terrænfladerne genbruges mellem tegninger. KlassiskFantasy har `bjergtaethed` 0,75 som standard, som skyderne viser som 100 %. Uden `bakketaethed` følger bakkerne `bjergtaethed`. `vildmarktaethed` styrer al vildmark, både den varme (steppens symboler) og resten; i gamle links læses `steppetaethed` som `vildmarktaethed`, og `krattaethed` ignoreres.
 
 Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
@@ -52,6 +52,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/data/symboler-2mt.json` | 2-Minute Tabletops farvede symboler som rasterbilleder, hentes kun ved `?saet=2mt` (lavet med `tools/raster_2mt.py`); farverne står i `SYMBOLSAET['2mt'].farver` |
 | `web/data/symboler-2mt-sh.json` | Samme symboler i sort/hvid (gråtoner), hentes ved `?saet=2mt-sh` (lavet med `tools/graa_2mt.py`) |
 | `web/data/symboler-wuggy.json` | Wuggy-sættet, hentes kun ved `?saet=wuggy` (lavet med `tools/vektoriser_wuggy.py`); koblingen til kortets typer står i `SYMBOLSAET` i `indstillinger.js` |
+| `tools/svg_saet.py`, `tools/flet_symboler.py` | Laver SVG-symboler om til symbolfilens format og lægger dem ind i en eksisterende symbolfil (fx Vildmark_01) |
 | `web/fonts/` | IM Fell English (SIL OFL, se `OFL.txt`) |
 | `web/vendor/` | jsPDF 4.2.1 og svg2pdf.js 2.9.0 (MIT) |
 | `tools/test_fase0.mjs` | Tjekker samme SVG som en tidligere version, fejlvisning, skjult vindue, afbrydelse, vagt og PDF, og måler tiderne (Node + Playwright) |
@@ -60,6 +61,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 
 ## Licenser for indhold
 - Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0, Harrewyn 2.0 og Ogilby 2.0 (CC0).
+- Vildmark i alle sæt samt græstuer og sump i KlassiskFantasy: Vildmark_01, tegnet til kortsiden (december 2026).
 - Symbolsættet Wuggy (`?saet=wuggy`): Wuggy's Classic Cartography Set, Ari-Matti Toivonen (CC BY 4.0). Kortet skriver selv kreditlinjen "Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0", når sættet bruges.
 - 2-Minute Tabletop (`?saet=2mt-sh`, farveudgaven `?saet=2mt`): World Map Assets, 2-Minute Tabletop (CC BY-NC 4.0, ikke til salg). Kortet skriver selv kreditlinjen "Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0".
 - Skrift: IM Fell English, Igino Marini (SIL Open Font License 1.1).

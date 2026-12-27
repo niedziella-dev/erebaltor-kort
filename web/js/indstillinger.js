@@ -4,6 +4,13 @@
 // "afstand" = mindste afstand mellem symbolernes fodpunkter (Poisson-disk).
 // "kant" = afstand fra fladens kant til den yderste række symboler.
 
+// Vildmarkens otte symboler i hvert sæt (Vildmark_01, tegnet til kortsiden 27.12.2026): græs, buske og små sten.
+// I kolde zoner bruges kun dem uden buske.
+const VILDMARK = praefiks => {
+  const navne = numre => numre.map(n => praefiks + '0' + n);
+  return { tempereret: navne([1, 2, 3, 4, 5, 6, 7, 8]), kold: navne([1, 3, 4, 6, 8]) };
+};
+
 // Hvilke symboler der bruges til hvad (Janssonius, undtagen træerne fra Blaeu og de Fer) (se rapporten for begrundelse).
 export const SYMBOLER = {
   hoejfjeld: ['Mountain 001', 'Mountain 003', 'Mountain 005', 'Mountain 008', 'Mountain 009'],
@@ -22,9 +29,9 @@ export const SYMBOLER = {
   },
   // Åbent land (trin 03)
   marker: ['Vischer Hedge 008', 'Vischer Hedge 009', 'Vischer Hedge 010', 'Vischer Hedge 011', 'Vischer Hedge 017', 'Vischer Hedge 019'],  // Vischer 2.0 hegn, kun retning / (valgt 14.12.2026)
-  krat: ['Blaeu Scrub 001', 'Blaeu Scrub 002', 'Blaeu Scrub 003', 'Blaeu Scrub 004', 'Blaeu Scrub 005', 'Blaeu Scrub 006', 'Blaeu Scrub 007',
-    'Blaeu Scrub 008', 'Blaeu Scrub 009', 'Blaeu Scrub 010', 'Blaeu Scrub 011', 'Blaeu Scrub 012', 'Blaeu Scrub 013', 'Blaeu Scrub 014', 'Blaeu Scrub 015'],  // Blaeu 2.1
+  // vildmark i varme zoner (nøglen steppe) og ellers (vildmark, se VILDMARK)
   steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
+  vildmark: VILDMARK('Vildmark '),
   sump: ['Harrewyn Swamp 001', 'Harrewyn Swamp 002', 'Harrewyn Swamp 003', 'Harrewyn Swamp 004', 'Harrewyn Swamp 005', 'Harrewyn Swamp 006', 'Harrewyn Swamp 007', 'Harrewyn Swamp 008',
     'Harrewyn Swamp 010', 'Harrewyn Swamp 011', 'Harrewyn Swamp 012', 'Harrewyn Swamp 013', 'Harrewyn Swamp 014', 'Harrewyn Swamp 015', 'Harrewyn Swamp 016', 'Harrewyn Swamp 017'],  // Harrewyn 2.0 Marshland (valgt af Søren 14.12.2026; 009, 018, 019, 020 udeladt)
 };
@@ -41,9 +48,9 @@ export const AABENT = {
   markSkala: 0.5,                             // valgt af Søren 14.12.2026 (Caddo: 18 % marker); udbredelse af opdyrket land: alle tre afstande ovenfor ganges med dette tal (?opdyrket=)
   bakkeTaethed: 0.5,                          // marker på bakker: halv tæthed
   markerFri: 0.6,                             // kun den midterste del (andel af bredde og højde) af et markssymbol skal holde fri af byer og navne, så markerne kommer tættere på byen (Søren 19.12.2026; 1 = hele symbolet som før; ?markerfri=)
-  kratSkovkant: 3,                            // krat på åbent land op til 3 mil fra skovkanten
-  kratBjergfod: 3,                            // og op til 3 mil fra foden af bakker, bjerge og højfjeld
-  steppeZoner: ['kobberhav', 'subtropisk'],   // steppe: resten af det åbne land i disse klimazoner
+  // vildmark = alt åbent land, der ikke er sump eller opdyrket, og den følger klimaet (Søren 27.12.2026; krat er udgået)
+  steppeZoner: ['kobberhav', 'subtropisk'],   // varm vildmark: steppens symboler
+  koldeZoner: ['arktisk', 'subarktisk'],      // kold vildmark: vildmarkens symboler uden buske
   zoneOpsl: 2,                                // klimazone slås op pr. 2 × 2 mm (hastighed)
   frirum: 0.3,                                // åbent land-symboler holder denne afstand (mm) til terræn og hinanden
   kerne: 0.3,                                 // åbent land-symboler spærrer kun ± 30 % af bredden og 60 % af højden for hinanden
@@ -71,8 +78,8 @@ export const TAETHED = {
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
     sump: { bredde: [5, 6.5], afstand: 7, kant: 1.5 },
     marker: { bredde: [6, 8], afstand: 11, kant: 2.0 },
-    krat: { bredde: [6, 8], afstand: 8.5, kant: 1.2 },
     steppe: { bredde: [9, 12], afstand: 16, kant: 3.0 },
+    vildmark: { bredde: [4.4, 5.4], afstand: 25, kant: 2.0 },
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
   },
   taet: {
@@ -88,8 +95,8 @@ export const TAETHED = {
     // åbent land (trin 03): bredde på papiret, afstand mellem symbolerne og kantafstand (mm)
     sump: { bredde: [5, 6.5], afstand: 5, kant: 1.2 },   // Harrewyn, 5 mm afstand (valgt af Søren 14.12.2026)
     marker: { bredde: [6, 8], afstand: 8, kant: 1.5 },     // 8 mm valgt af Søren 14.12.2026
-    krat: { bredde: [6, 8], afstand: 6, kant: 1.0 },
     steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
+    vildmark: { bredde: [4.4, 5.4], afstand: 18, kant: 1.5 },   // "luftig", 18 mm (valgt af Søren 26.12.2026)
     blaekbudget: 0.22,
   },
 };
@@ -211,8 +218,8 @@ export const SYMBOLSAET = {
       },
       // marker: almindelige marker to gange + én med vindmølle og én med gård (ca. 1 ud af 9 har en bygning)
       marker: [...raekke('Wuggy Field ', tal(0, 7)), ...raekke('Wuggy Field ', tal(0, 7)), 'Wuggy Field B0', 'Wuggy Field B4'],
-      krat: raekke('Wuggy Tall Grass ', tal(0, 19)),   // nødløsning: Wuggy har intet krat
       steppe: raekke('Wuggy Grass Field ', tal(0, 10)),
+      vildmark: VILDMARK('Wuggy vildmark '),
       sump: raekke('Wuggy Swamp ', tal(0, 41)),
     },
     // Symbolernes størrelse på papiret (mm), lagt oven på TAETHED (afstande og regler er uændrede).
@@ -220,7 +227,7 @@ export const SYMBOLSAET = {
     maal: {
       hoejfjeld: { bredde: [14, 17] }, bjerge: { bredde: [10.5, 13] }, bakker: { bredde: [7, 9] },
       skov: { hoejde: [2.3, 2.8] }, skovBakker: { bredde: [9, 11] },
-      marker: { bredde: [6, 8] }, krat: { hoejde: [1.8, 2.3] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },   // krat: efter højde, så græsset aldrig bliver højere end træerne (Søren 27.12.2026)
+      marker: { bredde: [6, 8] }, steppe: { bredde: [8, 10] }, sump: { bredde: [3.5, 4.5] },
     },
     praefiks: 'Wuggy ',
     ingenStreg: true,   // ingen ekstra streg om træer og åbent land (Wuggy-stregen er kraftig nok i sig selv)
@@ -249,10 +256,11 @@ SYMBOLSAET.klassiskfantasy = {
     bakker: KF('bakke', 7),
     trae: { loev: KF('loevtrae', 12), naale: KF('naaletrae', 11), cypres: KF('cypres', 6), akacie: KF('akacie', 5), palme: KF('palme', 6), graes: KF('graestue', 5) },
     marker: KF('mark', 7),
-    krat: KF('krat', 8),
     steppe: KF('steppe', 6),
+    vildmark: VILDMARK('KF vildmark '),
     sump: KF('sump', 8),
   },
+  maal: { skov: { sortHoejde: { graes: [1.16, 1.44] } } },   // græstuer ca. 1,3 mm høje, ikke som træerne (Søren 27.12.2026)
   praefiks: 'KF ',
   bjergFaktor: 0.75,   // standard for Bjergtæthed med dette sæt (Søren 19.12.2026); ?bjergtaethed= går forud
   ingenStreg: true,   // stregerne er tegnet i den rigtige tykkelse; ingen ekstra streg om træer og åbent land
@@ -275,7 +283,7 @@ SYMBOLSAET.klassiskfantasy = {
 
 // Farveudgave (trin 13): 2-Minute Tabletop "World Map Assets" (CC BY-NC 4.0, ikke til salg). Farvede rastersymboler,
 // farvet land og hav. ?saet=2mt (farveudgaven; ikke i menuen længere, men gamle links virker). ?saet=2mt-kant (hvid kant)
-// er fjernet (Søren 25.12.2026) og tegnes som 2mt. Menuens "2-Minute Tabletop" er den sort/hvide udgave ?saet=2mt-sh (nedenfor). Marker, krat, steppe og sump
+// er fjernet (Søren 25.12.2026) og tegnes som 2mt. Menuens "2-Minute Tabletop" er den sort/hvide udgave ?saet=2mt-sh (nedenfor). Marker, steppe, vildmark og sump
 // findes ikke i sættet og udelades; anker og sabel er K.M. Alexander-vektorer i blækfarven.
 const tmt = (fil) => ({
   navn: '2-Minute Tabletop, farve',
@@ -395,7 +403,7 @@ SYMBOLSAET['2mt-sh'] = {
   farver: undefined, aabentStil: undefined, bjergStil: undefined,
   udfyld: HULFYLD,
 };
-// Sørens Kortsymboler_02 (25.12.2026, sort streg, præfiks "2MS ") udfylder det, 2-Minute Tabletop mangler: marker, krat, steppe,
+// Sørens Kortsymboler_02 (25.12.2026, sort streg, præfiks "2MS ") udfylder det, 2-Minute Tabletop mangler: marker, steppe,
 // sump, græstuer, cypres, akacie, palme, anker og sabel. De ligger i samme fil (tools/graa_2mt.py med svg_saet.py-output).
 const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).padStart(2, '0')));
 {
@@ -404,7 +412,7 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
     ...S.symboler,
     hoejfjeld: raekke('2MT Mountain rugged grey ', tal(1, 9)),
     trae: { ...S.symboler.trae, cypres: MS('cypres', 6), akacie: MS('akacie', 6), palme: MS('palme', 6), graes: MS('graestue', 6) },
-    marker: MS('mark', 6), krat: MS('krat', 6), steppe: MS('steppe', 6), sump: MS('sump', 6),
+    marker: MS('mark', 6), steppe: MS('steppe', 6), vildmark: VILDMARK('2MS vildmark '), sump: MS('sump', 6),
   };
   S.aabent = true;
   S.ingenStreg = true;   // stregerne er tegnet i den rigtige tykkelse (som KlassiskFantasy)
@@ -424,7 +432,7 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
 //   hav:      flade = styrke på åbent hav, kyst = ekstra styrke ved kysten (negativ: lysere ved kysten), bredde (mm)
 //   terraen:  [farve, styrke] pr. terrænflade fra atlasset, blødt afrundet (blur mm)
 //   by:       udfyldning af bysymbolerne (ellers papirfarve)
-//   aaben:    [farve, styrke] for marker/steppe/sump/krat (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
+//   aaben:    [farve, styrke] for marker/steppe/sump/vildmark (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
 export const FARVEPALETTER = {

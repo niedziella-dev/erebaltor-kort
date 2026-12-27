@@ -5,8 +5,8 @@ import { aabentLand } from './aabentland.js';
 
 const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
 const LANDTYPER = new Set(['hoejfjeld', 'bjerge', 'bakker', 'skovbakker']);   // FELLES.bjergLand: symbolet skal holde sig på land
-const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'krat', 'steppe'];  // placeringsprioritet
-const AABNE = new Set(['sump', 'marker', 'krat', 'steppe']);
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'steppe', 'vildmark'];  // placeringsprioritet
+const AABNE = new Set(['sump', 'marker', 'steppe', 'vildmark']);
 const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reglen   // åbent land (trin 03)
 // skovbakker = spredte bakkesymboler, hvor skov ligger oven på bakker
 
@@ -48,8 +48,7 @@ export function lavTerraen(ctx) {
   // bakker har egen skyder (26.12.2026); uden den følger de bjergene, så gamle links tegner det samme kort
   const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
   if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
-  if (ctx.steppeFaktor && ctx.steppeFaktor !== 1 && cfg.steppe) cfg.steppe = skaler(cfg.steppe, ctx.steppeFaktor);
-  if (ctx.kratFaktor && ctx.kratFaktor !== 1 && cfg.krat) cfg.krat = skaler(cfg.krat, ctx.kratFaktor);
+  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -223,6 +222,7 @@ export function lavTerraen(ctx) {
         const u = Math.min(0.999, Math.max(0, (1 - t) * 0.8 + R() * 0.35 - 0.1));
         return { sym: bakkerSort[Math.floor(u * bakkerSort.length)], naer: t };
       }
+      if (navn === 'vildmark') liste = AABENT.koldeZoner.includes(zoneAt([x, y], ctx)) ? liste.kold : liste.tempereret;
       return { sym: liste[Math.floor(R() * liste.length)] };
     };
     const proev = (x, y, r) => {
@@ -231,7 +231,8 @@ export function lavTerraen(ctx) {
       const valg = vaelgSymbol(x, y), sy = S[valg.sym]; if (!sy) return false;
       const t = R();
       let h, w;
-      if (c.hoejde) { h = c.hoejde[0] + (c.hoejde[1] - c.hoejde[0]) * t; w = sy.w * h; }
+      const hb = c.sortHoejde?.[valg.sort] ?? c.hoejde;   // et sæt kan give en træsort sin egen højde
+      if (hb) { h = hb[0] + (hb[1] - hb[0]) * t; w = sy.w * h; }
       else { const b = valg.bredde ?? c.bredde; const tt = valg.naer !== undefined ? Math.min(1, Math.max(0, valg.naer * 0.8 + t * 0.3)) : t; w = b[0] + (b[1] - b[0]) * tt; h = w / sy.w; }
       const yf = y + h * 0.05;   // foden ligger lidt under symbolets bund
       // foden skal stå på typen (midte + begge sider i 30 % bredde)
