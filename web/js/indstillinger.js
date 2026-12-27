@@ -15,6 +15,12 @@ const VILDMARK = praefiks => {
 // har en terrænflade af typen "jungle" eller "oerken".
 const JUNGLE_OERKEN = praefiks => Object.fromEntries(['jungle', 'oerken'].map(rolle => [rolle, [1, 2, 3, 4, 5, 6, 7, 8].map(n => `${praefiks}${rolle} 0${n}`)]));
 
+// Mangrove og sne/is: otte symboler hver i hvert sæt (Mangrove_Is_01). Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
+// Sneklædte træer og bjerge samt revner i isen på frosne søer (Sne_01): snebjerg 01-04 er højfjeld, 05-08 er bjerge.
+// Begge er tegnet til kortsiden (december 2026). Et enkelt symbol skiftes ud ved at lægge en ny SVG med samme navn ind (tools/flet_symboler.py).
+const MANGROVE_IS = praefiks => Object.fromEntries([['mangrove', 8], ['is', 8], ['snetrae', 8], ['snebjerg', 8], ['isrevne', 4]].map(([rolle, n]) => [rolle, Array.from({ length: n }, (_, i) => `${praefiks}${rolle} 0${i + 1}`)]));
+export const SYMBOL_RESERVE = { mangrove: 'jungle' };
+
 // Hvilke symboler der bruges til hvad (Janssonius, undtagen træerne fra Blaeu og de Fer) (se rapporten for begrundelse).
 export const SYMBOLER = {
   hoejfjeld: ['Mountain 001', 'Mountain 003', 'Mountain 005', 'Mountain 008', 'Mountain 009'],
@@ -37,6 +43,7 @@ export const SYMBOLER = {
   steppe: ['Popple Scrub 003', 'Popple Scrub 007', 'Popple Scrub 008', 'Popple Scrub 011', 'Popple Scrub 021', 'Popple Scrub 026'],  // Popple 2.1: spredt græs, få buske
   vildmark: VILDMARK('Vildmark '),
   ...JUNGLE_OERKEN(''),
+  ...MANGROVE_IS(''),
   sump: ['Harrewyn Swamp 001', 'Harrewyn Swamp 002', 'Harrewyn Swamp 003', 'Harrewyn Swamp 004', 'Harrewyn Swamp 005', 'Harrewyn Swamp 006', 'Harrewyn Swamp 007', 'Harrewyn Swamp 008',
     'Harrewyn Swamp 010', 'Harrewyn Swamp 011', 'Harrewyn Swamp 012', 'Harrewyn Swamp 013', 'Harrewyn Swamp 014', 'Harrewyn Swamp 015', 'Harrewyn Swamp 016', 'Harrewyn Swamp 017'],  // Harrewyn 2.0 Marshland (valgt af Søren 14.12.2026; 009, 018, 019, 020 udeladt)
 };
@@ -98,6 +105,7 @@ export const TAETHED = {
     bakker: { bredde: [8, 10], afstand: 8, kant: 2.5 },
     skov: { hoejde: [2.5, 3.1], afstand: 3.4, kant: 1.2 },
     jungle: { hoejde: [3.4, 3.8], afstand: 4.8, kant: 1.2 },
+    mangrove: { hoejde: [3.4, 3.8], afstand: 4.8, kant: 1.2 },
     skovBakker: { bredde: [11, 13], afstand: 24, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },   // lang/smal flade: symboler tættere langs midterlinjen
     sump: { bredde: [5, 6.5], afstand: 7, kant: 1.5 },
@@ -105,6 +113,7 @@ export const TAETHED = {
     steppe: { bredde: [9, 12], afstand: 16, kant: 3.0 },
     vildmark: { bredde: [4.4, 5.4], afstand: 25, kant: 2.0 },
     oerken: { bredde: [6.5, 7.5], afstand: 19, kant: 2.0 },
+    is: { bredde: [6.5, 7.5], afstand: 19, kant: 2.0 },
     blaekbudget: 0.14,   // højst denne andel af hvert 2 × 2 cm felt må være sort
   },
   taet: {
@@ -115,6 +124,7 @@ export const TAETHED = {
     bakker: { bredde: [8, 10], afstand: 5.5, kant: 2.0 },
     skov: { hoejde: [2.5, 3.1], afstand: 2.4, kant: 1.0, fast: true },
     jungle: { hoejde: [3.4, 3.8], afstand: 3.4, kant: 1.0, fast: true },   // symbolerne er grupper af kroner, derfor større afstand end skov
+    mangrove: { hoejde: [3.4, 3.8], afstand: 3.4, kant: 1.0, fast: true },
     // bakker i skov (skov oven på bakker): bredde, afstand mellem bakkerne, kantafstand, og fri afstand (mm) fra træer til bakken (0 = træer må overlappe)
     skovBakker: { bredde: [11, 13], afstand: 20, kant: 4, friTraeer: 1.2 },
     kaede: { forhold: 3.0, afstandFaktor: 0.6 },
@@ -124,6 +134,7 @@ export const TAETHED = {
     steppe: { bredde: [9, 12], afstand: 11, kant: 2.5 },
     vildmark: { bredde: [4.4, 5.4], afstand: 18, kant: 1.5 },   // "luftig", 18 mm (valgt af Søren 26.12.2026)
     oerken: { bredde: [6.5, 7.5], afstand: 14, kant: 1.5 },
+    is: { bredde: [6.5, 7.5], afstand: 14, kant: 1.5 },
     blaekbudget: 0.22,
   },
 };
@@ -253,6 +264,7 @@ export const SYMBOLSAET = {
       steppe: raekke('Wuggy Grass Field ', tal(0, 10)),
       vildmark: VILDMARK('Wuggy vildmark '),
       ...JUNGLE_OERKEN('Wuggy '),
+      ...MANGROVE_IS('Wuggy '),
       sump: raekke('Wuggy Swamp ', tal(0, 41)),
     },
     // Symbolernes størrelse på papiret (mm), lagt oven på TAETHED (afstande og regler er uændrede).
@@ -292,6 +304,7 @@ SYMBOLSAET.klassiskfantasy = {
     steppe: KF('steppe', 6),
     vildmark: VILDMARK('KF vildmark '),
     ...JUNGLE_OERKEN('KF '),
+    ...MANGROVE_IS('KF '),
     sump: KF('sump', 8),
   },
   maal: { skov: { sortHoejde: { graes: [1.16, 1.44] } } },   // græstuer ca. 1,3 mm høje, ikke som træerne (Søren 27.12.2026)
@@ -336,6 +349,7 @@ const tmt = (fil) => ({
       palme: ['2MT Bamboo 2', '2MT Bamboo 3 1', '2MT Bamboo 3 2', '2MT Bamboo 3 3'],
       graes: ['2MT Bamboo 4'],
     },
+    ...MANGROVE_IS('2MS '),
   },
   maal: {
     hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
@@ -343,7 +357,7 @@ const tmt = (fil) => ({
   },
   aabent: false,
   bjergStil: 'U1',   // uden "rugged grey 10" + huller i kæden fyldes, valgt af Søren 14.12.2026; ?bjergstil=K0 giver den gamle
-  aabentStil: ['M3', 'S2', 'U2', 'O1'],   // åbent land i farve: C (furer, græstuer, sumpstreger), valgt af Søren 14.12.2026; ?aabentstil=nej slår det fra
+  aabentStil: ['M3', 'S2', 'U2', 'O1', 'I1'],   // åbent land i farve: C (furer, græstuer, sumpstreger), valgt af Søren 14.12.2026; ?aabentstil=nej slår det fra
   praefiks: '2MT ',
   by: {
     '4h': { navne: raekke('2MT Settlement city ', [1, 2, 3]), h: 9 },
@@ -361,7 +375,7 @@ const tmt = (fil) => ({
     boelge: '#7a9fae',         // vandlinjer langs kysten
     blaek: '#3a2b1e',          // kyst, grænser, navne, sejlruter, ramme
     flodFarve: '#3f6f8c',      // floder
-    terraen: { bakker: '#cfd7a0', skov: '#b9cf94', jungle: '#9dbf7c', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0' },   // atlassets terrænflader (tegnes i denne rækkefølge)
+    terraen: { bakker: '#cfd7a0', skov: '#b9cf94', jungle: '#9dbf7c', mangrove: '#8bb596', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0', is: '#d9e4e4' },   // atlassets terrænflader (tegnes i denne rækkefølge)
   },
 });
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
@@ -395,6 +409,7 @@ export const AABENT_FARVE = {
   U1: { type: 'sump', flade: '#a6c6b2' },
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
   O1: { type: 'oerken', flade: '#ead2a0', symboler: SYMBOLER.oerken, maal: {} },   // sandfarve + ørkensymbolerne
+  I1: { type: 'is', flade: '#d9e4e4', symboler: MANGROVE_IS('2MS ').is, maal: {} },   // blåhvid + issymbolerne
 };
 export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning
 
@@ -450,6 +465,7 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
     trae: { ...S.symboler.trae, cypres: MS('cypres', 6), akacie: MS('akacie', 6), palme: MS('palme', 6), graes: MS('graestue', 6) },
     marker: MS('mark', 6), steppe: MS('steppe', 6), vildmark: VILDMARK('2MS vildmark '), sump: MS('sump', 6),
     ...JUNGLE_OERKEN('2MS '),
+    ...MANGROVE_IS('2MS '),
   };
   S.aabent = true;
   S.ingenStreg = true;   // stregerne er tegnet i den rigtige tykkelse (som KlassiskFantasy)
@@ -470,50 +486,76 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
 //   terraen:  [farve, styrke] pr. terrænflade fra atlasset, blødt afrundet (blur mm)
 //   by:       udfyldning af bysymbolerne (ellers papirfarve)
 //   jungle og ørken er ikke målt på scanninger: jungle er en mørkere skovfarve, ørken en sandfarve (27.12.2026)
+//   is:       [farve, dækkeevne] for sne og is: en dæmpet blåhvid, tilpasset palettens papir (ren hvid var for skarp, Søren 27.12.2026).
+//             Den dækker de andre farver, også i vaskpaletterne; uden den bruges IS_FARVE
 //   aaben:    [farve, styrke] for marker/oerken/steppe/sump/vildmark (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
+export const IS_FARVE = ['#d9e4e4', 0.8];
+// Overgangszonen mellem terræntyperne (js/overgang.js), i mm på kortet: bugternes længde (boelge) og hvor langt de når (udsving).
+export const OVERGANG = {
+  lag: [{ boelge: 24, udsving: 5 }, { boelge: 7, udsving: 3.2 }],
+  farve: 1.8,   // farvernes bløde kant
+};
+
+// Sne følger klimagrænserne: arktisk er dækket, subarktisk er en overgang, og længere mod syd er der ingen (Søren 27.12.2026).
+// Tallene er sneens styrke (1 ved den arktiske grænse, 0 ved den subarktiske zones sydgrænse).
+export const SNE = {
+  zone: 'arktisk', overgang: 'subarktisk',
+  bund: [0.35, 1],      // snefarven på jorden begynder ved det første tal og er fuld ved det andet
+  daekke: 0.75,         // herfra er jorden dækket: issymboler i stedet for græs, sten og marker
+  symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
+  vand: 0.75,           // herfra er søer og floder frosne
+  lys: 0,               // symbolernes sne: så meget lysere end snefarven (0 = samme farve som sneen på jorden, valgt af Søren 28.12.2026; 1 = hvid)
+  revner: { bredde: [4, 6], afstand: 9, kant: 1.2 },   // revner i isen på frosne søer (mm); følger skyderen Sne og is
+  isblaa: '#a9c3d3',    // farven, søernes og flodernes is blandes med snefarven
+};
 export const FARVEPALETTER = {
   A: {
     navn: 'A: Blaeu-kontur (1630–1670)', type: 'vask', papir: '#ede1c5', blaek: '#1e1812', glorie: 0.6,
+    is: ['#dcdfd3', 0.75],
     regioner: [['#e3c267', SCOT], ['#cd9a95', SCOT], ['#a0b595', SCOT], ['#c67961', SCOT]],
     region: { kant: 1.0, bredde: 4.0, fald: 1.4, flade: 0.05 },
   },
   B: {
     navn: 'B: Ortelius-fuldfarve (1570–1600)', type: 'vask', papir: '#efe1c3', blaek: '#1e1812', glorie: 0.6,
+    is: ['#d6dbd2', 0.75],
     regioner: [['#d8c06e', TURC], ['#afbf88', MERC], ['#e29665', MERC], ['#c38760', ERYN]],
     region: { kant: 1.0, bredde: 2.0, fald: 1.0, flade: 0.55 },
     hav: { farve: ['#8b969a', TURC], flade: 0.6, kyst: 0.35, bredde: 5 },
-    terraen: { skov: [['#768853', MERC], 0.35], jungle: [['#5f7a45', MERC], 0.55], bjerge: [['#ae704a', ERYN], 0.45], hoejfjeld: [['#ae704a', ERYN], 0.6] }, blur: 1.0,
+    terraen: { skov: [['#768853', MERC], 0.35], jungle: [['#5f7a45', MERC], 0.55], mangrove: [['#4f7560', MERC], 0.6], bjerge: [['#ae704a', ERYN], 0.45], hoejfjeld: [['#ae704a', ERYN], 0.6] }, blur: 1.0,
     by: ['#c95343', MERC],
     aaben: { oerken: [['#e6cf94', MERC], 0.7] },
   },
   C: {
     navn: 'C: Van Santen-luksus (1660–1700)', type: 'vask', papir: '#ebdcc6', blaek: '#1e1812', glorie: 0.6,
+    is: ['#d8dedb', 0.8],
     regioner: [['#d4c290', LANG], ['#cca9b1', VDHT], ['#c2bb87', THUR], ['#b87474', THUR]],
     region: { kant: 0.9, bredde: 2.6, fald: 1.6, flade: 0 },
     hav: { farve: ['#97afbd', LANG], flade: 0.45, kyst: 0.55, bredde: 7 },
-    terraen: { bakker: [['#c7c896', LANG], 0.9], skov: [['#7b9674', LANG], 0.55], jungle: [['#5e8560', LANG], 0.7], bjerge: [['#d8b481', LANG], 0.85], hoejfjeld: [['#ad7f51', LANG], 0.55] }, blur: 1.0,
+    terraen: { bakker: [['#c7c896', LANG], 0.9], skov: [['#7b9674', LANG], 0.55], jungle: [['#5e8560', LANG], 0.7], mangrove: [['#4c7f78', LANG], 0.7], bjerge: [['#d8b481', LANG], 0.85], hoejfjeld: [['#ad7f51', LANG], 0.55] }, blur: 1.0,
     by: ['#b5503c', LANG],
     aaben: { oerken: [['#dcc48a', LANG], 0.7] },
   },
   // 2-Minute Tabletop: farveudgavens farver (lysegrønt land, blåligt hav, blå floder) som palet til alle stregsæt (Søren 25.12.2026)
   '2mt': {
     navn: '2-Minute Tabletop', type: 'daek', papir: '#f4eedb', blaek: '#3a2b1e', glorie: 0.45,
+    is: ['#d9e4e4', 0.92],
     regioner: [['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.9 },
     hav: { farve: ['#a8c8d2', HVID], flade: 0.95, kyst: -0.3, bredde: 3 },
-    terraen: { bakker: [['#cfd7a0', HVID], 0.9], skov: [['#b9cf94', HVID], 0.9], jungle: [['#9dbf7c', HVID], 0.9], bjerge: [['#c9c0aa', HVID], 0.9], hoejfjeld: [['#bdb3a0', HVID], 0.9] }, blur: 0.6,
+    terraen: { bakker: [['#cfd7a0', HVID], 0.9], skov: [['#b9cf94', HVID], 0.9], jungle: [['#9dbf7c', HVID], 0.9], mangrove: [['#8bb596', HVID], 0.9], bjerge: [['#c9c0aa', HVID], 0.9], hoejfjeld: [['#bdb3a0', HVID], 0.9] }, blur: 0.6,
     by: ['#f4eedb', HVID], flod: '#3f6f8c',
     aaben: { marker: [['#ecd263', HVID], 0.8], steppe: [['#d8c69c', HVID], 0.7], sump: [['#a6c6b2', HVID], 0.8], oerken: [['#ead2a0', HVID], 0.85] },
   },
   // Erebaltors eget oversigtskort (Äventyrsspels Erebaltor, gouache), målt på Sørens scanning 14.12.2026.
   ereb: {
     navn: 'Ereb: det oprindelige Erebaltor-kort', type: 'daek', papir: '#eeeadb', blaek: '#1c1d19', glorie: 0.45,
+    is: ['#ccd6d6', 0.95],
     regioner: [['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.8 },
     hav: { farve: ['#557bc6', HVID], flade: 0.9, kyst: -0.8, bredde: 3 },
-    terraen: { bakker: [['#7a8030', HVID], 0.7], skov: [['#5c7442', HVID], 0.85], jungle: [['#4d7a3c', HVID], 0.85], bjerge: [['#a8896a', HVID], 0.85], hoejfjeld: [['#b9a184', HVID], 0.9] }, blur: 0.6,
+    terraen: { bakker: [['#7a8030', HVID], 0.7], skov: [['#5c7442', HVID], 0.85], jungle: [['#4d7a3c', HVID], 0.85], mangrove: [['#3f7462', HVID], 0.85], bjerge: [['#a8896a', HVID], 0.85], hoejfjeld: [['#b9a184', HVID], 0.9] }, blur: 0.6,
     by: ['#c9b9a0', HVID], flod: '#4d6fb0', graense: '#8c2a1e',
     // signaturforklaringen: odlad mark #e0b233, stäpp #d99227, träsk #493b2f (lysnet, så sumpstregerne kan ses), sjö #7999d7,
     // barrskog #161c20 (lysnet og gjort grønnere som løvskoven, ellers forsvinder de sorte træer)

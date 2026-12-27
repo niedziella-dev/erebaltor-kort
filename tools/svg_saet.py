@@ -8,15 +8,16 @@ symbolet rører alle fire kanter, foden nederst i midten.
 Symbolnavnet bliver "<præfiks><rolle> <nr>", fx "KF bjerg 03". Koordinater som symboler.json: højde = 1, x = 0 midte, y = 0 bund.
 
 Papirsilhuet (feltet "fyld", tegnes i papirfarve bag symbolet, så symboler foran dækker dem bagved):
-  - hoejtbjerg, bjerg, bakke, krat, oerken (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
+  - hoejtbjerg, bjerg, bakke, krat, oerken, is (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
   - alle andre: det ydre omrids
+Snebjerg får desuden feltet "top": fladen over snegrænsen, som får sne på, når jorden om bjerget er bar.
 Bygger på Sørens referenceværktøjer lav_json.py og fyld.py (D:\\DoD\\test\\kortsymboler_01_v1_04\\).
 Kræver: opencv-python-headless, cairosvg, numpy.
 """
 import sys, os, re, json, glob
 import numpy as np, cv2, cairosvg
 
-UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat', 'oerken'}
+UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat', 'oerken', 'is', 'snebjerg'}
 PX = 400   # rasterhøjde til blæk og silhuet
 
 
@@ -69,6 +70,21 @@ def fyld(ink, w, uden_fod):
     return ''.join(poly(p, w) for p in stier)
 
 
+def snetop(ink, w):
+    """Snebjerg: fladerne mellem bjergets ryg og snegrænsen (alt under ryggen, der er lukket af streger og ikke når bunden)."""
+    top = np.where(ink.any(0), ink.argmax(0), PX)
+    under = np.arange(PX)[:, None] >= top[None, :]
+    fri = (under & (ink == 0)).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fri, connectivity=4)
+    bund = set(np.unique(lab[-3:])) | {0}
+    M = np.zeros_like(ink)
+    for i in range(1, n):
+        if i not in bund and st[i, 4] > 0.004 * PX * PX and st[i, 1] < 0.6 * PX: M[lab == i] = 1
+    M = cv2.dilate(M, np.ones((5, 5), np.uint8)) & under.astype(np.uint8)   # ind under stregerne
+    cs, _ = cv2.findContours(M, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
+
+
 def main(mappe, ud, praefiks, kilde=None):
     S, roller = {}, {}
     for fil in sorted(glob.glob(os.path.join(mappe, '*.svg'))):
@@ -81,6 +97,8 @@ def main(mappe, ud, praefiks, kilde=None):
         ink = raster(dn, w)
         S[f'{praefiks}{rolle} {nr}'] = {'d': dn, 'w': round(w, 4), 'blaek': round(float(ink.sum()) / PX / PX, 4),
                                         'fyld': fyld(ink, w, rolle in UDEN_FOD)}
+        if rolle == 'snebjerg':
+            S[f'{praefiks}{rolle} {nr}']['top'] = snetop(ink, w)
         roller[rolle] = roller.get(rolle, 0) + 1
     meta = {'kilde': kilde or os.path.basename(os.path.normpath(mappe)),
             'koordinater': 'højde=1, x=0 midte, y=0 bund; fill-rule evenodd; fyld = papirsilhuet',

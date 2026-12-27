@@ -12,7 +12,7 @@ const vaerdi = (i, j, f) => {
 };
 const bloed = t => t * t * (3 - 2 * t);
 /** Jævn støj fra -1 til 1 (to lag); samme punkt og frø giver altid samme værdi. */
-function stoej(x, y, f) {
+export function stoej(x, y, f) {
   let s = 0;
   for (const [skala, v] of [[1, 0.68], [2.3, 0.32]]) {
     const X = x * skala, Y = y * skala, i = Math.floor(X), j = Math.floor(Y), u = bloed(X - i), w = bloed(Y - j);
@@ -76,7 +76,12 @@ export function markFormer(form, c) {
     // sump gælder kun på åbent land; ellers vinder det øverste terrænlag
     g.fyld([pg], k => { if (v === SUMP ? !type[k] : type[k] === SUMP || type[k] < v) type[k] = v; });
   }
-  for (let k = 0; k < grund.length; k++) if (grund[k] === 1 && type[k]) grund[k] = type[k] === c.lag.bakker ? 2 : 0;
+  const is = g.ny8();   // sne og is kan ikke dyrkes, heller ikke på bakker
+  for (const f of c.atlas.temalag.find(t => t.id === 'terraen')?.flader ?? []) {
+    if (f.type !== 'is' || f.til != null) continue;
+    const pg = klip(f.punkter); if (pg.length > 2) g.fyld([pg], k => { is[k] = 1; });
+  }
+  for (let k = 0; k < grund.length; k++) if (grund[k] === 1 && is[k]) grund[k] = 0; else if (grund[k] === 1 && type[k]) grund[k] = type[k] === c.lag.bakker ? 2 : 0;
   const kanDyrkes = k => grund[k] === 1 || grund[k] === 2;
 
   // ---------- Hvor markerne vokser lettest: langs floder og (bygder) mod de nærmeste byer ----------

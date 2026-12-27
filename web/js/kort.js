@@ -1,9 +1,9 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter, indeIPolygon } from './geometri.js';
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
-import { lavTerraen } from './terraen.js';
-import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER } from './indstillinger.js';
-import { farveLag, vaskFarve, havFarve } from './farvelag.js';
+import { lavTerraen, klimaZoner } from './terraen.js';
+import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER, IS_FARVE, SNE } from './indstillinger.js';
+import { farveLag, vaskFarve, havFarve, bjergFarve } from './farvelag.js';
 import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
@@ -49,7 +49,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
  * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel?, undertitel?, titelPos?:[x,y] (scan-px),
  *                   byer?: [1,2,3,4] (bystørrelser med på kortet), navne?: [{id, pos?:[x,y] scan-px, vinkel?}], tekster?: [{tekst, pos?, vinkel?}],
- *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), vildmarkFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
+ *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), vildmarkFaktor?, sneFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
 export function lavKort(atlas, symboler, opt, maal) {
@@ -112,6 +112,12 @@ export function lavKort(atlas, symboler, opt, maal) {
     synlige.push({ r, bb, dybde: dybde(r), raa: r.punkter, mm: klippet.map(P) });
   }
   synlige.sort((a, b) => a.dybde - b.dybde);
+  // Sne og is følger klimaet. Farverne bruges kun på farvede kort; på sort-hvide skal symbolerne vise forskellen.
+  const sneVed = klimaZoner(atlas, T.terraen).sne;
+  const sneFarve = pal ? (pal.is ?? IS_FARVE)[0] : saet.farver ? STIL.terraen?.is ?? IS_FARVE[0] : null;
+  const sneFyld = sneFarve && blandHex(sneFarve, '#ffffff', SNE.lys), isFarve = sneFarve && blandHex(sneFarve, SNE.isblaa, 0.55);
+  // en sø er frosset, når kysten omkring den i gennemsnit ligger i sneen (hele søen, ikke kun udsnittet)
+  for (const v of synlige) if (v.r.type === 'vand') v.frossen = v.raa.reduce((a, q) => a + sneVed(q), 0) / v.raa.length >= SNE.vand;
   stat.kystringe = synlige.length;
 
   // Landmaske i papir-mm (0,5 mm celler), fyldt med scanlinjer og lige-ulige-regel.
@@ -135,7 +141,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   lag.push(`<g clip-path="url(#felt)">`);
   lag.push(`<rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" fill="${STIL.hav}"/>`);
   lag.push(`<g id="land-flader" stroke="none">` + synlige.map(v =>
-    `<path d="${sti(v.mm, true)}" fill="${v.r.type === 'land' ? STIL.land ?? STIL.papir : STIL.hav}"/>`).join('') + `</g>`);
+    `<path d="${sti(v.mm, true)}" fill="${v.r.type === 'land' ? STIL.land ?? STIL.papir : v.frossen && isFarve ? isFarve : STIL.hav}"/>`).join('') + `</g>`);
   // farvestil: atlassets terrænflader farvelægges under symbolerne (kun land)
   if (STIL.terraen) {
     const fl = atlas.temalag.find(t => t.id === 'terraen')?.flader ?? [];
@@ -167,7 +173,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const floder = (T.geografisk?.floder ?? []).filter(f => f.punkter?.length > 1 && overlapper(bbox(f.punkter), K));
   const flodGitter = new PunktGitter(10);
   floder.forEach((f, i) => f.punkter.forEach(p => flodGitter.add(p, i)));
-  const flodStier = [], flodPunkter = [];
+  const flodPunkter = [];
   floder.forEach((f, i) => {
     // Munding = den ende, der ligger nærmest kyst eller en anden flod (atlasset har ikke retning: fra/til er tomme).
     const a = f.punkter[0], b = f.punkter[f.punkter.length - 1];
@@ -183,7 +189,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     const feltK = { x0: felt.x0 - 5, y0: felt.y0 - 5, x1: felt.x1 + 5, y1: felt.y1 + 5 };
     // klip i papir-mm og byg polygon med variabel bredde
     let cur = [], kilde = false;
-    const flush = () => { if (cur.length > 1) { flodStier.push(flodPolygon(cur)); const fp = cur.map(([p, w]) => [p[0], p[1], w]); fp.kilde = kilde; flodPunkter.push(fp); } cur = []; };
+    const flush = () => { if (cur.length > 1) { const fp = cur.map(([p, w]) => [p[0], p[1], w]); fp.kilde = kilde; flodPunkter.push(fp); } cur = []; };
     for (let j = 0; j < glat.length; j++) {
       const p = glat[j];
       if (p[0] >= feltK.x0 && p[0] <= feltK.x1 && p[1] >= feltK.y0 && p[1] <= feltK.y1) { if (!cur.length) kilde = j === 0; cur.push([p, bredde[j]]); }
@@ -192,7 +198,18 @@ export function lavKort(atlas, symboler, opt, maal) {
     flush();
   });
   stat.floder = floder.length;
-  const floderPlads = lag.push(`<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${flodStier.join('')}"/></g>`) - 1;
+  // frosne stykker af floderne tegnes oven på floden i isens farve
+  const flodSvg = fp => {
+    const poly = l => l.length > 1 ? flodPolygon(l.map(([x, y, w]) => [[x, y], w])) : '';
+    let is = '';
+    if (isFarve) for (const f of fp) {
+      let cur = [];
+      for (const q of f) { if (sneVed(tilPx(q)) >= SNE.vand) cur.push(q); else { is += poly(cur); cur = []; } }
+      is += poly(cur);
+    }
+    return `<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${fp.map(poly).join('')}"/>${is ? `<path fill="${blandHex(isFarve, STIL.flodFarve ?? STIL.blaek, 0.35)}" d="${is}"/>` : ''}</g>`;
+  };
+  const floderPlads = lag.push(flodSvg(flodPunkter)) - 1;
 
   // ---------- Grænser ----------
   const gr = { 1: [], 2: [] };
@@ -210,7 +227,8 @@ export function lavKort(atlas, symboler, opt, maal) {
     const froe = (T.politisk?.froe ?? []).filter(f => f.til == null).map(f => ({ enhed: f.enhed_id, p: P(f.punkt) }));
     const byP = (atlas.byer?.byer ?? []).filter(b => b.x != null).map(b => ({ land: b.land_id, p: P([b.x, b.y]) }));
     const soeD = synlige.filter(v => v.r.type === 'vand').map(v => sti(v.mm, true)).join('');
-    farveCtx = { felt, kystD, soeD, graenseD: gr[1].join('') + gr[2].join(''), terraenD, froe, byer: byP, boelger: STIL.boelger, boelgeBredde: STIL.boelgeBredde, g };
+    const soeIsD = synlige.filter(v => v.frossen).map(v => sti(v.mm, true)).join('');
+    farveCtx = { felt, kystD, soeD, soeIsD, isFarve, graenseD: gr[1].join('') + gr[2].join(''), terraenD, froe, byer: byP, boelger: STIL.boelger, boelgeBredde: STIL.boelgeBredde, g };
   }
   const graensePlads = lag.push(`<g id="graenser" clip-path="url(#land)" fill="none" stroke="${STIL.graenseFarve ?? STIL.blaek}" stroke-linecap="round">` +
     [2, 1].map(n => gr[n].length ? `<path d="${gr[n].join('')}" stroke-width="${STIL.graense[n].w}" stroke-dasharray="${STIL.graense[n].dash}"/>` : '').join('') + `</g>`) - 1;
@@ -490,15 +508,14 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
-    const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
+    const t = lavTerraen({ sneFyld, bjergFarve: (type, sne) => pal ? bjergFarve(pal, type, sne) : blandHex(STIL.terraen?.[type] ?? STIL.papir, sneFarve ?? STIL.papir, sne), frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, overgang: opt.overgang !== false && (pal || !saet.farver), skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
     if (t.flodKlip.some(c => c > 0)) {
-      const d = flodPunkter.map((fp, i) => fp.length - (t.flodKlip[i] ?? 0) > 1 ? flodPolygon(fp.slice(t.flodKlip[i] ?? 0).map(([x, y, w]) => [[x, y], w])) : '').join('');
-      lag[floderPlads] = `<g id="floder" clip-path="url(#land)"><path fill="${STIL.flodFarve ?? STIL.blaek}" d="${d}"/></g>`;
+      lag[floderPlads] = flodSvg(flodPunkter.map((fp, i) => fp.slice(t.flodKlip[i] ?? 0)));
     }
     stat.terraen = t.stat;
   }
@@ -515,7 +532,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Farvelag (palet) ----------
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, flettet: terraenRes?.flettet, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 
@@ -643,6 +660,12 @@ function aabentFladeBillede(masker, styrke, flader, g, felt) {
     uc.imageSmoothingEnabled = true; uc.drawImage(m, 0, 0, W, H); uc.restore();
   }
   return `<g id="aabent-flader" clip-path="url(#land)"><image href="${billedAdresse(ud, 'image/png')}" x="${felt.x0}" y="${felt.y0}" width="${f2(g.nx * g.c)}" height="${f2(g.ny * g.c)}" preserveAspectRatio="none"/></g>`;
+}
+
+// Blanding af to hexfarver: t = 0 giver a, t = 1 giver b
+function blandHex(a, b, t) {
+  const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = h(a), B = h(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
 // Farvet rastersymbol (trin 13) som <g id> i <defs>: billedet i symbolets enhedskoordinater (højde 1, bund-midte = 0,0)
