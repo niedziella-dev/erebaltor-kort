@@ -15,7 +15,7 @@ const VILDMARK = praefiks => {
 // har en terrænflade af typen "jungle" eller "oerken".
 const JUNGLE_OERKEN = praefiks => Object.fromEntries(['jungle', 'oerken'].map(rolle => [rolle, [1, 2, 3, 4, 5, 6, 7, 8].map(n => `${praefiks}${rolle} 0${n}`)]));
 
-// Mangrove og sne/is: otte symboler hver i hvert sæt. Bruges kun, hvor atlasset har en terrænflade af typen "mangrove" eller "is".
+// Mangrove og sne/is: otte symboler hver i hvert sæt. Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
 // Indtil symbolerne ligger i symbolfilerne, låner mangrove junglens, og isen er en flade uden symboler.
 const MANGROVE_IS = praefiks => Object.fromEntries(['mangrove', 'is'].map(rolle => [rolle, [1, 2, 3, 4, 5, 6, 7, 8].map(n => `${praefiks}${rolle} 0${n}`)]));
 export const SYMBOL_RESERVE = { mangrove: 'jungle' };
@@ -490,6 +490,17 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
 export const IS_FARVE = ['#d9e4e4', 0.8];
+// Sne følger klimagrænserne: arktisk er dækket, subarktisk er en overgang, og længere mod syd er der ingen (Søren 27.12.2026).
+// Tallene er sneens styrke (1 ved den arktiske grænse, 0 ved den subarktiske zones sydgrænse).
+export const SNE = {
+  zone: 'arktisk', overgang: 'subarktisk',
+  bund: [0.35, 1],      // snefarven på jorden begynder ved det første tal og er fuld ved det andet
+  daekke: 0.75,         // herfra er jorden dækket: issymboler i stedet for græs, sten og marker
+  symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
+  vand: 0.75,           // herfra er søer og floder frosne
+  lys: 0.45,            // symbolernes sne: så meget lysere end snefarven (0 = samme farve, 1 = hvid)
+  isblaa: '#a9c3d3',    // farven, søernes og flodernes is blandes med snefarven
+};
 export const FARVEPALETTER = {
   A: {
     navn: 'A: Blaeu-kontur (1630–1670)', type: 'vask', papir: '#ede1c5', blaek: '#1e1812', glorie: 0.6,

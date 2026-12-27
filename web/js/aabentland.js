@@ -2,7 +2,7 @@
 // i varme zoner tegnes den med steppens symboler (masken steppe), ellers med vildmarkens (masken vildmark).
 // Alle regler står i indstillinger.js (AABENT) og er godkendt af Søren 13.12.2026 (se projektets beslutninger).
 import { bbox, overlapper, klipPolygon, Gitter, afstandsfelt } from './geometri.js';
-import { AABENT, MARKFORM } from './indstillinger.js';
+import { AABENT, MARKFORM, SNE } from './indstillinger.js';
 import { markFormer } from './markform.js';
 
 export const LAG = { intet: 0, bakker: 1, skov: 2, jungle: 3, mangrove: 4, bjerge: 5, hoejfjeld: 6 };
@@ -10,7 +10,8 @@ export const LAG = { intet: 0, bakker: 1, skov: 2, jungle: 3, mangrove: 4, bjerg
 /**
  * ctx: { atlas, g (Gitter), land, P (scan-px -> mm), K (klipperamme i scan-px), floder ([[x, y, bredde]] i mm), tilPx }
  * type: terrænlag pr. celle (LAG), zoneAt: klimazone for et punkt i mm.
- * Returnerer { masker: { sump, marker, oerken, is, steppe, vildmark }, styrke: { steppe } (farvens styrke 0–255), bakke (Uint8: celle ligger på bakker), stat }.
+ * sne (valgfri): sneens styrke 0–1 pr. celle.
+ * Returnerer { masker: { sump, marker, oerken, is, steppe, vildmark }, styrke: { steppe, is } (farvens styrke 0–255), bakke (Uint8: celle ligger på bakker), stat }.
  */
 export function aabentLand(ctx, type, zoneAt) {
   const { atlas, g, land, P, K, tilPx } = ctx;
@@ -21,7 +22,7 @@ export function aabentLand(ctx, type, zoneAt) {
 
   // Flader tegnet direkte i atlasset (typerne findes i atlassets terrænlag; nogle er tomme i dag).
   const fra = {};
-  for (const navn of ['sump', 'opdyrket', 'oerken', 'is', 'steppe']) {
+  for (const navn of ['sump', 'opdyrket', 'oerken', 'steppe']) {
     const M = g.ny8(); let n = 0;
     for (const f of T?.flader ?? []) {
       if (f.type !== navn || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
@@ -33,9 +34,14 @@ export function aabentLand(ctx, type, zoneAt) {
 
   const aaben = k => land[k] && type[k] === LAG.intet;
 
-  // ---------- Sne og is: kun fra atlassets flader; går forud for sump, marker og ørken ----------
-  const is = g.ny8();
-  if (fra.is) for (let k = 0; k < N; k++) if (fra.is[k] && aaben(k)) is[k] = 1;
+  // ---------- Sne og is: følger klimaet (ctx.sne, 0-1); går forud for sump, marker og ørken ----------
+  // styrke.is (0–255) er snefarvens styrke på alt land, også skov og bjerge; masken er dér, hvor issymbolerne kan stå
+  const is = g.ny8(), sneDaekke = g.ny8(), isStyrke = g.ny8(), sne = ctx.sne;
+  if (sne) for (let k = 0; k < N; k++) {
+    const t = Math.max(0, Math.min(1, (sne[k] - SNE.bund[0]) / (SNE.bund[1] - SNE.bund[0])));
+    isStyrke[k] = Math.round(255 * t * t * (3 - 2 * t));
+    if (land[k] && sne[k] >= SNE.daekke) { sneDaekke[k] = 1; if (aaben(k)) is[k] = 1; }
+  }
 
   // ---------- Sump: kun fra atlassets flader, på åbent land ----------
   const sump = g.ny8();
@@ -91,7 +97,7 @@ export function aabentLand(ctx, type, zoneAt) {
   }
   if (fra.opdyrket) for (let k = 0; k < N; k++) if (fra.opdyrket[k]) zone[k] = 1;
   for (let k = 0; k < N; k++) {
-    if (!zone[k] || !land[k] || sump[k] || fra.is?.[k]) continue;
+    if (!zone[k] || !land[k] || sump[k] || sneDaekke[k]) continue;
     if (type[k] === LAG.intet) marker[k] = 1;
     else if (type[k] === LAG.bakker) { marker[k] = 1; bakke[k] = 1; }   // halv tæthed på bakker
   }
@@ -119,7 +125,7 @@ export function aabentLand(ctx, type, zoneAt) {
     else if (type[k] !== LAG.intet) a.skov_bjerge_bakker++; else a.vildmark++;
   }
   const andel = Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v / Math.max(1, nLand) * 1000) / 10]));
-  return { masker: { sump, marker, oerken, is, steppe, vildmark }, styrke: { steppe: steppeStyrke }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, markform: form, andel_af_land_pct: andel,
+  return { masker: { sump, marker, oerken, is, steppe, vildmark }, styrke: { steppe: steppeStyrke, ...(sne ? { is: isStyrke } : {}) }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, markform: form, andel_af_land_pct: andel,
     atlasflader: Object.fromEntries(Object.entries(fra).map(([k, v]) => [k, !!v])) } };
 }
 

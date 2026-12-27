@@ -1,6 +1,6 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE, SNE } from './indstillinger.js';
 import { aabentLand, LAG } from './aabentland.js';
 
 const TYPER = { bakker: LAG.bakker, skov: LAG.skov, jungle: LAG.jungle, mangrove: LAG.mangrove, bjerge: LAG.bjerge, hoejfjeld: LAG.hoejfjeld };   // højere tal = øverste lag
@@ -63,12 +63,6 @@ export function lavTerraen(ctx) {
     if (!overlapper(bbox(f.punkter), K)) continue;
     const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
     g.fyld([pg.map(P)], k => { if (type[k] < v) type[k] = v; if (v === TYPER.bakker) bakkeUnder[k] = 1; });
-  }
-  // sne og is dækker skov, jungle og mangrove; bakker og bjerge står op af isen
-  for (const f of T?.flader ?? []) {
-    if (f.type !== 'is' || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
-    const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
-    g.fyld([pg.map(P)], k => { if (type[k] > TYPER.bakker && type[k] < TYPER.bjerge) type[k] = bakkeUnder[k] ? TYPER.bakker : 0; });
   }
   for (let k = 0; k < N; k++) if (!land[k]) type[k] = 0;
   // afstand (mm) fra hver celle til nærmeste bjerg/højfjeld (til bakkernes højde)
@@ -142,7 +136,15 @@ export function lavTerraen(ctx) {
 
   // ---------- 4. Klimazone (kun hvis der er skov) ----------
   const zoneAt = klimaZoner(atlas, T);
-  const AL = ctx.aabent === false ? null : aabentLand(ctx, type, zoneAt);
+  // Sne følger klimagrænserne (Søren 27.12.2026). Terrænet under sneen bliver stående og får selv sne på.
+  const sne = new Float32Array(N); let harSne = false;
+  for (let k = 0; k < N; k++) if (land[k] && (sne[k] = zoneAt.sne(ctx.tilPx([g.cx(k % g.nx), g.cy((k / g.nx) | 0)])))) harSne = true;
+  for (const f of T?.flader ?? []) {   // en isflade tegnet i atlasset (fx en gletsjer) er altid sne
+    if (f.type !== 'is' || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
+    const pg = klipPolygon(f.punkter, K); if (pg.length < 3) continue;
+    g.fyld([pg.map(P)], k => { if (land[k]) { sne[k] = 1; harSne = true; } });
+  }
+  const AL = ctx.aabent === false ? null : aabentLand({ ...ctx, sne: harSne ? sne : null }, type, zoneAt);
 
   // Åbent land-symboler må ikke overlappe terrænsymboler eller hinanden (de har ingen dækkende silhuet).
   let symOpt = null;
@@ -376,13 +378,16 @@ export function lavTerraen(ctx) {
   const fyldFarve = s => { const type = hSum.get(s).type, t = saet.farver && type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || type === 'is' ? 'none' : ctx.papir; };
   const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
-  const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
+  // symboler på sne fyldes med en lysere snefarve (kun på farvede kort; på sort-hvide er fyldet i forvejen papirets farve)
+  const medSne = p => { if (!harSne || !ctx.sneFyld || !S[p.sym].fyld || S[p.sym].img || !(p.type in SNE.symbol)) return false; const k = g.idx(p.x, p.y); return k >= 0 && sne[k] >= SNE.symbol[p.type]; };
+  const sneDefs = [...new Set(placeret.filter(medSne).map(p => p.sym))].map(s => `<g id="${id(s)}-sne"><path fill="${ctx.sneFyld}" d="${S[s].fyld}"/>${S[s].streg ? `<path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/>` : `<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/>`}</g>`).join('');
+  const svg = placeret.map(p => `<use href="#${id(p.sym)}${medSne(p) ? '-sne' : ''}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
   stat.traesorter = placeret.filter(p => p.sort).reduce((a, p) => ((a[p.sort] = (a[p.sort] ?? 0) + 1), a), {});
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
   stat.flodbjerg = { variant: fb, ...flodStat };
-  return { defs, svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke };
+  return { defs: defs + sneDefs, svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
@@ -445,7 +450,7 @@ function klimaFelt(atlas) {
   return { x0, y0, x1, y1 };
 }
 const zoneCacheAtlas = new WeakMap();
-function klimaZoner(atlas, T) {
+export function klimaZoner(atlas, T) {
   if (zoneCacheAtlas.has(atlas)) return zoneCacheAtlas.get(atlas);
   const C = 8, felt = klimaFelt(atlas);
   const I0 = Math.floor(felt.x0 / C), J0 = Math.floor(felt.y0 / C), W = Math.ceil(felt.x1 / C) - I0, H = Math.ceil(felt.y1 / C) - J0;
@@ -489,6 +494,28 @@ function klimaZoner(atlas, T) {
     const i = ci(p[0]), j = cj(p[1]);
     if (i < 0 || j < 0 || i >= W || j >= H) return null;
     const k = j * W + i; return bar[k] ? null : zoner[lab[k]] ?? 'udenfor';
+  };
+  // Sne ved scan-px-punktet p (0-1): 1 i arktisk klima, 0 i de varmere zoner, og en jævn overgang gennem det subarktiske bælte
+  // (afstanden til bæltets to sider). Regnes for hele verden, så et udsnit ikke ændrer sneen.
+  let sneFelt = null;
+  const lavSne = () => {
+    const G = { nx: W, ny: H, c: 1 }, ikkeKold = new Uint8Array(W * H), ikkeVarm = new Uint8Array(W * H); let kold = false, varm = false;
+    for (let k = 0; k < W * H; k++) {
+      const z = lab[k] >= 0 ? zoner[lab[k]] : null;
+      if (z === SNE.zone) kold = true; else ikkeKold[k] = 1;
+      if (z && z !== SNE.zone && z !== SNE.overgang) varm = true; else ikkeVarm[k] = 1;
+    }
+    const F = new Float32Array(W * H); if (!kold) return F;
+    if (!varm) return F.fill(1);
+    const dK = afstandsfelt(G, ikkeKold), dV = afstandsfelt(G, ikkeVarm);
+    for (let k = 0; k < W * H; k++) F[k] = dV[k] / (dK[k] + dV[k] || 1);
+    return F;
+  };
+  fn.sne = p => {
+    sneFelt ??= lavSne();
+    const x = p[0] / C - I0 - 0.5, y = p[1] / C - J0 - 0.5, i = Math.max(0, Math.min(W - 2, Math.floor(x))), j = Math.max(0, Math.min(H - 2, Math.floor(y)));
+    const u = Math.max(0, Math.min(1, x - i)), v = Math.max(0, Math.min(1, y - j)), k = j * W + i;
+    return (sneFelt[k] * (1 - u) + sneFelt[k + 1] * u) * (1 - v) + (sneFelt[k + W] * (1 - u) + sneFelt[k + W + 1] * u) * v;
   };
   zoneCacheAtlas.set(atlas, fn);
   return fn;
