@@ -12,11 +12,11 @@ header#top h1 { margin: 0; font: normal 1.45rem 'IM Fell English', Georgia, seri
 header#top a { color: var(--papir); opacity: .85; text-decoration: none; }
 header#top a:hover { opacity: 1; text-decoration: underline; }
 
-#vaerktoej { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1.1rem; background: var(--lys); border-bottom: 1px solid var(--kant); }
+#vaerktoej { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; padding: .5rem 1.1rem; background: var(--lys); border-bottom: 1px solid var(--kant); }
 #vaerktoej .felt { display: flex; align-items: center; gap: .4rem; color: var(--daempet); }
 #vaerktoej .fyld { flex: 1; }
 input[type=text], input[type=number], select { font: inherit; padding: .3rem .5rem; border: 1px solid var(--kant); border-radius: 6px; background: #fff; color: var(--moerk); }
-#titel { width: 11rem; }
+#titel { width: 9.5rem; }
 button { font: inherit; padding: .3rem .75rem; border: 1px solid var(--kant); border-radius: 6px; background: #fff; color: var(--moerk); cursor: pointer; }
 button:hover { border-color: var(--daempet); }
 button:disabled { opacity: .5; cursor: wait; }
@@ -104,3 +104,13 @@ input[type=range], input[type=checkbox] { accent-color: var(--moerk); }
 /* fejl under tegningen: rød statuslinje med knap, der kopierer fejlen */
 body.harFejl footer { background: #8b1a1a; color: #fff; }
 #kopierFejl { margin-left: .6rem; font: inherit; padding: 0 .5rem; border: 1px solid #fff8; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+
+/* sejltidstabellen: egen visning hen over kortet; rammen viser den side, der også udskrives */
+#sejltider { width: min(96vw, 1700px); height: 94vh; max-width: none; max-height: none; padding: 0; border: 0; border-radius: 10px; box-shadow: 0 10px 40px #0008; background: #fff; color: var(--moerk); overflow: hidden; }
+#sejltider[open] { display: flex; flex-direction: column; }
+#sejltider::backdrop { background: #0007; }
+#sejltider .top { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; padding: .55rem 1rem; background: var(--lys); border-bottom: 1px solid var(--kant); }
+#sejltider h2 { margin: 0; font-size: 1.15rem; }
+#sejltider .fyld { flex: 1; }
+#sejltidStatus { color: var(--daempet); }
+#sejltidRamme { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
