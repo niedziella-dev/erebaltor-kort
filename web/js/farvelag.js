@@ -46,7 +46,7 @@ function afstand(froe, W, H) {
 /**
  * @param pal  palet fra FARVEPALETTER
  * @param c    { felt, kystD, soeD (søernes ringe), graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}],
- *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, krat} på g, fra terrænet), traer ([{p, naal}]) }
+ *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, vildmark} på g, fra terrænet), traer ([{p, naal}]) }
  *               pxPrMm (valgfri; standard FARVELAG.pxPrMm = fuld opløsning til gem og udskrift) }
  * @returns    { svg: <image> der dækker feltet, stat }
  */

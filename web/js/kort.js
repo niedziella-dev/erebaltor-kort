@@ -49,7 +49,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
  * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel?, undertitel?, titelPos?:[x,y] (scan-px),
  *                   byer?: [1,2,3,4] (bystørrelser med på kortet), navne?: [{id, pos?:[x,y] scan-px, vinkel?}], tekster?: [{tekst, pos?, vinkel?}],
- *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), steppeFaktor?, kratFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
+ *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), vildmarkFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
 export function lavKort(atlas, symboler, opt, maal) {
@@ -491,7 +491,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
-      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, steppeFaktor: opt.steppeFaktor, kratFaktor: opt.kratFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
+      taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
