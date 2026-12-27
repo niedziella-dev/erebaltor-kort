@@ -207,10 +207,14 @@ export function lavTerraen(ctx) {
       return false;
     };
     const zoneCache = new Map();
+    const sneNavne = !harSne || sb ? null : navn === 'skov' ? SYM.snetrae : navn === 'hoejfjeld' ? SYM.snebjerg?.slice(0, 4) : navn === 'bjerge' ? SYM.snebjerg?.slice(4) : null;
+    const sneListe = sneNavne?.length && sneNavne.every(n => S[n]) ? sneNavne : null;
     let iRyg = false;   // forsøg (bjergkæder i farvestil): på kædens ryg kan sættet bruge egne kædesymboler
     const vaelgSymbol = (x, y) => {
       const kd = iRyg && saet.kaede?.[navn];
-      if (kd) return { sym: kd.symboler[Math.floor(R() * kd.symboler.length)], bredde: kd.bredde };
+      if (kd && !(sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn])) return { sym: kd.symboler[Math.floor(R() * kd.symboler.length)], bredde: kd.bredde };
+      // på sne: sneklædte træer og bjerge, hvis sættet har dem (ellers de almindelige)
+      if (harSne && sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn]) return { sym: sneListe[Math.floor(R() * sneListe.length)], sort: navn === 'skov' ? 'snetrae' : undefined };
       let liste;
       if (navn === 'skov') {
         const z = zoneAt([x, y], ctx);
@@ -349,6 +353,23 @@ export function lavTerraen(ctx) {
     }
     stat.antal[navn] = pkt.length;
   }
+  // ---------- Revner i isen på frosne søer ----------
+  if (ctx.frosneSoeer?.length && SYM.isrevne?.some(n => S[n])) {
+    const M = g.ny8(), c = SNE.revner, R = rng(froe ^ hash('isrevne')), navne = SYM.isrevne.filter(n => S[n]), pkt = [], celler = [];
+    g.fyld(ctx.frosneSoeer, k => { if (!land[k]) M[k] = 1; });
+    const D = afstandsfelt(g, M), afst = c.afstand / (ctx.sneFaktor || 1);
+    for (let k = 0; k < N; k++) if (M[k] && D[k] > c.kant) celler.push(k);
+    bland(celler, R);
+    for (const k of celler) {
+      const x = g.cx(k % g.nx), y = g.cy((k / g.nx) | 0), sy = S[navne[Math.floor(R() * navne.length)]], w = c.bredde[0] + (c.bredde[1] - c.bredde[0]) * R(), h = w / sy.w;
+      if (pkt.some(q => Math.hypot(q[0] - x, q[1] - y) < afst)) continue;
+      const boks = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+      if ([[boks.x0, y], [boks.x1, y], [x, boks.y0], [x, boks.y1]].some(q => { const i = g.idx(q[0], q[1]); return i < 0 || !M[i] || D[i] < c.kant * 0.5; }) || optSum(boks) > 0) continue;
+      pkt.push([x, y]);
+      placeret.push({ sym: navne.find(n => S[n] === sy), x, y: boks.y1, h, w, type: 'isrevne', bi: 0, ink: 0, prio: 0, fast: true });
+    }
+  }
+
   // ---------- Blækbudget: tynd jævnt ud i felter, der er for sorte (laveste prioritet først) ----------
   const pr = new Map();
   for (const p of placeret) { if (p.fast) continue; budget[p.bi] += p.ink; (pr.get(p.bi) ?? pr.set(p.bi, []).get(p.bi)).push(p); }
@@ -376,12 +397,16 @@ export function lavTerraen(ctx) {
   const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
   // farvestil: junglens og mangrovens kroner fyldes med fladens grønne farve, og klitterne fyldes ikke, så papirfarven ikke lyser op i fladen;
   // sne og is fyldes aldrig (papiret kan være lysere eller mørkere end isens farve)
-  const fyldFarve = s => { const type = hSum.get(s).type, t = saet.farver && type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || type === 'is' ? 'none' : ctx.papir; };
+  const fyldFarve = s => { const type = hSum.get(s).type, t = saet.farver && type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || type === 'is' || type === 'isrevne' ? 'none' : ctx.papir; };
   const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   // symboler på sne fyldes med en lysere snefarve (kun på farvede kort; på sort-hvide er fyldet i forvejen papirets farve)
-  const medSne = p => { if (!harSne || !ctx.sneFyld || !S[p.sym].fyld || S[p.sym].img || !(p.type in SNE.symbol)) return false; const k = g.idx(p.x, p.y); return k >= 0 && sne[k] >= SNE.symbol[p.type]; };
-  const sneDefs = [...new Set(placeret.filter(medSne).map(p => p.sym))].map(s => `<g id="${id(s)}-sne"><path fill="${ctx.sneFyld}" d="${S[s].fyld}"/>${S[s].streg ? `<path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/>` : `<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/>`}</g>`).join('');
+  const medSne = p => { if (!harSne || !ctx.sneFyld || !(S[p.sym].fyld || S[p.sym].img) || !(p.type in SNE.symbol)) return false; const k = g.idx(p.x, p.y); return k >= 0 && sne[k] >= SNE.symbol[p.type]; };
+  // Farvede billeder (2-Minute Tabletops bakker) får sne på ved at lægge lysheden om: skygger bliver blæk, resten sne
+  const sneSyms = [...new Set(placeret.filter(medSne).map(p => p.sym))];
+  const kanaler = hex => [1, 3, 5].map(i => f2(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const sneFilter = !sneSyms.some(s => S[s].img) ? '' : `<filter id="sne-paa-billede" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${'.3 .59 .11 0 0 '.repeat(3)}0 0 0 1 0"/><feComponentTransfer>${kanaler(ctx.sneFyld).map((v, i) => `<feFunc${'RGB'[i]} type="table" tableValues="${[0.15, 0.35, 0.8, 1, 1, 1].map(q => f2(v * q)).join(' ')}"/>`).join('')}</feComponentTransfer></filter>`;
+  const sneDefs = sneFilter + sneSyms.map(s => S[s].img ? `<g id="${id(s)}-sne"><use href="#${id(s)}" filter="url(#sne-paa-billede)"/></g>` : `<g id="${id(s)}-sne"><path fill="${ctx.sneFyld}" d="${S[s].fyld}"/>${S[s].streg ? `<path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/>` : `<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/>`}</g>`).join('');
   const svg = placeret.map(p => `<use href="#${id(p.sym)}${medSne(p) ? '-sne' : ''}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
   stat.traesorter = placeret.filter(p => p.sort).reduce((a, p) => ((a[p.sort] = (a[p.sort] ?? 0) + 1), a), {});

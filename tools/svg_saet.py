@@ -16,7 +16,7 @@ Kræver: opencv-python-headless, cairosvg, numpy.
 import sys, os, re, json, glob
 import numpy as np, cv2, cairosvg
 
-UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat', 'oerken', 'is'}
+UDEN_FOD = {'hoejtbjerg', 'bjerg', 'bakke', 'krat', 'oerken', 'is', 'snebjerg'}
 PX = 400   # rasterhøjde til blæk og silhuet
 
 

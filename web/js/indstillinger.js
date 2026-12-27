@@ -15,9 +15,10 @@ const VILDMARK = praefiks => {
 // har en terrænflade af typen "jungle" eller "oerken".
 const JUNGLE_OERKEN = praefiks => Object.fromEntries(['jungle', 'oerken'].map(rolle => [rolle, [1, 2, 3, 4, 5, 6, 7, 8].map(n => `${praefiks}${rolle} 0${n}`)]));
 
-// Mangrove og sne/is: otte symboler hver i hvert sæt. Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
-// Indtil symbolerne ligger i symbolfilerne, låner mangrove junglens, og isen er en flade uden symboler.
-const MANGROVE_IS = praefiks => Object.fromEntries(['mangrove', 'is'].map(rolle => [rolle, [1, 2, 3, 4, 5, 6, 7, 8].map(n => `${praefiks}${rolle} 0${n}`)]));
+// Mangrove og sne/is: otte symboler hver i hvert sæt (Mangrove_Is_01). Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
+// Sneklædte træer og bjerge samt revner i isen på frosne søer (Sne_01): snebjerg 01-04 er højfjeld, 05-08 er bjerge.
+// Begge er tegnet til kortsiden (december 2026). Et enkelt symbol skiftes ud ved at lægge en ny SVG med samme navn ind (tools/flet_symboler.py).
+const MANGROVE_IS = praefiks => Object.fromEntries([['mangrove', 8], ['is', 8], ['snetrae', 8], ['snebjerg', 8], ['isrevne', 4]].map(([rolle, n]) => [rolle, Array.from({ length: n }, (_, i) => `${praefiks}${rolle} 0${i + 1}`)]));
 export const SYMBOL_RESERVE = { mangrove: 'jungle' };
 
 // Hvilke symboler der bruges til hvad (Janssonius, undtagen træerne fra Blaeu og de Fer) (se rapporten for begrundelse).
@@ -348,6 +349,7 @@ const tmt = (fil) => ({
       palme: ['2MT Bamboo 2', '2MT Bamboo 3 1', '2MT Bamboo 3 2', '2MT Bamboo 3 3'],
       graes: ['2MT Bamboo 4'],
     },
+    ...MANGROVE_IS('2MS '),
   },
   maal: {
     hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
@@ -407,7 +409,7 @@ export const AABENT_FARVE = {
   U1: { type: 'sump', flade: '#a6c6b2' },
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
   O1: { type: 'oerken', flade: '#ead2a0', symboler: SYMBOLER.oerken, maal: {} },   // sandfarve + ørkensymbolerne
-  I1: { type: 'is', flade: '#d9e4e4', symboler: SYMBOLER.is, maal: {} },   // blåhvid + issymbolerne
+  I1: { type: 'is', flade: '#d9e4e4', symboler: MANGROVE_IS('2MS ').is, maal: {} },   // blåhvid + issymbolerne
 };
 export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning
 
@@ -499,6 +501,7 @@ export const SNE = {
   symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
   vand: 0.75,           // herfra er søer og floder frosne
   lys: 0.45,            // symbolernes sne: så meget lysere end snefarven (0 = samme farve, 1 = hvid)
+  revner: { bredde: [4, 6], afstand: 9, kant: 1.2 },   // revner i isen på frosne søer (mm); følger skyderen Sne og is
   isblaa: '#a9c3d3',    // farven, søernes og flodernes is blandes med snefarven
 };
 export const FARVEPALETTER = {
