@@ -186,6 +186,9 @@ export const SEJL = {
   krumningMinMm: 25,     // kun stræk længere end dette
   storhavn: 4,           // havne af denne størrelse forbindes altid med nærmeste anden storhavn (Søren 14.12.2026)
   udtynding: 1.0,        // A–B fjernes, hvis A–C og C–B begge er kortere end A–B × dette tal
+  spaerringEndePx: 8,    // sejlspærringer: en ende, der slutter højst så langt fra kysten (scan-px), føres helt ind til den
+  spaerringKystPx: 15,   // ... og kysten prøves som linje så tæt på spærringen (scan-px) ...
+  spaerringKystCeller: 3, // ... dog mindst så mange celler, så ruten ikke smutter over en smal landtange ved siden af
   mindsteRuteMm: 6,      // kortere forbindelser (havne i samme bugt) tegnes ikke
   // Stregtyper til afprøvning (A–D); bredde og streg i mm
   stile: {
