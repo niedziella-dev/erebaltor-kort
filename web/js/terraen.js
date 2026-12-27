@@ -370,7 +370,7 @@ export function lavTerraen(ctx) {
   stat.zoner = placeret.filter(p => p.zone).reduce((a, p) => ((a[p.zone] = (a[p.zone] ?? 0) + 1), a), {});
   stat.ms = Math.round(performance.now() - t0);
   stat.flodbjerg = { variant: fb, ...flodStat };
-  return { defs, svg, stat, placeret, flodKlip, masker: AL?.masker };
+  return { defs, svg, stat, placeret, flodKlip, masker: AL?.masker, styrke: AL?.styrke };
 }
 
 function bland(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
@@ -454,6 +454,12 @@ function klimaZoner(atlas, T) {
       const l = lab[jj * W + ii]; if (l >= 0) return zoner[l];
     }
     return 'udenfor';
+  };
+  // zonen i cellen med scan-px-punktet p; null, hvis en klimagrænse går gennem cellen, så siden må afgøres finere
+  fn.celle = p => {
+    const i = Math.floor(p[0] / C), j = Math.floor(p[1] / C);
+    if (i < 0 || j < 0 || i >= W || j >= H) return 'udenfor';
+    const k = j * W + i; return bar[k] ? null : zoner[lab[k]] ?? 'udenfor';
   };
   zoneCacheAtlas.set(atlas, fn);
   return fn;

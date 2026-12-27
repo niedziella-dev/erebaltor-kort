@@ -46,7 +46,7 @@ function afstand(froe, W, H) {
 /**
  * @param pal  palet fra FARVEPALETTER
  * @param c    { felt, kystD, soeD (søernes ringe), graenseD (SVG-sti i mm), terraenD: {type: SVG-sti}, froe: [{enhed, p:[mm]}], byer: [{land, p:[mm]}],
- *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, vildmark} på g, fra terrænet), traer ([{p, naal}]) }
+ *               boelger, boelgeBredde, g (0,5 mm-gitter), masker ({marker, steppe, sump, vildmark} på g, fra terrænet), styrke ({steppe} 0–255 på g), traer ([{p, naal}]) }
  *               pxPrMm (valgfri; standard FARVELAG.pxPrMm = fuld opløsning til gem og udskrift) }
  * @returns    { svg: <image> der dækker feltet, stat }
  */
@@ -140,11 +140,11 @@ export function farveLag(pal, c) {
   // åbent land fra terrænets masker (0,5 mm-gitter), blødt skaleret op
   const aaben = [];
   for (const [type, [farve, styrke]] of Object.entries(pal.aaben ?? {})) {
-    const M = c.masker?.[type]; if (!M || !c.g) continue;
+    const M = c.masker?.[type], St = c.styrke?.[type]; if (!M || !c.g) continue;   // styrke (0–255): glidende overgang i stedet for masken
     const g = c.g, m = nytLaerred(g.nx, g.ny);
     // willReadFrequently: masken ligger i hukommelsen (ikke på grafikkortet), så opskaleringen giver de samme pixels på siden og i arbejderen
     const mc = m.getContext('2d', { willReadFrequently: true }), id = mc.createImageData(g.nx, g.ny); let ant = 0;
-    for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4 + 3] = 255; ant++; }
+    for (let i = 0; i < M.length; i++) { const a = St ? St[i] : M[i] ? 255 : 0; if (a) { id.data[i * 4 + 3] = a; ant++; } }
     if (!ant) continue;
     mc.putImageData(id, 0, 0);
     const [, bl] = laerred(); bl.setTransform(1, 0, 0, 1, 0, 0); bl.filter = `blur(${(pal.blur ?? 1) * k}px)`; bl.imageSmoothingEnabled = true;

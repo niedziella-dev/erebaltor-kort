@@ -493,7 +493,7 @@ export function lavKort(atlas, symboler, opt, maal) {
     const t = lavTerraen({ atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
-    if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, saet.aabentFlader, g, felt);
+    if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);
     lag[terraenPlads] = `<g id="terraen">${t.svg}</g>`;
     // forsøg C: flodens udspring i bjergene tegnes ikke (floden begynder ved bjergfoden)
     if (t.flodKlip.some(c => c > 0)) {
@@ -515,7 +515,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Farvelag (palet) ----------
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
   }
 
@@ -617,18 +617,18 @@ function aabentFarve(saet, valg) {
 }
 
 // Maler maskerne (0,5 mm-gitter) som ét blødt rasterbillede og lægger det på land (clip). Kræver canvas (se raster.js).
-function aabentFladeBillede(masker, flader, g, felt) {
+function aabentFladeBillede(masker, styrke, flader, g, felt) {
   if (!kanRastere()) return '';
   const k = AABENT_FLADE.pxPrMm, W = Math.round(g.nx * g.c * k), H = Math.round(g.ny * g.c * k);
   const ud = nytLaerred(W, H);
   const uc = ud.getContext('2d');
   for (const [type, farve] of Object.entries(flader)) {
-    const M = masker[type]; if (!M) continue;
+    const M = masker[type], St = styrke?.[type]; if (!M) continue;
     const m = nytLaerred(g.nx, g.ny);
     const mc = m.getContext('2d'), id = mc.createImageData(g.nx, g.ny);
     const r = parseInt(farve.slice(1, 3), 16), gr = parseInt(farve.slice(3, 5), 16), b = parseInt(farve.slice(5, 7), 16);
     let n = 0;
-    for (let i = 0; i < M.length; i++) if (M[i]) { id.data[i * 4] = r; id.data[i * 4 + 1] = gr; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = 255; n++; }
+    for (let i = 0; i < M.length; i++) { const a = St ? St[i] : M[i] ? 255 : 0; if (a) { id.data[i * 4] = r; id.data[i * 4 + 1] = gr; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = a; n++; } }
     if (!n) continue;
     mc.putImageData(id, 0, 0);
     uc.save(); uc.filter = `blur(${AABENT_FLADE.blurMm * k}px)`; uc.globalAlpha = AABENT_FLADE.opacitet;
