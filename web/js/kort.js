@@ -3,7 +3,7 @@ import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengd
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen, klimaZoner } from './terraen.js';
 import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER, IS_FARVE, SNE } from './indstillinger.js';
-import { farveLag, vaskFarve, havFarve } from './farvelag.js';
+import { farveLag, vaskFarve, havFarve, bjergFarve } from './farvelag.js';
 import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
@@ -508,7 +508,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
-    const t = lavTerraen({ sneFyld, frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ sneFyld, bjergFarve: (type, sne) => pal ? bjergFarve(pal, type, sne) : blandHex(STIL.terraen?.[type] ?? STIL.papir, sneFarve ?? STIL.papir, sne), frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, overgang: opt.overgang !== false && (pal || !saet.farver), skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);

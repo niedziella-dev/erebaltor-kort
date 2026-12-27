@@ -16,6 +16,17 @@ const gennem = ([farve, ref]) => { const a = rgb(farve), b = rgb(ref); return a.
 /** Farven, som en vask giver på paletpapiret (til bysymboler og lignende). */
 export function vaskFarve(pal, f) { const t = gennem(f), p = rgb(pal.papir); return hex(p.map((v, i) => v * t[i])); }
 
+/** Bjergfladens farve, som farvelaget maler den på paletpapiret, med sneen på jorden lagt over (sne = 0–1 af snefarvens styrke). */
+export function bjergFarve(pal, type, sne = 0) {
+  const p = rgb(pal.papir), is = pal.is ?? IS_FARVE; let T = [1, 1, 1];
+  for (const t of type === 'hoejfjeld' ? ['bjerge', 'hoejfjeld'] : ['bjerge']) {
+    const F = pal.terraen?.[t]; if (!F) continue;
+    const f = gennem(F[0]), a = F[1]; T = T.map((v, i) => pal.type === 'daek' ? v * (1 - a) + f[i] * a : v * (1 - a * (1 - f[i])));
+  }
+  const s = rgb(is[0]), a = sne * is[1];
+  return hex(p.map((v, i) => v * T[i] * (1 - a) + s[i] * a));
+}
+
 /** Havets farve på åbent hav (uden kystbåndet), som farvelaget maler den; papirfarven hvis paletten ikke farver havet. */
 export function havFarve(pal) {
   const hv = pal.hav; if (!hv) return pal.papir;
