@@ -373,7 +373,7 @@ const tmt = (fil) => ({
     boelge: '#7a9fae',         // vandlinjer langs kysten
     blaek: '#3a2b1e',          // kyst, grænser, navne, sejlruter, ramme
     flodFarve: '#3f6f8c',      // floder
-    terraen: { bakker: '#cfd7a0', skov: '#b9cf94', jungle: '#9dbf7c', mangrove: '#8bb596', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0', is: '#eef5f9' },   // atlassets terrænflader (tegnes i denne rækkefølge)
+    terraen: { bakker: '#cfd7a0', skov: '#b9cf94', jungle: '#9dbf7c', mangrove: '#8bb596', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0', is: '#d9e4e4' },   // atlassets terrænflader (tegnes i denne rækkefølge)
   },
 });
 SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
@@ -407,7 +407,7 @@ export const AABENT_FARVE = {
   U1: { type: 'sump', flade: '#a6c6b2' },
   U2: { type: 'sump', flade: '#a6c6b2', symboler: ['Tegnet Sump 1', 'Tegnet Sump 2'], maal: { bredde: [4, 5], afstand: 4.5, kant: 1.2 } },
   O1: { type: 'oerken', flade: '#ead2a0', symboler: SYMBOLER.oerken, maal: {} },   // sandfarve + ørkensymbolerne
-  I1: { type: 'is', flade: '#eef5f9', symboler: SYMBOLER.is, maal: {} },   // blåhvid + issymbolerne
+  I1: { type: 'is', flade: '#d9e4e4', symboler: SYMBOLER.is, maal: {} },   // blåhvid + issymbolerne
 };
 export const AABENT_FLADE = { opacitet: 0.8, blurMm: 1.2, pxPrMm: 4 };   // fladernes bløde kant og opløsning
 
@@ -484,19 +484,22 @@ const MS = (rolle, n) => raekke(`2MS ${rolle} `, tal(1, n).map(i => String(i).pa
 //   terraen:  [farve, styrke] pr. terrænflade fra atlasset, blødt afrundet (blur mm)
 //   by:       udfyldning af bysymbolerne (ellers papirfarve)
 //   jungle og ørken er ikke målt på scanninger: jungle er en mørkere skovfarve, ørken en sandfarve (27.12.2026)
-//   is:       [farve, dækkeevne] for sne og is (hvidt/blåhvidt, Søren 27.12.2026): dækker de andre farver, også i vaskpaletterne; uden den bruges IS_FARVE
+//   is:       [farve, dækkeevne] for sne og is: en dæmpet blåhvid, tilpasset palettens papir (ren hvid var for skarp, Søren 27.12.2026).
+//             Den dækker de andre farver, også i vaskpaletterne; uden den bruges IS_FARVE
 //   aaben:    [farve, styrke] for marker/oerken/steppe/sump/vildmark (programmets zoner) · naaleskov: skovfarve hvor nåletræerne er i flertal · soe: søernes farve
 //   flod/graense: stregfarve (ellers blæk) · glorie: dækkeevne for navnenes papirkant
 const SCOT = '#decaaf', TURC = '#dbd2b9', ERYN = '#d4b99b', MERC = '#f3e5c8', LANG = '#ddcdbb', THUR = '#ecdaca', VDHT = '#e8dbc8', HVID = '#f4f2ec';
-export const IS_FARVE = ['#eef4f8', 0.95];
+export const IS_FARVE = ['#d9e4e4', 0.8];
 export const FARVEPALETTER = {
   A: {
     navn: 'A: Blaeu-kontur (1630–1670)', type: 'vask', papir: '#ede1c5', blaek: '#1e1812', glorie: 0.6,
+    is: ['#dcdfd3', 0.75],
     regioner: [['#e3c267', SCOT], ['#cd9a95', SCOT], ['#a0b595', SCOT], ['#c67961', SCOT]],
     region: { kant: 1.0, bredde: 4.0, fald: 1.4, flade: 0.05 },
   },
   B: {
     navn: 'B: Ortelius-fuldfarve (1570–1600)', type: 'vask', papir: '#efe1c3', blaek: '#1e1812', glorie: 0.6,
+    is: ['#d6dbd2', 0.75],
     regioner: [['#d8c06e', TURC], ['#afbf88', MERC], ['#e29665', MERC], ['#c38760', ERYN]],
     region: { kant: 1.0, bredde: 2.0, fald: 1.0, flade: 0.55 },
     hav: { farve: ['#8b969a', TURC], flade: 0.6, kyst: 0.35, bredde: 5 },
@@ -506,6 +509,7 @@ export const FARVEPALETTER = {
   },
   C: {
     navn: 'C: Van Santen-luksus (1660–1700)', type: 'vask', papir: '#ebdcc6', blaek: '#1e1812', glorie: 0.6,
+    is: ['#d8dedb', 0.8],
     regioner: [['#d4c290', LANG], ['#cca9b1', VDHT], ['#c2bb87', THUR], ['#b87474', THUR]],
     region: { kant: 0.9, bredde: 2.6, fald: 1.6, flade: 0 },
     hav: { farve: ['#97afbd', LANG], flade: 0.45, kyst: 0.55, bredde: 7 },
@@ -516,6 +520,7 @@ export const FARVEPALETTER = {
   // 2-Minute Tabletop: farveudgavens farver (lysegrønt land, blåligt hav, blå floder) som palet til alle stregsæt (Søren 25.12.2026)
   '2mt': {
     navn: '2-Minute Tabletop', type: 'daek', papir: '#f4eedb', blaek: '#3a2b1e', glorie: 0.45,
+    is: ['#d9e4e4', 0.85],
     regioner: [['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID], ['#dfe4b4', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.9 },
     hav: { farve: ['#a8c8d2', HVID], flade: 0.95, kyst: -0.3, bredde: 3 },
@@ -526,6 +531,7 @@ export const FARVEPALETTER = {
   // Erebaltors eget oversigtskort (Äventyrsspels Erebaltor, gouache), målt på Sørens scanning 14.12.2026.
   ereb: {
     navn: 'Ereb: det oprindelige Erebaltor-kort', type: 'daek', papir: '#eeeadb', blaek: '#1c1d19', glorie: 0.45,
+    is: ['#c9d3cf', 0.85],
     regioner: [['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID], ['#8a9128', HVID]],
     region: { kant: 0, bredde: 1, fald: 1, flade: 0.8 },
     hav: { farve: ['#557bc6', HVID], flade: 0.9, kyst: -0.8, bredde: 3 },
