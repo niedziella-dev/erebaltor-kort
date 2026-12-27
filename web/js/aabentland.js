@@ -1,16 +1,16 @@
-// Åbent land (trin 03): hvor der skal være marker og sump. Resten af landet er vildmark efter klima (Søren 27.12.2026):
+// Åbent land (trin 03): hvor der skal være marker, sump og ørken. Resten af landet er vildmark efter klima (Søren 27.12.2026):
 // i varme zoner tegnes den med steppens symboler (masken steppe), ellers med vildmarkens (masken vildmark).
 // Alle regler står i indstillinger.js (AABENT) og er godkendt af Søren 13.12.2026 (se projektets beslutninger).
 import { bbox, overlapper, klipPolygon, Gitter, afstandsfelt } from './geometri.js';
 import { AABENT, MARKFORM } from './indstillinger.js';
 import { markFormer } from './markform.js';
 
-export const LAG = { intet: 0, bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };
+export const LAG = { intet: 0, bakker: 1, skov: 2, jungle: 3, bjerge: 4, hoejfjeld: 5 };
 
 /**
  * ctx: { atlas, g (Gitter), land, P (scan-px -> mm), K (klipperamme i scan-px), floder ([[x, y, bredde]] i mm), tilPx }
  * type: terrænlag pr. celle (LAG), zoneAt: klimazone for et punkt i mm.
- * Returnerer { masker: { sump, marker, steppe, vildmark }, styrke: { steppe } (farvens styrke 0–255), bakke (Uint8: celle ligger på bakker), stat }.
+ * Returnerer { masker: { sump, marker, oerken, steppe, vildmark }, styrke: { steppe } (farvens styrke 0–255), bakke (Uint8: celle ligger på bakker), stat }.
  */
 export function aabentLand(ctx, type, zoneAt) {
   const { atlas, g, land, P, K, tilPx } = ctx;
@@ -19,9 +19,9 @@ export function aabentLand(ctx, type, zoneAt) {
   const mil = AABENT.pxPrMil * s;                   // mm pr. mil på dette kort
   const T = atlas.temalag.find(t => t.id === 'terraen');
 
-  // Flader tegnet direkte i atlasset (typerne findes i atlassets terrænlag, men er tomme i dag).
+  // Flader tegnet direkte i atlasset (typerne findes i atlassets terrænlag; nogle er tomme i dag).
   const fra = {};
-  for (const navn of ['sump', 'opdyrket', 'steppe']) {
+  for (const navn of ['sump', 'opdyrket', 'oerken', 'steppe']) {
     const M = g.ny8(); let n = 0;
     for (const f of T?.flader ?? []) {
       if (f.type !== navn || f.til != null || !overlapper(bbox(f.punkter), K)) continue;
@@ -92,26 +92,30 @@ export function aabentLand(ctx, type, zoneAt) {
     else if (type[k] === LAG.bakker) { marker[k] = 1; bakke[k] = 1; }   // halv tæthed på bakker
   }
 
+  // ---------- Ørken: kun fra atlassets flader; markerne om byer og floder bliver (som oaser) ----------
+  const oerken = g.ny8();
+  if (fra.oerken) for (let k = 0; k < N; k++) if (fra.oerken[k] && aaben(k) && !marker[k] && !sump[k]) oerken[k] = 1;
+
   // ---------- Vildmark: resten af det åbne land; steppe i varme/tørre klimazoner ----------
   // styrke.steppe (0–255) er farvefladens styrke: den glider over klimagrænsen, mens symbolerne skifter på selve grænsen.
   const steppe = g.ny8(), vildmark = g.ny8(), steppeStyrke = g.ny8();
   const { varm, glid } = varmeFelt(ctx, T, zoneAt);
   for (let k = 0; k < N; k++) {
-    if (!aaben(k) || marker[k] || sump[k]) continue;
+    if (!aaben(k) || marker[k] || sump[k] || oerken[k]) continue;
     const tegnet = fra.steppe?.[k];
     if (varm[k] || tegnet) steppe[k] = 1; else vildmark[k] = 1;
     steppeStyrke[k] = tegnet ? 255 : glid[k];
   }
 
   // ---------- Statistik (andel af landet) ----------
-  let nLand = 0; const a = { skov_bjerge_bakker: 0, marker: 0, steppe: 0, sump: 0, vildmark: 0 };
+  let nLand = 0; const a = { skov_bjerge_bakker: 0, marker: 0, oerken: 0, steppe: 0, sump: 0, vildmark: 0 };
   for (let k = 0; k < N; k++) {
     if (!land[k]) continue; nLand++;
-    if (marker[k]) a.marker++; else if (sump[k]) a.sump++; else if (steppe[k]) a.steppe++;
+    if (marker[k]) a.marker++; else if (sump[k]) a.sump++; else if (oerken[k]) a.oerken++; else if (steppe[k]) a.steppe++;
     else if (type[k] !== LAG.intet) a.skov_bjerge_bakker++; else a.vildmark++;
   }
   const andel = Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v / Math.max(1, nLand) * 1000) / 10]));
-  return { masker: { sump, marker, steppe, vildmark }, styrke: { steppe: steppeStyrke }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, markform: form, andel_af_land_pct: andel,
+  return { masker: { sump, marker, oerken, steppe, vildmark }, styrke: { steppe: steppeStyrke }, bakke, stat: { mm_pr_mil: Math.round(mil * 100) / 100, byer_med_zone: byer.length, markform: form, andel_af_land_pct: andel,
     atlasflader: Object.fromEntries(Object.entries(fra).map(([k, v]) => [k, !!v])) } };
 }
 

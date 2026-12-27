@@ -40,6 +40,7 @@ async function main() {
     raekke('Vildmark', `bredde ${m(t.vildmark.bredde)} · Vildmark_01`, SYMBOLER.vildmark.tempereret, t.vildmark);
     raekke('Vildmark (kold)', `zoner: ${AABENT.koldeZoner.join(', ')}`, SYMBOLER.vildmark.kold, t.vildmark);
     raekke('Vildmark (varm)', `bredde ${m(t.steppe.bredde)} · Popple Scrub (spredt græs)${st(AABENT.streg.steppe)}`, SYMBOLER.steppe, t.steppe, AABENT.streg.steppe);
+    raekke('Ørken', `bredde ${m(t.oerken.bredde)} · Jungle_Oerken_01`, SYMBOLER.oerken, t.oerken);
     raekke('Sump', `bredde ${m(t.sump.bredde)} · Harrewyn Marshland${st(AABENT.streg.sump)}`, SYMBOLER.sump, t.sump, AABENT.streg.sump);
   } else {
   raekke('Højfjeld', `bredde ${m(c.hoejfjeld.bredde)}`, SYMBOLER.hoejfjeld, c.hoejfjeld);
@@ -49,6 +50,7 @@ async function main() {
     const zoner = Object.entries(SKOV_SAET).filter(([, s]) => s[sort]).map(([z]) => z).join(', ');
     raekke(`Skov: ${SORTNAVN[sort]}`, `højde ${m(c.skov.hoejde)} · zoner: ${zoner}${NAERMESTE[sort] ? ' · nærmeste symbol (findes ikke i sættet)' : ''}`, navne, c.skov, TRAE_STREG[sort]);
   }
+  raekke('Jungle', `højde ${m(c.jungle.hoejde)} · Jungle_Oerken_01`, SYMBOLER.jungle, c.jungle);
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">
 <rect width="${papir.w}" height="${papir.h}" fill="${STIL.papir}"/>${out.join('')}</svg>`;
@@ -95,6 +97,8 @@ async function wuggyArk(S0, saet) {
   raekke('Vildmark', `bredde ${m(M('vildmark').bredde)} · Vildmark_01`, W.vildmark.tempereret, M('vildmark'));
   raekke('Vildmark (varm)', `bredde ${m(M('steppe').bredde)} · Grass Field`, W.steppe, M('steppe'));
   raekke('Sump', `bredde ${m(M('sump').bredde)} · Swamps`, W.sump, M('sump'));
+  raekke('Jungle', `højde ${m(M('jungle').hoejde)} · Jungle_Oerken_01`, W.jungle, M('jungle'));
+  raekke('Ørken', `bredde ${m(M('oerken').bredde)} · Jungle_Oerken_01`, W.oerken, M('oerken'));
   raekke('By str. 4', `højde ${saet.by['4h'].h} mm · Castles`, saet.by['4h'].navne, { h: saet.by['4h'].h });
   raekke('By str. 3', `højde ${saet.by['3'].h} mm · Settlements`, saet.by['3'].navne, { h: saet.by['3'].h });
   raekke('By str. 2', `højde ${saet.by['2'].h} mm · Houses`, saet.by['2'].navne, { h: saet.by['2'].h });
