@@ -1,14 +1,14 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
 import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING } from './indstillinger.js';
-import { aabentLand } from './aabentland.js';
+import { aabentLand, LAG } from './aabentland.js';
 
-const TYPER = { bakker: 1, skov: 2, bjerge: 3, hoejfjeld: 4 };   // højere tal = øverste lag
+const TYPER = { bakker: LAG.bakker, skov: LAG.skov, jungle: LAG.jungle, bjerge: LAG.bjerge, hoejfjeld: LAG.hoejfjeld };   // højere tal = øverste lag
 const LANDTYPER = new Set(['hoejfjeld', 'bjerge', 'bakker', 'skovbakker']);   // FELLES.bjergLand: symbolet skal holde sig på land
-const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'sump', 'marker', 'steppe', 'vildmark'];  // placeringsprioritet
-const AABNE = new Set(['sump', 'marker', 'steppe', 'vildmark']);
+const RAEKKEFOELGE = ['hoejfjeld', 'bjerge', 'bakker', 'skovbakker', 'skov', 'jungle', 'sump', 'marker', 'oerken', 'steppe', 'vildmark'];  // placeringsprioritet
+const AABNE = new Set(['sump', 'marker', 'oerken', 'steppe', 'vildmark']);
 const BJERGTYPER = new Set(['hoejfjeld', 'bjerge']);   // følger ?flodbjerg-reglen   // åbent land (trin 03)
-// skovbakker = spredte bakkesymboler, hvor skov ligger oven på bakker
+// skovbakker = spredte bakkesymboler, hvor skov eller jungle ligger oven på bakker
 
 /**
  * ctx: { atlas, S (symboler), felt, P (scan-px -> mm), K (klipperamme i scan-px), land (Uint8Array på gitteret),
@@ -39,16 +39,16 @@ export function lavTerraen(ctx) {
   if (ctx.sump?.afstand) cfg.sump = { ...cfg.sump, afstand: ctx.sump.afstand };
   // tæt kerne (KERNETRIN; fra som standard): { faktor, dybde, fast }, hvor faktor ganges på typens egen afstand; null = ingen
   const saetKerne = (t, k) => { if (k !== undefined && cfg[t]) cfg[t] = { ...cfg[t], kerne: k && { afstand: k.afstand ?? cfg[t].afstand * k.faktor, dybde: k.dybde, fast: k.fast ?? true } }; };
-  saetKerne('skov', ctx.skovKerne);
+  for (const t of ['skov', 'jungle']) saetKerne(t, ctx.skovKerne);
   for (const t of ['hoejfjeld', 'bjerge']) saetKerne(t, ctx.bjergKerne);
   saetKerne('bakker', ctx.bakkeKerne);
   const skaler = (c, f) => ({ ...c, afstand: c.afstand / f, ...(c.kerne ? { kerne: { ...c.kerne, afstand: c.kerne.afstand / f } } : {}) });
-  if (ctx.skovFaktor && ctx.skovFaktor !== 1) cfg.skov = skaler(cfg.skov, ctx.skovFaktor);
+  if (ctx.skovFaktor && ctx.skovFaktor !== 1) for (const t of ['skov', 'jungle']) cfg[t] = skaler(cfg[t], ctx.skovFaktor);
   if (ctx.bjergFaktor && ctx.bjergFaktor !== 1) for (const t of ['hoejfjeld', 'bjerge']) cfg[t] = skaler(cfg[t], ctx.bjergFaktor);
   // bakker har egen skyder (26.12.2026); uden den følger de bjergene, så gamle links tegner det samme kort
   const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
   if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
-  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
+  if (ctx.vildmarkFaktor && ctx.vildmarkFaktor !== 1) for (const t of ['oerken', 'steppe', 'vildmark']) cfg[t] = skaler(cfg[t], ctx.vildmarkFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
@@ -159,11 +159,11 @@ export function lavTerraen(ctx) {
       symOpt = g.ny8();
       for (const p of placeret) markerBoks({ x0: p.x - p.w * 0.45, x1: p.x + p.w * 0.45, y0: p.y - p.h * 0.9, y1: p.y });
     }
-    const v = TYPER[sb ? 'skov' : navn];
+    const lag = sb ? [TYPER.skov, TYPER.jungle] : [TYPER[navn]];
     const c = sb ? { ...cfg.bakker, ...cfg.skovBakker } : cfg[navn];
     let region = g.ny8(), n = 0;
     if (aaben) { region = AL.masker[navn]; for (let k = 0; k < N; k++) n += region[k]; }
-    else for (let k = 0; k < N; k++) if (type[k] === v && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
+    else for (let k = 0; k < N; k++) if (lag.includes(type[k]) && (!sb || bakkeUnder[k])) { region[k] = 1; n++; }
     if (!n) { stat.antal[navn] = 0; continue; }
     // luk båndet: højere bjergtyper tæller som inde, så kantafstanden kun måles fra den ydre kant
     let maske = region;
@@ -255,7 +255,7 @@ export function lavTerraen(ctx) {
         if (iVand) { if (ctx.bjergLand !== false) return false; stat.iVand = (stat.iVand ?? 0) + 1; }
       }
       if (aaben && (vandSum(boks) > 0 || !boksFri(boks))) return false;
-      if (navn === 'skov' && cfg.skovBakker?.friTraeer) {
+      if ((navn === 'skov' || navn === 'jungle') && cfg.skovBakker?.friTraeer) {
         const m = cfg.skovBakker.friTraeer;
         for (const b of skovBakkeBokse) if (boks.x1 > b.x0 - m && boks.x0 < b.x1 + m && boks.y1 > b.y0 - m && boks.y0 < b.y1 + m) return false;
       }
@@ -362,7 +362,9 @@ export function lavTerraen(ctx) {
   const hSum = new Map();
   for (const p of placeret) { const v = hSum.get(p.sym) ?? { h: 0, n: 0, type: p.type, sort: p.sort }; v.h += p.h; v.n++; hSum.set(p.sym, v); }
   const streg = s => { if (saet.ingenStreg && s.startsWith(saet.praefiks)) return ''; const v = hSum.get(s), w = v.type === 'sump' && ctx.sump?.streg !== undefined ? ctx.sump.streg : v.type === 'skov' ? TRAE_STREG[v.sort] : AABENT.streg[v.type]; return w ? ` stroke="${ctx.blaek}" stroke-width="${Math.round(w / (v.h / v.n) * 1e4) / 1e4}" stroke-linejoin="round"` : ''; };
-  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${ctx.papir}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
+  // farvestil: junglens kroner fyldes med fladens grønne farve, og klitterne fyldes ikke, så papirfarven ikke lyser op i fladen
+  const fyldFarve = s => { const t = saet.farver && hSum.get(s).type; return t === 'jungle' ? saet.farver.terraen?.jungle ?? ctx.papir : t === 'oerken' ? 'none' : ctx.papir; };
+  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   const svg = placeret.map(p => `<use href="#${id(p.sym)}" transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"/>`).join('');
   stat.symboler_brugt = brugte;
