@@ -19,7 +19,7 @@ Siden er en kortside med værktøjslinje (titel, papir, byer 1–4, ny opstillin
 &aabentstil=M1–M3,S1–S2,U1–U2|nej                    åbent land i farveudgaven (standard M3,S2,U2)
 &bjergstil=U1|U2|K0|K1–K4|L1–L3                    bjerge i farveudgaven (standard U1: uden "rugged grey 10", huller i kæden fyldes)
 &bynavnbjerg=side|nu|fod|sidefod                    bynavne i bjerge (standard side: navnet lægges hvor det dækker mindst bjerg)
-&skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &steppetaethed=1.2 &opdyrket=0.7 &budget=0.3
+&skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 &steppetaethed=1.2 &krattaethed=1.2 &opdyrket=0.7 &budget=0.3
 &terraen=nej &aabent=nej &sejlruter=nej|A–D &kompas=nej|kartusche
 &skovkerne=A–D &bjergkerne=A–C &skovbakker=20 &flodbjerg=nu|A–D &bakkekerne=ja
 &undertitel=… &titelpos=x,y

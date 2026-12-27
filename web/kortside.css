@@ -43,7 +43,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #tegner { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); background: var(--moerk); color: var(--papir); padding: .35rem .9rem; border-radius: 999px; font-size: .9rem; }
 #hjaelp { position: absolute; left: 50%; bottom: .5rem; transform: translateX(-50%); color: #efe8d7cc; font-size: .8rem; pointer-events: none; white-space: nowrap; }
 
-#panel { width: 22rem; flex: none; overflow-y: auto; background: var(--lys); border-left: 1px solid var(--kant); padding: .9rem 1.1rem 2rem; }
+#panel { width: 22rem; flex: none; overflow-y: auto; background: var(--lys); border-left: 1px solid var(--kant); padding: .9rem 1.1rem .8rem; }
 #panel h2 { margin: 0 0 .6rem; font-size: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
 #panel h3 { margin: 1rem 0 .4rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--daempet); }
 #panel .luk { border: 0; background: none; font-size: 1.3rem; padding: 0 .3rem; }
@@ -71,6 +71,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .side2top { display: flex; justify-content: space-between; align-items: center; }
 #panel .tilbage { border: 0; background: none; padding: .2rem 0; font-size: .95rem; }
 #side2 h2 { margin: .2rem 0 .3rem; }
+#side2 .valg { margin: .3rem 0; }
 #side2 h3 { margin: .55rem 0 .25rem; }   /* siden skal kunne ses uden at rulle ved 1500×940 */
 .valg { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .4rem 0; }
 .valg select, .valg input[type=number] { max-width: 13rem; }

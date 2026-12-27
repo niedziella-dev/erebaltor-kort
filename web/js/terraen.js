@@ -52,6 +52,7 @@ export function lavTerraen(ctx) {
   const bakkeFaktor = ctx.bakkeFaktor ?? ctx.bjergFaktor;
   if (bakkeFaktor && bakkeFaktor !== 1) cfg.bakker = skaler(cfg.bakker, bakkeFaktor);
   if (ctx.steppeFaktor && ctx.steppeFaktor !== 1 && cfg.steppe) cfg.steppe = skaler(cfg.steppe, ctx.steppeFaktor);
+  if (ctx.kratFaktor && ctx.kratFaktor !== 1 && cfg.krat) cfg.krat = skaler(cfg.krat, ctx.kratFaktor);
   const froe = ctx.froe ?? FELLES.froe;
   const T = atlas.temalag.find(t => t.id === 'terraen');
   const N = g.nx * g.ny;
