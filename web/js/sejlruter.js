@@ -11,7 +11,9 @@
 // Ruterne holder sig lidt fra kysten (strafbånd), men kan gå gennem smalle sund.
 // Atlassets sejlspærringer må ingen rute krydse: de prøves som linjer (class Spaerre), ikke som celler i vandmasken,
 // så de er lige tætte ved alle målestokke, også når en celle er bredere end sundet.
-import { klipPolygon, klipLinje, overlapper, bbox, chaikin, afstandsfelt, Gitter, laengde } from './geometri.js';
+// På store udsnit er en søgecelle bredere end mange sunde. Derfor afgør en fin vandmaske (class Vandnet), hvilke celler der
+// hænger sammen: et smalt sund er åbent, og en smal landtange er lukket, uanset målestokken.
+import { indeIPolygon, klipPolygon, klipLinje, overlapper, bbox, chaikin, afstandsfelt, Gitter, laengde } from './geometri.js';
 import { SEJL } from './indstillinger.js';
 
 const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
@@ -38,7 +40,6 @@ class Hob {
 }
 
 const BIT = NB.map((_, n) => 1 << n);
-const RETNING = (di, dj) => NB.findIndex(([x, y]) => x === di && y === dj);
 
 // Skærer linjestykkerne a–b og c–d hinanden (berøring tæller med)?
 function skaerer(a, b, c, d) {
@@ -106,6 +107,121 @@ class Spaerre {
 }
 
 /**
+ * Søgegitteret som et net af vandområder. Hver celle deles i n × n fine celler (n ulige, så midten er den samme). Vandet i en celle
+ * kan bestå af flere adskilte områder, og hvert område er en knude. To knuder er naboer, når vandet hænger sammen over
+ * cellegrænsen. Knude k < N er cellen k's hovedområde; flere områder i samme celle får numre fra N og op.
+ * På små udsnit er n = 1: så er hver vandcelle én knude.
+ */
+class Vandnet {
+  constructor(g, gf, n, fin, spaerre) {
+    Object.assign(this, { g, gf, n, fin, spaerre });
+    const { nx, ny } = g, N = nx * ny, nn = n * n, fx = gf.nx;
+    this.N = N; this.vand = new Uint8Array(N); this.ekstra = []; this.celle = [];   // ekstra knuder: position og celle
+    this.pos = new Map();         // positionen, når den ikke er cellens midte
+    this.omraade = new Uint8Array(n > 1 ? fin.length : 0);   // fin celle -> områdets nummer i sin celle (1, 2 …)
+    this.knuder = new Map();      // celle -> knudenumre for område 1, 2 … (kun når cellen er delt)
+    const antal = new Uint16Array(N);
+    if (n === 1) for (let k = 0; k < N; k++) antal[k] = fin[k];
+    else for (let f = 0, j = 0; j < gf.ny; j++) { const r = Math.floor(j / n) * nx; for (let i = 0; i < fx; i++, f++) if (fin[f]) antal[r + ((i / n) | 0)]++; }
+    const spaerret = new Uint8Array(N);   // celler, en spærring går igennem
+    if (spaerre) for (let f = 0; f < fin.length; f++) if (spaerre.lukket[f]) spaerret[this.celleAf(f)] = 1;
+    // Åbne celler (rent vand, også hos naboerne) klares med regning; resten får deres naboer skrevet op.
+    const rent = k => antal[k] === nn && !spaerret[k];
+    this.kanter = new Map();
+    const delte = [];
+    for (let k = 0; k < N; k++) {
+      if (!antal[k]) continue;
+      this.vand[k] = 1;
+      if (n > 1 && !rent(k)) this.del(k);
+    }
+    for (let k = 0; k < N; k++) {
+      if (!antal[k]) continue;
+      const i = k % nx, j = (k - i) / nx;
+      let aaben = rent(k);
+      for (let b = Math.max(0, j - 1); aaben && b <= Math.min(ny - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(nx - 1, i + 1); a++) if (!rent(b * nx + a)) { aaben = false; break; }
+      if (!aaben) delte.push(k);
+    }
+    for (const k of delte) this.skrivNaboer(k);
+  }
+  celleAf(f) { const i = f % this.gf.nx; return Math.floor((f - i) / this.gf.nx / this.n) * this.g.nx + Math.floor(i / this.n); }
+  /** Deler en celles vand i sammenhængende områder. */
+  del(k) {
+    const { n, gf, fin, omraade, g, spaerre } = this, i0 = (k % g.nx) * n, j0 = Math.floor(k / g.nx) * n, fx = gf.nx;
+    const midt = (n - 1) / 2, fMidt = (j0 + midt) * fx + i0 + midt, fundet = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const f0 = (j0 + j) * fx + i0 + i; if (!fin[f0] || omraade[f0]) continue;
+      const nr = fundet.length + 1, stak = [f0]; let naer = f0, nd = Infinity, st = 0; omraade[f0] = nr;
+      while (stak.length) {
+        const f = stak.pop(), a = f % fx - i0, b = Math.floor(f / fx) - j0, d = (a - midt) ** 2 + (b - midt) ** 2; st++;
+        if (d < nd) { nd = d; naer = f; }
+        for (let r = 0; r < 4; r++) {
+          const [di, dj] = NB[r]; if (a + di < 0 || b + dj < 0 || a + di >= n || b + dj >= n) continue;
+          const q = f + dj * fx + di; if (fin[q] && !omraade[q] && !(spaerre && spaerre.lukket[f] & BIT[r])) { omraade[q] = nr; stak.push(q); }
+        }
+      }
+      fundet.push({ naer, st });
+    }
+    // hovedområdet er det, cellens midte ligger i, ellers det største
+    const hoved = omraade[fMidt] ? omraade[fMidt] - 1 : fundet.reduce((b, x, i) => (x.st > fundet[b].st ? i : b), 0);
+    const ids = fundet.map((x, i) => {
+      const id = i === hoved ? k : this.N + this.ekstra.push(k) - 1;
+      if (x.naer !== fMidt) this.pos.set(id, [gf.cx(x.naer % fx), gf.cy(Math.floor(x.naer / fx))]);
+      return id;
+    });
+    if (ids.length > 1) this.knuder.set(k, ids);
+  }
+  get antal() { return this.N + this.ekstra.length; }
+  celleFor(id) { return id < this.N ? id : this.ekstra[id - this.N]; }
+  punkt(id) { return this.pos.get(id) ?? [this.g.cx(id % this.g.nx), this.g.cy(Math.floor(id / this.g.nx))]; }
+  /** Knuden for en fin vandcelle. */
+  knude(f) { const k = this.celleAf(f), ids = this.knuder.get(k); return ids ? ids[this.omraade[f] - 1] : k; }
+  /** Knudepar (a, b), der hænger sammen over grænsen fra celle k i retning r (0–3). */
+  over(k, r) {
+    const { n, gf, g, fin, spaerre } = this, [di, dj] = NB[r], i = k % g.nx, j = Math.floor(k / g.nx), ud = [];
+    if (i + di < 0 || j + dj < 0 || i + di >= g.nx || j + dj >= g.ny || !this.vand[k + dj * g.nx + di]) return ud;
+    for (let t = 0; t < n; t++) {
+      const a = di ? i * n + (di > 0 ? n - 1 : 0) : i * n + t, b = dj ? j * n + (dj > 0 ? n - 1 : 0) : j * n + t;
+      const f = b * gf.nx + a, q = f + dj * gf.nx + di;
+      if (!fin[f] || !fin[q] || (spaerre && spaerre.lukket[f] & BIT[r])) continue;
+      const x = this.knude(f), y = this.knude(q); if (!ud.some(p => p[0] === x && p[1] === y)) ud.push([x, y]);
+    }
+    return ud;
+  }
+  /** Skriver naboerne op for alle knuder i celle k, i samme rækkefølge som NB. */
+  skrivNaboer(k) {
+    const { g } = this, ids = this.knuder.get(k) ?? [k];
+    const lige = [0, 1, 2, 3].map(r => this.over(k, r));
+    for (const id of ids) {
+      const ud = [];
+      for (let r = 0; r < 4; r++) for (const [a, b] of lige[r]) if (a === id) ud.push([r, b]);
+      // skråt: kun når begge veje om hjørnet er vand, og den lige linje er fri
+      for (let r = 4; r < 8; r++) {
+        const [di, dj] = NB[r], v = di > 0 ? 0 : 1, l = dj > 0 ? 2 : 3;
+        const om = (r1, r2) => { const m = new Set(); for (const [a, b] of lige[r1]) if (a === id) for (const [x, y] of this.over(this.celleFor(b), r2)) if (x === b) m.add(y); return m; };
+        const m1 = om(v, l); if (!m1.size) continue;
+        for (const y of om(l, v)) if (m1.has(y) && this.friLinje(id, y, r)) ud.push([r, y]);
+      }
+      this.kanter.set(id, ud);
+    }
+  }
+  friLinje(a, b, r) {
+    const { gf, fin, spaerre, n } = this;
+    if (n === 1) return !(spaerre && spaerre.lukket[a] & BIT[r]);
+    const p = this.punkt(a), q = this.punkt(b), m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / gf.c * 2);
+    for (let t = 1; t < m; t++) if (!fin[gf.idx(p[0] + (q[0] - p[0]) * t / m, p[1] + (q[1] - p[1]) * t / m)]) return false;
+    return !spaerre?.krydser(p, q);
+  }
+  /** Kalder fn(nabo, retning i NB, længde) for hver nabo til knuden. */
+  naboer(id, fn) {
+    const { g } = this, l = this.kanter.get(id);
+    if (l) { for (const [r, q] of l) fn(q, r, this.pos.size && (this.pos.has(id) || this.pos.has(q)) ? afstand(this.punkt(id), this.punkt(q)) : NB[r][2] * g.c); return; }
+    const i = id % g.nx, j = (id - i) / g.nx;
+    for (let r = 0; r < 8; r++) { const [di, dj, lg] = NB[r]; if (i + di >= 0 && j + dj >= 0 && i + di < g.nx && j + dj < g.ny) fn(id + dj * g.nx + di, r, lg * g.c); }
+  }
+}
+const afstand = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+/**
  * @param ctx { atlas, U (udsnit i scan-px), s (mm pr. scan-px), spaerringer (de aktive sejlspærringer), opt }
  * @returns { havne:[{id,navn,px}], ruter:[{a,b,px:[[x,y]...], laengde_px}] } i scan-px
  */
@@ -116,45 +232,69 @@ export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
   // søgegitteret følger målestokken: mindst cellePx scan-px og mindst celleMm på papiret (store udsnit regnes hurtigere)
   const c = Math.max(cfg.cellePx, (cfg.celleMm ?? 0) / s);
   const g = new Gitter(R, c);
-  const { nx, ny } = g, N = nx * ny;
+  // den fine vandmaske: hver søgecelle deles i n × n (n = 1 på små udsnit, hvor cellerne er fine nok i sig selv)
+  const n = c <= cfg.finPx ? 1 : 2 * Math.ceil((c / cfg.finPx - 1) / 2) + 1;
+  const gf = n === 1 ? g : new Gitter({ x0: g.x0, y0: g.y0, x1: g.x0 + (g.nx - 0.5 / n) * c, y1: g.y0 + (g.ny - 0.5 / n) * c }, c / n);
 
   // 1. Vandmaske (land = 1 med lige-ulige-reglen over alle kystringe; søer er huller i landet)
-  const land = g.ny8();
   const ringe = atlas.kyst.ringe.filter(r => r.til == null && overlapper(bbox(r.punkter), R)).map(r => klipPolygon(r.punkter, R)).filter(p => p.length >= 3);
-  g.fyld(ringe, k => (land[k] = 1));
-  const vand = new Uint8Array(N); for (let k = 0; k < N; k++) vand[k] = land[k] ? 0 : 1;
-  const D = afstandsfelt(g, vand);    // afstand til land i scan-px
+  const vandmaske = gt => { const v = gt.ny8().fill(1); gt.fyld(ringe, k => (v[k] = 0)); return v; };
+  const midtVand = vandmaske(g), vand = n === 1 ? midtVand : vandmaske(gf);   // vand: den fine maske
+  const D = afstandsfelt(g, midtVand);    // afstand til land i scan-px
+  const landD = p => { const f = gf.idx(p[0], p[1]); return f < 0 ? null : vand[f] ? D[g.idx(p[0], p[1])] ?? 0 : -1; };   // null = uden for, -1 = land
 
   // Sejlspærringer inden for søgeområdet (null = ingen)
   const sp = spaerringer.filter(x => overlapper(bbox(x.punkter), R));
-  const spaerre = sp.length ? new Spaerre(g, sp, ringe, cfg) : null;
+  const spaerre = sp.length ? new Spaerre(gf, sp, ringe, cfg) : null;
+  const net = new Vandnet(g, gf, n, vand, spaerre), N = net.antal;
 
   // Strafbånd: dyrere tæt på kysten
   const D0 = cfg.kystafstandMm / s;
   const pris = new Float32Array(N);
   for (let k = 0; k < N; k++) {
-    if (!vand[k]) { pris[k] = Infinity; continue; }
-    const t = Math.max(0, 1 - D[k] / D0);
+    const t = Math.max(0, 1 - D[net.celleFor(k)] / D0);
     pris[k] = 1 + cfg.kystStraf * t * t;
   }
 
   // 2. Havne
   const havne = [];
-  // Flodhavne: ruten starter ved flodens munding (den ende af flodens løb, der ligger nærmest havet)
-  const flodloeb = (atlas.temalag.find(t => t.id === 'geografisk')?.floder ?? []);
-  const munding = flodId => {
+  // Flodhavne: ruten starter ved flodens munding, dvs. løbets sidste punkt (atlasset tegner floder fra
+  // kilden mod mundingen). Løber floden ud i en sø eller en anden flod, følges floderne videre til havet.
+  const flodloeb = (atlas.temalag.find(t => t.id === 'geografisk')?.floder ?? []).filter(f => f.punkter?.length > 1);
+  const soeer = atlas.kyst.ringe.filter(r => r.til == null && r.type === 'vand').map(r => ({ pts: [...r.punkter, r.punkter[0]], b: bbox(r.punkter) }));
+  const enderAf = f => [f.punkter[0], f.punkter[f.punkter.length - 1]];
+  const iBoks = (p, b, m) => p[0] >= b.x0 - m && p[0] <= b.x1 + m && p[1] >= b.y0 - m && p[1] <= b.y1 + m;
+  const naerLinje = (p, pts, maks) => iBoks(p, bbox(pts), maks) && pts.some((q, i) => i && afstand(naermestePaa(p, pts[i - 1], q), p) <= maks);
+  const soeVed = p => soeer.find(r => iBoks(p, r.b, cfg.soeForbindPx) && (indeIPolygon(p, r.pts) || naerLinje(p, r.pts, cfg.soeForbindPx)));
+  const mundingAf = loeb => {
     let bedst = null;
-    for (const f of flodloeb) {
-      if (f.enhed_id !== flodId || !(f.punkter?.length > 1)) continue;
-      for (const e of [f.punkter[0], f.punkter[f.punkter.length - 1]]) {
-        const k0 = g.idx(e[0], e[1]); if (k0 < 0) continue;
-        const k = vand[k0] ? k0 : naermesteVand(g, vand, k0, Math.ceil(cfg.mundingMaksPx / c));
-        if (k < 0) continue;
-        const d = Math.hypot(g.cx(k % nx) - e[0], g.cy(Math.floor(k / nx)) - e[1]);
-        if (!bedst || d < bedst.d) bedst = { d, k, px: [g.cx(k % nx), g.cy(Math.floor(k / nx))] };
-      }
+    for (const f of loeb) {
+      const e = f.punkter[f.punkter.length - 1];
+      const k0 = gf.idx(e[0], e[1]); if (k0 < 0) continue;
+      const k = vand[k0] ? k0 : naermesteVand(gf, vand, k0, Math.ceil(cfg.mundingMaksPx / gf.c));
+      if (k < 0) continue;
+      const px = [gf.cx(k % gf.nx), gf.cy(Math.floor(k / gf.nx))], d = afstand(px, e);
+      if (!bedst || d < bedst.d) bedst = { d, k: net.knude(k), px };
     }
     return bedst;
+  };
+  const iSoe = m => soeer.some(r => iBoks(m.px, r.b, 0) && indeIPolygon(m.px, r.pts));
+  const munding = flodId => {
+    let trin = flodloeb.filter(f => f.enhed_id === flodId);
+    const foerste = mundingAf(trin); if (foerste && !iSoe(foerste)) return foerste;
+    // først med strømmen; har vandløbet intet udløb i havet, ad en af de floder, det hænger sammen med
+    for (const medStroem of [true, false]) {
+      const set = new Set(trin = flodloeb.filter(f => f.enhed_id === flodId));
+      while (trin.length) {
+        const fra = trin.flatMap(f => (medStroem ? [f.punkter[f.punkter.length - 1]] : enderAf(f))), her = new Set(fra.map(soeVed).filter(Boolean));
+        trin = flodloeb.filter(f => !set.has(f) && (fra.some(e => naerLinje(e, f.punkter, 0.5)) || (her.size > 0 && her.has(soeVed(f.punkter[0])))
+          || (!medStroem && enderAf(f).some(e => her.has(soeVed(e)) || [...set].some(t => naerLinje(e, t.punkter, 0.5))))));
+        for (const f of trin) set.add(f);
+        const m = trin.map(f => mundingAf([f])).filter(x => x && !iSoe(x)).sort((x, y) => x.d - y.d)[0];
+        if (m) return m;
+      }
+    }
+    return foerste;
   };
   for (const b of atlas.byer?.byer ?? []) {
     if (b.x == null || b.status === 'ikke_grundlagt') continue;
@@ -169,11 +309,11 @@ export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
     }
     const [hx, hy] = b.havnepunkt;
     if (hx < R.x0 || hx > R.x1 || hy < R.y0 || hy > R.y1) continue;
-    let k = g.idx(hx, hy);
+    let k = gf.idx(hx, hy);
     if (k < 0) continue;
-    if (!vand[k]) k = naermesteVand(g, vand, k, Math.ceil(6 / c), spaerre && (q => !spaerre.krydserSpaerring([hx, hy], q)));
+    if (!vand[k]) k = naermesteVand(gf, vand, k, Math.ceil(6 / gf.c), spaerre && (q => !spaerre.krydserSpaerring([hx, hy], q)));
     if (k < 0) continue;
-    havne.push({ id: b.id, navn: b.navn, st: b.stoerrelse, k, px: [hx, hy] });
+    havne.push({ id: b.id, navn: b.navn, st: b.stoerrelse, k: net.knude(k), px: [hx, hy] });
   }
 
   // Havne med samme startpunkt (fx to flodhavne ved samme munding) slås sammen til ét knudepunkt
@@ -190,18 +330,10 @@ export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
       const k = h.pop(), dk = h.sidst;
       if (dk > dist[k]) continue;
       if (stop?.has(k)) return { dist, lab, par, naaet: k };
-      const i = k % nx, j = (k - i) / nx;
-      for (let n = 0; n < NB.length; n++) {
-        const [di, dj, l] = NB[n];
-        const ii = i + di, jj = j + dj;
-        if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
-        const q = jj * nx + ii;
-        if (!vand[q]) continue;
-        if (di && dj && (!vand[k + di] || !vand[k + dj * nx])) continue;   // ingen diagonal gennem et landhjørne
-        if (spaerre && spaerre.lukket[k] & BIT[n]) continue;
-        const nd = dk + l * c * (pris[k] + pris[q]) / 2;
+      net.naboer(k, (q, r, l) => {
+        const nd = dk + l * (pris[k] + pris[q]) / 2;
         if (nd < dist[q]) { dist[q] = nd; lab[q] = lab[k]; par[q] = k; h.push(nd, q); }
-      }
+      });
     }
     return { dist, lab, par, naaet: -1 };
   };
@@ -211,18 +343,15 @@ export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
   const kand = new Map();
   for (let k = 0; k < N; k++) {
     const a = lab[k]; if (a < 0) continue;
-    const i = k % nx;
-    for (const [di, dj, l] of NB.slice(0, 5)) {   // halvdelen af naboerne er nok (symmetri) + én diagonal
-      const ii = i + di, q = k + dj * nx + di;
-      if (ii < 0 || ii >= nx || q < 0 || q >= N) continue;
-      const b = lab[q]; if (b < 0 || b === a) continue;
-      if (spaerre && spaerre.lukket[k] & BIT[RETNING(di, dj)]) continue;
-      const d = dist[k] + dist[q] + l * c * (pris[k] + pris[q]) / 2;
+    net.naboer(k, (q, r, l) => {
+      if (r > 4) return;   // halvdelen af naboerne er nok (symmetri) + én diagonal
+      const b = lab[q]; if (b < 0 || b === a) return;
+      const d = dist[k] + dist[q] + l * (pris[k] + pris[q]) / 2;
       const [x, y, kx, ky] = a < b ? [a, b, k, q] : [b, a, q, k];
       const nøgle = x * 100000 + y;
       const e = kand.get(nøgle);
       if (!e || d < e.d) kand.set(nøgle, { a: x, b: y, d, ka: kx, kb: ky });
-    }
+    });
   }
 
   // 3. Udtynding (relativt nabolag på søvejs-afstande)
@@ -232,11 +361,11 @@ export function beregnSejlruter({ atlas, U, s, spaerringer = [], opt = {} }) {
   for (const e of kand.values()) { naboer[e.a].push(e.b); naboer[e.b].push(e.a); }
   const ruter = [];
   const lavRute = (a, b, celler, d, type = 'nabo') => {
-    const pts = celler.map(k => [g.cx(k % nx), g.cy(Math.floor(k / nx))]);
+    const pts = celler.map(k => net.punkt(k));
     pts[0] = havne[a].px; pts[pts.length - 1] = havne[b].px;
-    const lige = traek(pts, g, vand, D, D0 * cfg.fritVand, spaerre);
-    const buet = cfg.krumning > 0 ? krum(lige, cfg.krumning, cfg.krumningMinMm / s, g, vand, D, D0 * cfg.afrundingFri, a * 31 + b, spaerre) : lige;
-    const rundet = cfg.afrundingMm > 0 ? afrund(buet, cfg.afrundingMm / s, g, vand, D, D0 * cfg.afrundingFri) : buet;
+    const lige = traek(pts, landD, gf.c / 2, D0 * cfg.fritVand, spaerre);
+    const buet = cfg.krumning > 0 ? krum(lige, cfg.krumning, cfg.krumningMinMm / s, landD, D0 * cfg.afrundingFri, a * 31 + b, spaerre) : lige;
+    const rundet = cfg.afrundingMm > 0 ? afrund(buet, cfg.afrundingMm / s, landD, D0 * cfg.afrundingFri) : buet;
     let glat = chaikin(rundet, 3);
     // glatningen må ikke føre linjen over en spærring: ellers bruges den blødeste udgave, der går fri
     if (spaerre && !spaerre.vejFri(glat)) glat = [rundet, chaikin(lige, 3), lige].find(v => spaerre.vejFri(v)) ?? pts;
@@ -288,9 +417,9 @@ function naermesteVand(g, vand, k0, maks, maa = null) {
 
 // Snorstramning: spring mellempunkter over, så længe den lige linje ligger i vand og ikke kommer
 // tættere på kysten end den oprindelige vej (dog højst kravet `fri`).
-function traek(pts, g, vand, D, fri, spaerre = null) {
+function traek(pts, landD, trin, fri, spaerre = null) {
   if (pts.length < 3) return pts;
-  const dPaa = p => { const k = g.idx(p[0], p[1]); return k < 0 ? 0 : vand[k] ? D[k] : -1; };
+  const dPaa = p => landD(p) ?? 0;
   const ud = [pts[0]];
   let i = 0;
   while (i < pts.length - 1) {
@@ -298,7 +427,7 @@ function traek(pts, g, vand, D, fri, spaerre = null) {
     let j = i + 1, minD = dPaa(pts[i + 1]);
     for (let t = i + 2; t < pts.length; t++) {
       minD = Math.min(minD, dPaa(pts[t]));
-      if (!fri_linje(pts[i], pts[t], dPaa, Math.min(fri, minD), g.c / 2) || spaerre?.krydser(pts[i], pts[t])) break;
+      if (!fri_linje(pts[i], pts[t], dPaa, Math.min(fri, minD), trin) || spaerre?.krydser(pts[i], pts[t])) break;
       j = t;
     }
     ud.push(pts[j]); i = j;
@@ -307,9 +436,9 @@ function traek(pts, g, vand, D, fri, spaerre = null) {
 }
 // Afrunding: hvert knæk erstattes af en bue (kvadratisk Bézier), der starter op til R før knækket og slutter
 // op til R efter (højst halvdelen af hvert stræk). Hvis buen kommer for tæt på land, halveres R (op til 4 gange).
-function afrund(pts, R, g, vand, D, fri) {
+function afrund(pts, R, landD, fri) {
   if (pts.length < 3) return pts;
-  const dPaa = p => { const k = g.idx(p[0], p[1]); return k < 0 ? Infinity : vand[k] ? D[k] : -1; };
+  const dPaa = p => landD(p) ?? Infinity;
   const ud = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
     const a = ud[ud.length - 1], b = pts[i], c = pts[i + 1];
@@ -338,8 +467,8 @@ function afrund(pts, R, g, vand, D, fri) {
 
 // Krumning: lange lige stræk får et midtpunkt skubbet lidt til siden (andel k af længden), så linjen bliver
 // en svag bue som på håndtegnede kort. Siden vælges efter, hvor der er mest vand; ellers skiftes der.
-function krum(pts, k, minL, g, vand, D, fri, froe, spaerre = null) {
-  const dPaa = p => { const q = g.idx(p[0], p[1]); return q < 0 ? Infinity : vand[q] ? D[q] : -1; };
+function krum(pts, k, minL, landD, fri, froe, spaerre = null) {
+  const dPaa = p => landD(p) ?? Infinity;
   const ud = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);

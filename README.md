@@ -40,7 +40,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 | `web/js/kort.js` | Kortmotoren: atlas + udsnit -> SVG |
 | `web/js/terraen.js` | Terrænsymboler: lagdeling, klimazoner, Poisson-disk, optaget-gitter, blækbudget |
 | `web/js/markform.js` | Markernes form om byerne: vækst fra byen efter floder, bakker, skov og naboer |
-| `web/js/sejlruter.js` | Sejlruter: vejsøgning over vand mellem havne uden at krydse atlassets sejlspærringer, udtynding, glatning (tjek: `tools/test_spaerringer.mjs`) |
+| `web/js/sejlruter.js` | Sejlruter: vejsøgning over vand mellem havne uden at krydse atlassets sejlspærringer, med smalle sunde åbne også på store udsnit, udtynding, glatning (tjek: `tools/test_spaerringer.mjs`) |
 | `web/js/sejltider.js` | Sejltider mellem byer, regnet præcis som ErebAltors "Sejltidstabel" (havgitter, spærringer, floder, fart); en anden beregning end de tegnede sejlruter |
 | `web/js/sejltidstabel.js`, `web/js/sejltid-arbejder.js` | Knappen "⛵ Sejltider": tabel for havnebyerne på kortet, udskrift (A4) og CSV; er der flere end 25 havnebyer, sorteres de mindste fra; regnes i egne arbejdere |
 | `tools/test_sejltider.mjs` | Tjekker sejltidstabellen mod verdenskortets eget værktøj; køres igen, når ErebAltors beregning ændres (Node + Playwright) |
