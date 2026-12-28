@@ -232,7 +232,7 @@ export const MAALESTOK = {
   maksMm: 90,            // den længste runde længde, der er højst så lang
   felter: { 1: 5, 2: 4, 5: 5 },   // antal felter efter første ciffer (100 km = 5 × 20, 200 km = 4 × 50, 500 km = 5 × 100)
   hoejde: 2.0, streg: 0.22, skraveringAfstand: 0.45, skraveringBredde: 0.12,
-  skrift: 3.0, tekst: 'Målestok · km',
+  skrift: 3.0, tekst: 'Målestok · km', tekstMidt: 'Målestok · km (midt på kortet)',   // tekstMidt: når målestokken er en anden længere ude på kortet
   kystFri: 5.5, kantFri: 4, fri: 1.5,
   // Placering: tæt ved kortets kant i frit hav (Søren 14.12.2026). Er der ikke plads, kommer den i en kartusche.
 };
@@ -569,5 +569,9 @@ export const FARVEPALETTER = {
     naaleskov: ['#3c5446', HVID], soe: ['#7999d7', HVID],
   },
 };
+// Verdenskortet (papiret VERDEN, kun i &verden=ja): alt tegnes mindre end på et A3-kort, for skalaen er ca. 0,08 mm pr. scan-px.
+// Tallene er faktorer på de almindelige størrelser; aaben = ekstra afstand mellem symbolerne på åbent land.
+export const VERDENSKORT = { celle: 0.35, by: 0.66, bynavn: 0.76, symboler: 0.55, bjerge: 0.36, aaben: 1.35, navne: { land: 270, stor: 1450, hav: 3000 } };   // navne: mm² på papiret, se autoNavne
+
 // pxPrMm: fuld opløsning (gem og udskrift); skaermPxPrMm: kortet på skærmen (hurtigere; vandlinjerne er lidt blødere ved stærk zoom)
 export const FARVELAG = { pxPrMm: 6, skaermPxPrMm: 3, grBarriere: 0.5, boelge: '#6f6a5e', jpeg: 0.9 };

@@ -15,13 +15,14 @@ export function placerKompasOgMaalestok(ctx) {
   const stat = {};
 
   // ---------- Målestokkens længde ----------
-  const pxPrMil = atlas.kyst?.meta?.maalestok_px_pr_mil ?? MAALESTOK.pxPrMil;
+  // uden for Ereb-kortet følger målestokken omregningen til kloden (ctx.maalestok, se verden.js)
+  const pxPrMil = ctx.maalestok?.pxPrMil ?? atlas.kyst?.meta?.maalestok_px_pr_mil ?? MAALESTOK.pxPrMil;
   const mmPrKm = s * pxPrMil / MAALESTOK.kmPrMil;
   const maksKm = MAALESTOK.maksMm / mmPrKm;
   const pot = Math.pow(10, Math.floor(Math.log10(maksKm)));
   let km = pot, ciffer = 1;
   for (const t of MAALESTOK.rundeTal) if (t * pot <= maksKm * (1 + 1e-9)) { km = t * pot; ciffer = t; }
-  const ms = tegnMaalestok(km, MAALESTOK.felter[ciffer] ?? 5, mmPrKm, maal, stil);
+  const ms = tegnMaalestok(km, MAALESTOK.felter[ciffer] ?? 5, mmPrKm, maal, stil, ctx.maalestok?.varierer ? MAALESTOK.tekstMidt : MAALESTOK.tekst);
   stat.maalestok = { km, mm: f2(km * mmPrKm), mm_pr_km: Math.round(mmPrKm * 10000) / 10000, km_pr_mil: MAALESTOK.kmPrMil, px_pr_mil: pxPrMil };
 
   // ---------- Fri-maske: hav uden for vandlinjerne, fri af navne, symboler, skibe og ruter ----------
@@ -112,7 +113,7 @@ function tegnRose(sy, cx, cy, h, stil) {
 }
 
 // Målestok i stil S1 (Janssonius/Homann): dobbelt streg med skiftevis skraverede felter, tal under, tekst over.
-function tegnMaalestok(km, felter, mmPrKm, maal, stil) {
+function tegnMaalestok(km, felter, mmPrKm, maal, stil, tekst) {
   const M = MAALESTOK, L = km * mmPrKm, fs = M.skrift;
   const tal = i => String(Math.round(km * i / felter * 1000) / 1000).replace('.', ',');
   const halv = Math.max(maal(tal(0), stil.font.normal, false, fs), maal(tal(felter), stil.font.normal, false, fs)) / 2;
@@ -132,6 +133,6 @@ function tegnMaalestok(km, felter, mmPrKm, maal, stil) {
     const t = tal(i), tw = maal(t, stil.font.normal, false, fs);
     o.push(`<text x="${f2(x0 + i * fw - tw / 2)}" y="${f2(yTal)}" ${tf}>${t}</text>`);
   }
-  o.push(`<text x="${f2(x0)}" y="${f2(yTekst)}" ${tf} font-style="italic">${M.tekst}</text>`);
+  o.push(`<text x="${f2(x0)}" y="${f2(yTekst)}" ${tf} font-style="italic">${tekst}</text>`);
   return { svg: `<g id="maalestok">${o.join('')}</g>`, w, h };
 }

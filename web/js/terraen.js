@@ -1,6 +1,6 @@
 // Terrænsymboler (trin 02): lagdeling, klimazoner og placeringsmotor.
 import { bbox, overlapper, klipPolygon, hash, Gitter, sumTabel, afstandsfelt, rng } from './geometri.js';
-import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE, SNE } from './indstillinger.js';
+import { SYMBOLER, SKOV_SAET, TAETHED, FELLES, AABENT, TRAE_STREG, PLACERING, SYMBOL_RESERVE, SNE, VERDENSKORT } from './indstillinger.js';
 import { aabentLand, LAG } from './aabentland.js';
 import { flettedeTyper } from './overgang.js';
 
@@ -41,6 +41,14 @@ export function lavTerraen(ctx) {
   if (ctx.marker?.afstand) cfg.marker = { ...cfg.marker, afstand: ctx.marker.afstand };
   if (ctx.sump?.bredde) cfg.sump = { ...cfg.sump, bredde: ctx.sump.bredde };
   if (ctx.sump?.afstand) cfg.sump = { ...cfg.sump, afstand: ctx.sump.afstand };
+  // verdenskortet: mindre symboler, der også står tættere (VERDENSKORT)
+  if (ctx.verdenskort) for (const [t, c] of Object.entries(cfg)) {
+    if (!c || typeof c !== 'object' || t === 'kaede') continue;
+    const f = LANDTYPER.has(t) && t !== 'skovbakker' ? VERDENSKORT.bjerge : VERDENSKORT.symboler, ny = { ...c }, gange = v => (Array.isArray(v) ? v.map(x => x * f) : v * f);
+    for (const n of ['afstand', 'kant', 'bredde', 'hoejde']) if (ny[n]) ny[n] = gange(ny[n]);
+    if (AABNE.has(t) && t !== 'marker') ny.afstand *= VERDENSKORT.aaben;
+    cfg[t] = ny;
+  }
   // tæt kerne (KERNETRIN; fra som standard): { faktor, dybde, fast }, hvor faktor ganges på typens egen afstand; null = ingen
   const saetKerne = (t, k) => { if (k !== undefined && cfg[t]) cfg[t] = { ...cfg[t], kerne: k && { afstand: k.afstand ?? cfg[t].afstand * k.faktor, dybde: k.dybde, fast: k.fast ?? true } }; };
   for (const t of TRAETYPER) saetKerne(t, ctx.skovKerne);
@@ -490,6 +498,7 @@ const EREB_FELT = { x0: 0, y0: 0, x1: 7512, y1: 4971 }, KLIMA_RAND = 80, KLIMA_S
 function klimaFelt(atlas) {
   const E = EREB_FELT, S = KLIMA_SLIP;
   let { x0, y0, x1, y1 } = E;
+  if (atlas.verden?.klima === false) return E;   // laget med den ydre verden har endnu ingen klimagrænser: ellers løb den arktiske zone uden om atlassets
   for (const r of atlas.kyst?.ringe ?? []) {
     if (r.til != null) continue;
     for (const [x, y] of r.punkter) {
@@ -561,6 +570,7 @@ export function klimaZoner(atlas, T) {
     return F;
   };
   fn.sne = p => {
+    if (atlas.verden?.klima === false && (p[0] < felt.x0 || p[0] > felt.x1 || p[1] < felt.y0 || p[1] > felt.y1)) return 0;
     sneFelt ??= lavSne();
     const x = p[0] / C - I0 - 0.5, y = p[1] / C - J0 - 0.5, i = Math.max(0, Math.min(W - 2, Math.floor(x))), j = Math.max(0, Math.min(H - 2, Math.floor(y)));
     const u = Math.max(0, Math.min(1, x - i)), v = Math.max(0, Math.min(1, y - j)), k = j * W + i;

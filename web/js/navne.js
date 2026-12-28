@@ -4,6 +4,7 @@
 // fylder sine celler ud til kysten og linjerne (grænser/spærringer) på samme eller højere niveau, niveau for niveau.
 // Atlasset bruger 2 scan-px pr. celle; her bruges 3 for at spare hukommelse og tid (ca. 4 mio. celler).
 // Kun nutiden: linjer, frø og kystringe med en slutdato (til) springes over.
+import { tilKlode, POLGRAD } from './verden.js';
 import { bbox, overlapper, overlapAreal, afstandsfelt, Gitter, laengde, chaikin } from './geometri.js';
 
 export const GRID = 3;
@@ -17,6 +18,7 @@ export const NAVNESTIL = {
   farvand: { fam: 'IM Fell English', fs: 4.6, sp: 0.18, versal: false, kursiv: true },
   land: { fam: 'IM Fell English', fs: 5.2, sp: 0.12, versal: false, kursiv: true },
   flod: { fam: 'IM Fell English', fs: 2.8, sp: 0.05, versal: false, kursiv: true },
+  lille: { fam: 'IM Fell English SC', fs: 3.6, sp: 0.2, versal: true, kursiv: false },   // mindre lande på verdenskortet
   tekst: { fam: 'IM Fell English', fs: 4.2, sp: 0, versal: false, kursiv: false },
 };
 
@@ -48,7 +50,7 @@ export function navneKatalog(atlas) {
     else if (a === 'halvoe' || a === 'landomraade' || a === 'oegruppe' || a === 'oe' || a === 'kontinent') { gruppe = 'land'; stil = 'land'; }
     else if (a === 'flod') { gruppe = 'flod'; stil = 'flod'; }
     else continue;   // vandfald og seværdigheder er ikke med
-    ud.set('geo:' + e.id, { id: 'geo:' + e.id, raa: e.id, lag: 'geo', navn: e.navn, art: a, niveau: e.niveau ?? 1, overordnet: e.overordnet ? 'geo:' + e.overordnet : null,
+    ud.set('geo:' + e.id, { id: 'geo:' + e.id, raa: e.id, lag: 'geo', navn: e.navn, art: a, niveau: e.niveau ?? 1, overordnet: e.overordnet ? 'geo:' + e.overordnet : null, kunNavn: e.kunNavn,
       gruppe, stil, navn_pos: e.navn_pos ?? null, navn_vinkel: e.navn_vinkel ?? null });
   }
   return ud;
@@ -63,19 +65,21 @@ export function omraader(atlas) {
 
 function beregnOmraader(atlas) {
   const t0 = performance.now();
-  const W = atlas.kyst?.meta?.bredde ?? 7512, H = atlas.kyst?.meta?.hoejde ?? 4971;
-  const bw = Math.ceil(W / GRID), bh = Math.ceil(H / GRID), n = bw * bh;
-  const land = landGrund(atlas, bw, bh);
+  // gitteret begynder ved kortets nordkant: y = 0 på atlasset, negativ på et kort over hele verden (meta.y_nord)
+  const W = atlas.kyst?.meta?.bredde ?? 7512, H = atlas.kyst?.meta?.hoejde ?? 4971, y0 = Math.floor((atlas.kyst?.meta?.y_nord ?? 0) / GRID) * GRID;
+  const bw = Math.ceil(W / GRID), bh = Math.ceil((H - y0) / GRID), n = bw * bh;
+  const land = landGrund(atlas, bw, bh, y0);
   const vand = new Uint8Array(n); for (let i = 0; i < n; i++) vand[i] = land[i] ? 0 : 1;
   const kat = navneKatalog(atlas);
   const T = Object.fromEntries(atlas.temalag.map(t => [t.id, t]));
   const fyld = (grund, linjer, froe, prefiks, filter) => {
     const enh = new Map();
     for (const f of froe) { const e = kat.get(prefiks + f.enhed_id); if (e && filter(e)) enh.set(f.enhed_id, e); }
-    return fyldNiveauer(grund, linjer.filter(aktiv), froe.filter(f => aktiv(f) && enh.has(f.enhed_id)), enh, bw, bh, prefiks);
+    const ned = p => [p[0], p[1] - y0], L = linjer.filter(aktiv), F = froe.filter(f => aktiv(f) && enh.has(f.enhed_id));
+    return fyldNiveauer(grund, y0 ? L.map(l => ({ ...l, punkter: l.punkter.map(ned) })) : L, y0 ? F.map(f => ({ ...f, punkt: ned(f.punkt) })) : F, enh, bw, bh, prefiks);
   };
   const res = {
-    bw, bh, land,
+    bw, bh, y0, land,
     pol: fyld(land, T.politisk?.linjer ?? [], T.politisk?.froe ?? [], 'pol:', () => true),
     vand: fyld(vand, T.geografisk?.linjer ?? [], T.geografisk?.froe ?? [], 'geo:', e => e.gruppe === 'hav'),
     geoLand: fyld(land, T.geografisk?.linjer ?? [], T.geografisk?.froe ?? [], 'geo:', e => e.gruppe === 'land' && e.art !== 'oegruppe'),
@@ -87,7 +91,7 @@ function beregnOmraader(atlas) {
 }
 
 // Landgitteret: 1 = land. Ringene fyldes i dybde-rækkefølge på et lærred (som atlasprogrammets landGrund).
-function landGrund(atlas, bw, bh) {
+function landGrund(atlas, bw, bh, y0) {
   const ringe = (atlas.kyst?.ringe ?? []).filter(aktiv);
   const byId = new Map(ringe.map(r => [r.id, r]));
   const dybde = r => { let d = 0, q = r; while (q.foraelder != null && byId.has(q.foraelder) && d < 50) { d++; q = byId.get(q.foraelder); } return d; };
@@ -96,7 +100,7 @@ function landGrund(atlas, bw, bh) {
   g.fillStyle = '#000'; g.fillRect(0, 0, bw, bh);
   for (const r of ringe.map(r => [dybde(r), r]).sort((a, b) => a[0] - b[0]).map(x => x[1])) {
     g.beginPath();
-    r.punkter.forEach((q, i) => (i ? g.lineTo(q[0] / GRID, q[1] / GRID) : g.moveTo(q[0] / GRID, q[1] / GRID)));
+    r.punkter.forEach((q, i) => (i ? g.lineTo(q[0] / GRID, (q[1] - y0) / GRID) : g.moveTo(q[0] / GRID, (q[1] - y0) / GRID)));
     g.closePath(); g.fillStyle = r.type === 'land' ? '#fff' : '#000'; g.fill();
   }
   const d = g.getImageData(0, 0, bw, bh).data, ud = new Uint8Array(bw * bh);
@@ -160,7 +164,7 @@ function fyldNiveauer(grund, linjer, froe, enh, bw, bh, prefiks) {
 export function navneIUdsnit(atlas, U, andel = 0.004) {
   const O = omraader(atlas), kat = navneKatalog(atlas);
   const i0 = Math.max(0, Math.floor(U.x0 / GRID)), i1 = Math.min(O.bw - 1, Math.floor(U.x1 / GRID));
-  const j0 = Math.max(0, Math.floor(U.y0 / GRID)), j1 = Math.min(O.bh - 1, Math.floor(U.y1 / GRID));
+  const j0 = Math.max(0, Math.floor((U.y0 - O.y0) / GRID)), j1 = Math.min(O.bh - 1, Math.floor((U.y1 - O.y0) / GRID));
   const celler = (i1 - i0 + 1) * (j1 - j0 + 1), taelling = new Map();
   for (const F of [O.pol, O.vand, O.geoLand]) for (let N = 1; N < F.labs.length; N++) {
     const lab = F.labs[N], t = new Uint32Array(F.info.length + 1);
@@ -174,6 +178,7 @@ export function navneIUdsnit(atlas, U, andel = 0.004) {
     const e = kat.get(id); if (!e) continue;
     if (t >= graense || inde(e.navn_pos)) ud[e.gruppe].push({ ...e, andel: t / celler });
   }
+  for (const e of kat.values()) if (e.kunNavn && inde(e.navn_pos)) ud.land.push({ ...e, andel: 0 });   // kontinenter: kun et navn og et sted
   for (const o of O.oegrupper) {
     const e = kat.get(o.id); if (!e || !overlapper(o.bb, U)) continue;
     if (!ud.land.some(x => x.id === o.id)) ud.land.push({ ...e, andel: 0 });
@@ -187,6 +192,19 @@ export function navneIUdsnit(atlas, U, andel = 0.004) {
   ud.flod = ud.flod.filter(f => f.laengde >= (U.x1 - U.x0) * 0.06);
   for (const k of Object.keys(ud)) ud[k].sort((a, b) => (b.andel ?? b.laengde ?? 0) - (a.andel ?? a.laengde ?? 0) || a.navn.localeCompare(b.navn, 'da'));
   return ud;
+}
+
+/**
+ * Navnene på et oversigtskort (?navne=auto): lande på øverste niveau og havene efter størrelse på papiret (s = mm pr. scan-px).
+ * mm2: { land, stor, hav } = mindste flade i mm² for et land, for et land med store bogstaver og for et hav (VERDENSKORT.navne).
+ * Lande, der ligger under polarisen eller røgen, får ikke navn.
+ */
+export function autoNavne(atlas, U, s, mm2) {
+  const f = navneIUdsnit(atlas, U, 0), ark = (U.x1 - U.x0) * (U.y1 - U.y0) * s * s, proj = atlas.verden?.proj;
+  const iUdsnit = p => p[0] >= U.x0 && p[0] <= U.x1 && p[1] >= U.y0 && p[1] <= U.y1;   // Vesterhavet fylder hele verdenshavet, også langt fra navnets sted
+  const skjult = e => proj && e.navn_pos && Math.abs(tilKlode(proj, ...e.navn_pos)[0]) > POLGRAD;
+  return [...f.rige.filter(e => e.andel * ark >= mm2.land && !skjult(e)).map(e => ({ id: e.id, ...(e.andel * ark < mm2.stor ? { stil: 'lille' } : {}) })),
+    ...f.hav.filter(e => e.niveau <= 1 && e.andel * ark >= mm2.hav && (!e.navn_pos || iUdsnit(e.navn_pos))).map(e => ({ id: e.id }))];
 }
 
 // ---------- Placering på papiret (bruges af kort.js) ----------
