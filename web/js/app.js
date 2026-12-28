@@ -11,6 +11,8 @@
 //   Flere:   &skovtaethed=1.2 &bjergtaethed=0.8 &bakketaethed=0.8 (uden: som bjergene) &vildmarktaethed=1.2 &snetaethed=1.2 &opdyrket=0.7 &markform=terraen|bygder|lapper|cirkel &budget=0.3 &terraen=nej &aabent=nej &sejlruter=nej|A–D &overgang=nej (skarpe kanter mellem terræntyperne) &kompas=nej|kartusche
 //   Avanceret: &skovkerne=lidt|mellem|meget &bjergkerne=… &bakkekerne=… (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
+//            &navne=auto: lande og have efter størrelse (kort over hele verden)
+//   Verden:  &verden=ja  hele verden (kun admin, der er logget ind på sitet; andre får atlasset, se verden.js) · &papir=VERDEN
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
 //   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
 //   Fejlsøgning: &arbejder=nej (kortet regnes på siden i stedet for i arbejderen)
@@ -19,6 +21,7 @@
 // (ingen modul-arbejder eller OffscreenCanvas, eller skrifterne måler anderledes i arbejderen), regnes kortet på siden som før.
 // Farvelaget tegnes i lavere opløsning på skærmen og i fuld opløsning, når kortet gemmes.
 import { udenSoem } from './soem.js';
+import { hentYdre, samlVerden, VERDENSRAMME } from './verden.js';
 import { lavKort, PAPIR } from './kort.js';
 import { indsaetRastere } from './raster.js';
 import { svgMedSkrifter, lavPDF, lavPNG, hent } from './eksport.js';
@@ -49,13 +52,14 @@ async function hentAtlas() {
   if (q.has('atlas') && !valgt) console.warn('?atlas= ignoreres: kun adresser på samme domæne er tilladt');
   // almindelig fetch: serverens ETag giver 304 ved næste besøg
   for (const url of valgt ? [valgt] : [OFFENTLIG, LOKAL]) {
-    try { const r = await fetch(url); if (r.ok) return udenSoem(await r.json()); }
+    try { const r = await fetch(url); if (r.ok) return await r.json(); }
     catch { /* prøv næste */ }
   }
   throw new Error('kunne ikke hente atlasset');
 }
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
+const HAR_VERDEN = 'erebaltor-kort:hele-verden';   // sat i en browser, der har fået laget: så vises knappen "Hele verden"
 const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'vildmarktaethed', 'snetaethed', 'opdyrket', 'markform', 'budget', 'skovkerne', 'bjergkerne', 'bakkekerne', 'skovbakker', 'skov'];
 
 const status = t => ($('status').textContent = t);
@@ -63,6 +67,7 @@ const lærred = document.createElement('canvas').getContext('2d');
 const maal = (tekst, fam, kursiv, mm) => { lærred.font = `${kursiv ? 'italic ' : ''}100px '${fam}'`; return lærred.measureText(tekst).width / 100 * mm; };
 
 let atlas, res = null, valgt = null;
+let ereb;   // atlasset alene (sejltiderne regnes altid på det); atlas er hele verden, når laget er hentet
 // Symbolsæt (trin 12): ?saet=wuggy henter sættets egen symbolfil og lægger den oven på standardsymbolerne
 // (anker, sabel, kompasrose m.fl. kommer stadig fra standarden). Janssonius er standard.
 // ?saet=2mt-kant (hvid kant) er fjernet 25.12.2026 og tegnes som farveudgaven 2mt.
@@ -150,6 +155,8 @@ function landRamme(id) {
 }
 
 function laesNavne() {
+  // de automatiske navne bliver til en almindelig liste, når ét af dem flyttes eller fravælges
+  if (q.get('navne') === 'auto') return (res?.stat.navne ?? []).filter(n => !n.id.startsWith('tekst:')).map(n => ({ id: n.id }));
   return (q.get('navne') ?? '').split(';').filter(Boolean).map(s => {
     const [id, p] = s.split('@'); if (!p) return { id };
     const [x, y, v] = p.split(',').map(Number); return { id, pos: [x, y], vinkel: isNaN(v) ? 0 : v };
@@ -217,7 +224,7 @@ function kortValg() {
     flodBjerg: q.get('flodbjerg') ?? undefined, skovKerne: laesKerne('skovkerne')[1], bjergKerne: laesKerne('bjergkerne')[1], bakkeKerne: laesKerne('bakkekerne')[1], lukBaand: q.has('lukbaand') ? q.get('lukbaand') === 'ja' : undefined, bakkeGrad: q.has('bakkegrad') ? q.get('bakkegrad') === 'ja' : undefined, markerFri: q.has('markerfri') ? num('markerfri') : undefined, bjergLand: q.get('bjergland') === 'nej' ? false : undefined,
     markForm: q.get('markform') ?? undefined, markSkala: q.has('opdyrket') ? num('opdyrket') : undefined, blaekbudget: q.has('budget') ? num('budget') : undefined,
     skovFaktor: num('skovtaethed', 1), bjergFaktor: bjergFaktor(), bakkeFaktor: bakkeFaktor(), vildmarkFaktor: num('vildmarktaethed', 1), sneFaktor: num('snetaethed', 1), overgang: q.get('overgang') !== 'nej',
-    navne: laesNavne(), tekster: laesTekster(),
+    navne: q.get('navne') === 'auto' ? 'auto' : laesNavne(), tekster: laesTekster(),
     // forsøg med sump: ?sump=Navn 001,Navn 002, ?sumpbredde=5,6.5, ?sumpafstand=7, ?sumpstreg=0 (mm ekstra streg)
     sump: { ...(q.has('sump') ? { navne: q.get('sump').split(',') } : {}), ...(q.has('sumpbredde') ? { bredde: q.get('sumpbredde').split(',').map(Number) } : {}), ...(q.has('sumpafstand') ? { afstand: num('sumpafstand') } : {}), ...(q.has('sumpstreg') ? { streg: num('sumpstreg') } : {}) },
     marker: { ...(q.has('marker') ? { navne: q.get('marker').split(',') } : {}), ...(q.has('markerbredde') ? { bredde: q.get('markerbredde').split(',').map(Number) } : {}), ...(q.has('markerafstand') ? { afstand: num('markerafstand') } : {}) },
@@ -417,6 +424,10 @@ function opdaterVaerktoej() {
   skyd('budget', num('budget', st.blaekbudget), pct);
   $('medTerraen').checked = q.get('terraen') !== 'nej';
   $('medAabent').checked = q.get('aabent') !== 'nej';
+  $('heleVerden').hidden = !atlas.verden && !husketVerden();
+  const vk = PAPIR[res?.papir]?.verden;
+  $('gemMenu').querySelector('[data-gem=pdf]').textContent = vk ? 'PDF (119 × 51 cm, til tryk)' : 'PDF (A3, til tryk)';
+  $('gemMenu').querySelector('[data-gem=png]').textContent = `PNG (${vk ? PAPIR.VERDEN.dpi : 300} dpi)`;
   $('medSejlruter').checked = q.get('sejlruter') !== 'nej';
   $('medKompas').checked = q.get('kompas') !== 'nej';
   $('medKartusche').checked = q.get('kompas') === 'kartusche';
@@ -436,6 +447,33 @@ function opdaterVaerktoej() {
   $('glorie').value = q.get('glorie') ?? '';
 }
 
+const husketVerden = () => { try { return localStorage.getItem(HAR_VERDEN) === 'ja'; } catch { return false; } };
+/** Verdenskortets udsnit og valg skrives i adressen, så de kan ændres som på et almindeligt kort. */
+function visHeleVerden() {
+  saetRamme(VERDENSRAMME);
+  for (const [k, v] of [['verden', 'ja'], ['papir', 'VERDEN'], ['byer', '3-4'], ['sejlruter', 'nej'], ['navne', 'auto'], ['titel', 'Altor']]) q.set(k, v);
+  q.delete('titelpos');
+}
+/** Læser hele verden ind, når adressen beder om det. Uden adgang vises atlasset, som om valget ikke fandtes. */
+async function medVerden(raa) {
+  if (q.get('verden') !== 'ja') return ereb;
+  const y = await hentYdre();
+  if (y.lag) {
+    const v = samlVerden(raa, y.lag, y.proj);
+    try { localStorage.setItem(HAR_VERDEN, 'ja'); } catch { /* privat tilstand */ }
+    if (!q.has('x0') && !q.has('land')) visHeleVerden();
+    return v;
+  }
+  q.delete('verden');
+  if (q.get('papir') === 'VERDEN') q.delete('papir');
+  if (q.get('navne') === 'auto') q.delete('navne');
+  const m = raa.kyst?.meta ?? {}, r = laesRamme();
+  if (r.x1 - r.x0 > (m.bredde ?? 7512) || r.x0 >= (m.bredde ?? 7512) || r.y0 >= (m.hoejde ?? 4971) || r.x1 <= 0 || r.y1 <= 0) for (const k of ['x0', 'y0', 'x1', 'y1', 'titel', 'titelpos', 'byer', 'sejlruter']) q.delete(k);
+  if (husketVerden()) verdenFejl = y.fejl === 'login' ? 'Hele verden kræver, at du er logget ind på sitet' : 'Hele verden kunne ikke hentes';
+  return ereb;
+}
+let verdenFejl = '';
+
 const aendr = fn => { fn(); gemAdresse(); tegn(); };
 function gemEgen() { const o = {}; for (const k of FLERE_NOEGLER) if (q.has(k)) o[k] = q.get(k); o.stil = stil(); try { localStorage.setItem(EGEN, JSON.stringify(o)); } catch { /* privat tilstand */ } }
 
@@ -445,6 +483,11 @@ function knapper() {
   $('titel2').addEventListener('change', titelSkift($('titel2')));
   $('undertitel').addEventListener('change', () => aendr(() => saet('undertitel', $('undertitel').value.trim(), '')));
   $('papir').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) aendr(() => saet('papir', v, 'auto')); });
+  $('heleVerden').addEventListener('click', () => {
+    if (atlas.verden) return aendr(visHeleVerden);
+    q = new URLSearchParams([['verden', 'ja'], ...[...q].filter(([k]) => ['saet', 'farve', 'stil'].includes(k))]);
+    location.href = adresse();
+  });
   $('stil').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) aendr(() => { q.delete('taethed'); saet('stil', v, 'taet'); }); });
   $('byer').addEventListener('click', e => {
     const v = Number(e.target.dataset?.v); if (!v) return;
@@ -455,8 +498,8 @@ function knapper() {
   $('nyOpstilling').addEventListener('click', () => aendr(() => saet('froe', 2 + Math.floor(Math.random() * 9998), 1)));
   $('visSejltider').addEventListener('click', () => {
     if (!res) return;
-    const U = res.stat.udsnit;
-    visSejltidstabel({ atlas, midte: [(U.x0 + U.x1) / 2, (U.y0 + U.y1) / 2], titel: korttitel(), byer: res.stat.byliste.map(b => ({ ...b, id: String(b.id), st: b.st ?? 1 })) });
+    const U = res.stat.udsnit, kendte = new Set((ereb.byer?.byer ?? []).map(b => String(b.id)));
+    visSejltidstabel({ atlas: ereb, midte: [(U.x0 + U.x1) / 2, (U.y0 + U.y1) / 2], titel: korttitel(), byer: res.stat.byliste.filter(b => kendte.has(String(b.id))).map(b => ({ ...b, id: String(b.id), st: b.st ?? 1 })) });
   });
   sejltidKnapper(filnavn);
   for (const b of document.querySelectorAll('.panelknap')) b.addEventListener('click', () => visPanel(b.dataset.panel));
@@ -733,19 +776,21 @@ function zoomFærdig() {
   const k = vis.k, mmX = m => (m - vis.tx / k) / vis.z, mmY = m => (m - vis.ty / k) / vis.z;
   let r = { x0: U.x0 + (mmX(felt.x0) - felt.x0) / s, x1: U.x0 + (mmX(felt.x1) - felt.x0) / s,
     y0: U.y0 + (mmY(felt.y0) - felt.y0) / s, y1: U.y0 + (mmY(felt.y1) - felt.y0) / s };
-  const bw = r.x1 - r.x0, MIN = 60, MAX = 7512;
+  const bw = r.x1 - r.x0, MIN = 60, MAX = atlas.verden ? VERDENSRAMME.x1 : 7512;
   if (bw < MIN || bw > MAX) { const f = Math.max(MIN, Math.min(MAX, bw)) / bw, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, hw = bw * f / 2, hh = (r.y1 - r.y0) * f / 2; r = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh }; }
-  aendr(() => saetRamme(r));
+  // zoomes der ind på verdenskortet, skiftes til et almindeligt A3-kort med almindelige størrelser
+  aendr(() => { saetRamme(r); if (PAPIR[res.papir].verden && r.x1 - r.x0 < MAX * 0.6) q.delete('papir'); });
 }
 
 // ---------------- gem ----------------
 // Farvelaget står i lavere opløsning på skærmen; til gem og udskrift tegnes kortet igen med farvelaget i fuld opløsning
 // (samme valg og frø, så kun farvelagets skarphed er anderledes).
 async function svgTilGem() {
-  if (!res.stat.farvelag || res.valg.farvePxPrMm === FARVELAG.pxPrMm) return res.svg;
+  const fuld = PAPIR[res.papir].farvePxPrMm ?? FARVELAG.pxPrMm;
+  if (!res.stat.farvelag || res.valg.farvePxPrMm === fuld) return res.svg;
   if (res.fuldSvg) return res.fuldSvg;
   status('Tegner farverne i fuld opløsning …');
-  const r = await udregn({ ...res.valg, farvePxPrMm: FARVELAG.pxPrMm });
+  const r = await udregn({ ...res.valg, farvePxPrMm: fuld });
   return (res.fuldSvg = r.svg);
 }
 window.kortside = { svgTilGem: () => svgTilGem() };   // til test
@@ -753,14 +798,14 @@ const korttitel = () => q.get('titel') ?? res?.stat.titeltekst ?? '';
 const filnavn = () => (korttitel() || 'kort').toLowerCase().replace(/[^a-z0-9æøåäöü]+/gi, '-');
 async function gem(art) {
   if (!res) return;
-  const papir = PAPIR[res.papir];
+  const papir = PAPIR[res.papir], ark = papir.verden ? 'verden' : 'A3', dpi = papir.dpi ?? 300;
   const navn = `${filnavn()}-${stil()}`;
   $('gem').disabled = true; const s = performance.now(); status('Gemmer …');
   try {
     const svg = await svgTilGem(); status('Gemmer …');
     if (art === 'svg') hent(await svgMedSkrifter(svg), `${navn}.svg`, 'image/svg+xml');
-    if (art === 'pdf') hent(await lavPDF(svg, papir), `${navn}-A3.pdf`, 'application/pdf');
-    if (art === 'png') hent(await lavPNG(svg, papir, 300), `${navn}-A3-300dpi.png`, 'image/png');
+    if (art === 'pdf') hent(await lavPDF(svg, papir), `${navn}-${ark}.pdf`, 'application/pdf');
+    if (art === 'png') hent(await lavPNG(svg, papir, dpi), `${navn}-${ark}-${dpi}dpi.png`, 'image/png');
     status(`Gemt på ${Math.round(performance.now() - s)} ms`);
   } catch (e) { console.error(e); status('Fejl: ' + e.message); } finally { $('gem').disabled = false; }
 }
@@ -768,13 +813,16 @@ async function gem(art) {
 // ---------------- start ----------------
 async function main() {
   const t0 = performance.now();
-  [atlas, grundSymboler] = await Promise.all([
+  let raa;
+  [raa, grundSymboler] = await Promise.all([
     hentAtlas(),
     fetch(egenAdresse(q.get('symboler')) ?? 'data/symboler.json').then(r => r.json()),
     document.fonts.load("10px 'IM Fell English'"),
     document.fonts.load("italic 10px 'IM Fell English'"),
     document.fonts.load("10px 'IM Fell English SC'"),
   ]);
+  ereb = udenSoem(raa);
+  atlas = await medVerden(raa);
   tegnerNu = { hent: Math.round(performance.now() - t0) };
   arbejder = startArbejder();
   knapper();
@@ -784,6 +832,7 @@ async function main() {
   // "Flere muligheder" er åben fra start (Søren 25.12.2026), undtagen på smalle skærme, hvor panelet ville dække kortet
   if (!matchMedia('(max-width: 800px)').matches) visPanel('flere');
   await tegn();
+  if (verdenFejl) status(`${verdenFejl} · ${$('status').textContent}`);
   $('gem').disabled = $('visSejltider').disabled = false;
 }
 main().catch(e => { visFejl(e); $('tegner').hidden = true; });

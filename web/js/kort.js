@@ -1,18 +1,22 @@
 // Kortmotor: atlas-JSON + udsnit -> SVG-tekst. Al placering regnes i papir-mm.
 import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengde, hash, PunktGitter, Gitter, indeIPolygon } from './geometri.js';
-import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
+import { navneKatalog, omraader, autoNavne, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen, klimaZoner } from './terraen.js';
-import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER, IS_FARVE, SNE } from './indstillinger.js';
+import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER, IS_FARVE, SNE, VERDENSKORT } from './indstillinger.js';
 import { farveLag, vaskFarve, havFarve } from './farvelag.js';
 import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 import { placerKompasOgMaalestok } from './kompas.js';
+import { polBaand } from './polbaand.js';
+import { maalestokVed } from './verden.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
 
-export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 }, A3S: { navn: 'A3 stående', w: 297, h: 420 } };
+export const PAPIR = { A3L: { navn: 'A3 liggende', w: 420, h: 297 }, A3S: { navn: 'A3 stående', w: 297, h: 420 },
+  // hele verden på ét ark (kun i &verden=ja): grovere billeder, fordi arket er næsten ti gange så stort som A3
+  VERDEN: { navn: 'Verden 119 × 51 cm', w: 1189, h: 506.3, verden: true, farvePxPrMm: 4, dpi: 200 } };
 
 /** Vælger papirretning: den, der giver udsnittet størst skala (mest kort pr. papir). Ved næsten lige (< 3 %) bruges liggende. */
-export function vaelgPapir(ramme, valg = 'auto', margen = 10) {
-  if (valg !== 'auto') return PAPIR[valg] ? valg : 'A3L';
+export function vaelgPapir(ramme, valg = 'auto', margen = 10, verden = false) {
+  if (valg !== 'auto') return PAPIR[valg] && (!PAPIR[valg].verden || verden) ? valg : 'A3L';
   const rw = ramme.x1 - ramme.x0, rh = ramme.y1 - ramme.y0;
   const skala = k => { const p = PAPIR[k]; return Math.min((p.w - 2 * margen) / rw, (p.h - 2 * margen) / rh); };
   return skala('A3S') > skala('A3L') * 1.03 ? 'A3S' : 'A3L';
@@ -48,7 +52,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  * @param atlas    hele atlas-JSON
  * @param symboler symboler.json (vektoriserede K.M. Alexander-symboler)
  * @param opt      { ramme:{x0,y0,x1,y1}, papir:'auto'|'A3L'|'A3S', margen:10, titel?, undertitel?, titelPos?:[x,y] (scan-px),
- *                   byer?: [1,2,3,4] (bystørrelser med på kortet), navne?: [{id, pos?:[x,y] scan-px, vinkel?}], tekster?: [{tekst, pos?, vinkel?}],
+ *                   byer?: [1,2,3,4] (bystørrelser med på kortet), navne?: [{id, pos?:[x,y] scan-px, vinkel?}] | 'auto', tekster?: [{tekst, pos?, vinkel?}],
  *                   skovFaktor?, bjergFaktor?, bakkeFaktor? (standard: som bjergFaktor), vildmarkFaktor?, sneFaktor? (tæthed × faktor), skovKerne? (null = ingen), bjergKerne? (null = ingen) … }
  * @param maal     (tekst, fontFamily, italic, størrelseMm) => bredde i mm
  */
@@ -56,8 +60,8 @@ export function lavKort(atlas, symboler, opt, maal) {
   const t0 = performance.now();
   atlas = byerNu(atlas);
   const m = opt.margen ?? 10;
-  const papirKode = vaelgPapir(opt.ramme, opt.papir ?? 'auto', m);
-  const papir = PAPIR[papirKode];
+  const papirKode = vaelgPapir(opt.ramme, opt.papir ?? 'auto', m, !!atlas.verden);
+  const papir = PAPIR[papirKode], VK = papir.verden ? VERDENSKORT : null;   // VK: verdenskortets mindre størrelser
   const felt = { x0: m, y0: m, x1: papir.w - m, y1: papir.h - m };
   const fw = felt.x1 - felt.x0, fh = felt.y1 - felt.y0;
 
@@ -78,7 +82,8 @@ export function lavKort(atlas, symboler, opt, maal) {
   // forsøg: bjergkæder i farvestilen (?bjergstil=K1–K4)
   const bjergStil = saet.farver ? BJERG_FARVE[opt.bjergStil ?? saet.bjergStil] : null;
   if (bjergStil) saet = { ...saet, symboler: { ...saet.symboler, ...bjergStil.symboler }, maal: { ...saet.maal, ...Object.fromEntries(Object.entries(bjergStil.maal ?? {}).map(([t, m]) => [t, { ...saet.maal?.[t], ...m }])) }, kaede: bjergStil.kaede, lodret: bjergStil.lodret, kerneSym: bjergStil.kerneSym, udfyld: bjergStil.udfyld };
-  const bySymbol = saet.by ?? BYSYMBOL;
+  let bySymbol = saet.by ?? BYSYMBOL;
+  if (VK) bySymbol = Object.fromEntries(Object.entries(bySymbol).map(([k, v]) => [k, { ...v, h: v.h * VK.by }]));
   // farvestil (trin 13): sættets farver lægges oven på standardstilen (land, hav, terrænflader, blæk, floder)
   let STIL = saet.farver ? { ...STANDARD_STIL, ...saet.farver } : STANDARD_STIL;
   // farvepalet (trin 17): &farve=A|B|C|ereb lægger et farvelag under stregerne, på alle symbolsæt
@@ -90,7 +95,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const navneGlorie = opt.glorie ?? !pal;
   if (!navneGlorie) STIL = { ...STIL, ingenGlorie: true };
   // bynavnenes størrelse (?bynavne=1.25): ganger alle fire størrelser; placeringen regner med den nye størrelse
-  const bynavnFaktor = Math.min(2, Math.max(0.5, Number(opt.bynavne) || 1));
+  const bynavnFaktor = Math.min(2, Math.max(0.5, Number(opt.bynavne) || 1)) * (VK?.bynavn ?? 1);
   const byFyld = pal?.by ? vaskFarve(pal, pal.by) : STIL.papir;
   const havFyld = pal ? havFarve(pal) : STIL.hav;
   // ankre (ved kysten, hvor havet er lysere) og sabler (på land) får kant i havets/landets farve, med farvepalet ingen kant
@@ -121,7 +126,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   stat.kystringe = synlige.length;
 
   // Landmaske i papir-mm (0,5 mm celler), fyldt med scanlinjer og lige-ulige-regel.
-  const g = new Gitter(felt, FELLES.celle);
+  const g = new Gitter(felt, VK?.celle ?? FELLES.celle);
   const landM = g.ny8();
   g.fyld(synlige.map(v => v.mm), k => (landM[k] = 1));
   const erLandMm = q => { const k = g.idx(q[0], q[1]); return k >= 0 && landM[k] === 1; };
@@ -344,10 +349,14 @@ export function lavKort(atlas, symboler, opt, maal) {
       forbindelser: res.ruter.map(r => `${r.a}–${r.b}`) };
   }
 
+  // ---------- Pakis og røg ved polerne (kun hele verden) ----------
+  const pol = atlas.verden ? polBaand({ atlas, felt, U, s, farver: !!pal || !!saet.farver, papir: STIL.papir, blaek: STIL.blaek }) : null;
+  if (pol) optaget.push(...pol.bokse);
+
   // ---------- Kompasrose og målestok (trin 05) ----------
   let kompasSvg = '';
   if (opt.kompas !== false) {
-    const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font }, rose: saet.kompas });
+    const k = placerKompasOgMaalestok({ kartusche: opt.kompas === 'kartusche', atlas, S, felt, s, landM, g, optaget, ruteBokse, maal, stil: { papir: STIL.papir, blaek: STIL.blaek, font: STIL.font }, rose: saet.kompas, maalestok: atlas.verden ? maalestokVed(atlas.verden.proj, U) : null });
     kompasSvg = k.svg; Object.assign(stat, k.stat);
   }
 
@@ -428,9 +437,12 @@ export function lavKort(atlas, symboler, opt, maal) {
       const [px, py] = tilPx(c);
       navneStat.push({ id, tekst, pos: [Math.round(px * 10) / 10, Math.round(py * 10) / 10], vinkel: Math.round(vinkel * 10) / 10, auto, w: m.w, h: m.h });
     };
-    for (const v of opt.navne ?? []) {
+    // på verdenskortet får mindre lande små bogstaver, også når navnene er valgt enkeltvis
+    let valgte = opt.navne === 'auto' ? autoNavne(atlas, U, s, VERDENSKORT.navne) : opt.navne ?? [];
+    if (VK && valgte.length && opt.navne !== 'auto') { const smaa = new Set(autoNavne(atlas, U, s, { ...VERDENSKORT.navne, land: 0 }).filter(n => n.stil).map(n => n.id)); valgte = valgte.map(n => (smaa.has(n.id) ? { ...n, stil: 'lille' } : n)); }
+    for (const v of valgte) {
       const e = kat.get(v.id); if (!e) continue;
-      const stil = NAVNESTIL[e.stil], m = tekstMaal(e.navn, stil, maal);
+      const stil = NAVNESTIL[v.stil ?? e.stil], m = tekstMaal(e.navn, stil, maal);
       let c = v.pos ? P(v.pos) : null, vinkel = v.vinkel ?? null;
       if (!c) {
         let res = null;
@@ -443,7 +455,7 @@ export function lavKort(atlas, symboler, opt, maal) {
           if (o.length) maske = q => { const p = tilPx(q); return o.some(x => p[0] >= x.bb.x0 && p[0] <= x.bb.x1 && p[1] >= x.bb.y0 && p[1] <= x.bb.y1 && indeIPolygon(p, x.flade)); };
           else {
             const F = [O.pol, O.vand, O.geoLand].find(F => F.nrAf.has(e.id)), nk = F?.nrAf.get(e.id);
-            if (nk) { const lab = F.labs[nk.N]; maske = q => { const p = tilPx(q), i = Math.floor(p[0] / GRID), j = Math.floor(p[1] / GRID); return i >= 0 && j >= 0 && i < O.bw && j < O.bh && lab[j * O.bw + i] === nk.k; }; }
+            if (nk) { const lab = F.labs[nk.N]; maske = q => { const p = tilPx(q), i = Math.floor(p[0] / GRID), j = Math.floor((p[1] - O.y0) / GRID); return i >= 0 && j >= 0 && i < O.bw && j < O.bh && lab[j * O.bw + i] === nk.k; }; }
           }
           const bud = e.navn_pos && iFelt(P(e.navn_pos)) ? P(e.navn_pos) : null;
           if (vinkel == null && bud) vinkel = e.navn_vinkel ?? 0;
@@ -508,7 +520,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
-    const t = lavTerraen({ sneFyld, frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ verdenskort: !!VK, sneFyld, frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, overgang: opt.overgang !== false && (pal || !saet.farver), skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);
@@ -520,20 +532,20 @@ export function lavKort(atlas, symboler, opt, maal) {
     stat.terraen = t.stat;
   }
 
-  // linjer under navnene afbrydes (kun uden glorie): én klippesti med feltet og navnenes flader som huller
-  const flettetFri = flet(friFlader);
+  // linjer under navnene afbrydes (kun uden glorie): klippestier med feltet og navnenes flader som huller
   let friDef = '';
-  if (flettetFri.length) {
-    friDef = `<clipPath id="fri"><path clip-rule="evenodd" d="${feltRect}${flettetFri.map(pg => sti(pg, true)).join('')}"/></clipPath>`;
-    for (const i of [vandlinjePlads, floderPlads, graensePlads, kystPlads, ruterPlads]) if (i >= 0 && lag[i]) lag[i] = `<g clip-path="url(#fri)">${lag[i]}</g>`;
-    stat.navneFri = flettetFri.length;
+  if (friFlader.length) {
+    const hold = adskil(friFlader), id = i => (i ? `fri${i + 1}` : 'fri');
+    friDef = hold.map((h, i) => `<clipPath id="${id(i)}"><path clip-rule="evenodd" d="${feltRect}${h.map(pg => sti(pg, true)).join('')}"/></clipPath>`).join('');
+    for (const i of [vandlinjePlads, floderPlads, graensePlads, kystPlads, ruterPlads]) if (i >= 0 && lag[i]) lag[i] = hold.reduce((a, _, n) => `<g clip-path="url(#${id(n)})">${a}</g>`, lag[i]);
+    stat.navneFri = friFlader.length;
   }
   if (terraenDefs || rasterDefs.size || friDef) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}${friDef}</defs>`;
   // ---------- Farvelag (palet) ----------
   let udsnit = null;
   if (pal && farveCtx) {
     const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' || p.sort === 'snetrae' }));
-    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, flettet: terraenRes?.flettet, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
+    const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, flettet: terraenRes?.flettet, traer, fri: friFlader.length ? friFlader : null, pxPrMm: opt.farvePxPrMm });
     lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat; udsnit = fl2.udsnit;
   }
   // den snefri del af bjerge og træer: områdets egen farve, taget fra farvelaget (uden farvelag: fladens farve)
@@ -545,7 +557,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   });
 
   // ---------- Ramme og kolofon ----------
-  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? [saet.kredit, saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)'].filter(Boolean).map(esc).join(' · ') : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
+  const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${atlas.verden ? ` · ydre verden ${esc(atlas.verden.version ?? '?')}` : ''}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? [saet.kredit, saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)'].filter(Boolean).map(esc).join(' · ') : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;
   const rammeSvg = `<g fill="none" stroke="${STIL.blaek}">
 <rect x="${felt.x0}" y="${felt.y0}" width="${fw}" height="${fh}" stroke-width="0.6"/>
 <rect x="${felt.x0 - 1.6}" y="${felt.y0 - 1.6}" width="${fw + 3.2}" height="${fh + 3.2}" stroke-width="0.25"/></g>
@@ -554,7 +566,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${papir.w}mm" height="${papir.h}mm" viewBox="0 0 ${papir.w} ${papir.h}">
 <rect width="${papir.w}" height="${papir.h}" fill="${STIL.papir}"/>
 ${lag.join('\n')}
-<g clip-path="url(#felt)">
+<g clip-path="url(#felt)">${pol?.svg ? `\n<g id="polbaand">${pol.svg}</g>` : ''}
 <g id="kompas-og-maalestok">${kompasSvg}</g>
 <g id="bysymboler" fill="${STIL.blaek}">${symLag.join('')}</g>
 <g id="navne">${txtLag.join('')}</g>
@@ -691,17 +703,16 @@ function navnPoly(m, c, vinkel, r = FRI_RAND) {
   const x0 = -m.w / 2 - r, x1 = m.w / 2 + r, y0 = -m.fs * 0.42 - r, y1 = m.fs * 0.52 + r;
   return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [c[0] + x * cs - y * sn, c[1] + x * sn + y * cs]);
 }
-// Flader, der overlapper, slås sammen til deres fælles boks, så evenodd-stien ikke får "huller i hullerne"
-function flet(flader) {
-  let F = flader.map(pg => ({ pg, b: bbox(pg) }));
-  for (let aendret = true; aendret;) {
-    aendret = false;
-    for (let i = 0; i < F.length && !aendret; i++) for (let j = i + 1; j < F.length; j++) if (overlapper(F[i].b, F[j].b)) {
-      const b = { x0: Math.min(F[i].b.x0, F[j].b.x0), y0: Math.min(F[i].b.y0, F[j].b.y0), x1: Math.max(F[i].b.x1, F[j].b.x1), y1: Math.max(F[i].b.y1, F[j].b.y1) };
-      F.splice(j, 1); F[i] = { pg: rektPoly(b), b }; aendret = true; break;
-    }
+// Fordeler fladerne på hold, hvor ingen overlapper en anden på samme hold: to overlappende flader i den samme lige-ulige-sti ville
+// ophæve hinanden. Hvert hold får sin egen klippesti. (Før blev de slået sammen til deres fælles boks, og på kort med mange
+// navne voksede boksen til et stort felt uden kyst og grænser.)
+function adskil(flader) {
+  const hold = [];
+  for (const pg of flader) {
+    const b = bbox(pg), h = hold.find(h => !h.some(q => overlapper(q.b, b)));
+    if (h) h.push({ pg, b }); else hold.push([{ pg, b }]);
   }
-  return F.map(f => f.pg);
+  return hold.map(h => h.map(q => q.pg));
 }
 
 function tekstMedGlorie(tekst, x, y, fs, fam, kursiv, STIL = STANDARD_STIL, sp = 0, glorie = 0.7) {

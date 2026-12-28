@@ -10,6 +10,7 @@ body { margin: 0; display: flex; flex-direction: column; background: var(--bord)
 header#top { display: flex; align-items: center; justify-content: space-between; padding: .55rem 1.1rem; background: var(--moerk); color: var(--papir); }
 header#top h1 { margin: 0; font: normal 1.45rem 'IM Fell English', Georgia, serif; }
 header#top a { color: var(--papir); opacity: .85; text-decoration: none; }
+#heleVerden { margin: 0 1.4rem 0 auto; padding: .2rem .7rem; }
 header#top a:hover { opacity: 1; text-decoration: underline; }
 
 #vaerktoej { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; padding: .5rem 1.1rem; background: var(--lys); border-bottom: 1px solid var(--kant); }
