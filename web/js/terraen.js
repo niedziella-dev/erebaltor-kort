@@ -219,7 +219,7 @@ export function lavTerraen(ctx) {
       // på sne: sneklædte træer og bjerge, hvis sættet har dem (ellers de almindelige)
       if (harSne && sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn]) {
         // løvtræerne blandt de sneklædte bruges kun, hvor zonen har løvskov (Søren 28.12.2026)
-        const l = navn === 'skov' && !(SKOV_SAET[zoneAt([x, y], ctx)] ?? SKOV_SAET.udenfor).loev ? sneListe.slice(0, SNE.naaletraeer) : sneListe;
+        const l = navn === 'skov' && !(SKOV_SAET[zoneAt([x, y], ctx)] ?? SKOV_SAET.udenfor).loev ? sneListe.slice(0, saet.sneNaaletraeer ?? SNE.naaletraeer) : sneListe;
         return { sym: l[Math.floor(R() * l.length)], sort: navn === 'skov' ? 'snetrae' : undefined };
       }
       let liste;

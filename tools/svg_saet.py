@@ -71,7 +71,8 @@ def fyld(ink, w, uden_fod):
 
 
 def snetop(ink, w):
-    """Snebjerg: fladerne mellem bjergets ryg og snegrænsen (alt under ryggen, der er lukket af streger og ikke når bunden)."""
+    """Snebjerg: fladerne mellem bjergets top og snegrænsen. En flade tæller kun med, hvis ryggen har en top midt i den,
+    så lukkede klippeflader og småtræer på siden af bjerget ikke får sne."""
     top = np.where(ink.any(0), ink.argmax(0), PX)
     under = np.arange(PX)[:, None] >= top[None, :]
     fri = (under & (ink == 0)).astype(np.uint8)
@@ -79,25 +80,27 @@ def snetop(ink, w):
     bund = set(np.unique(lab[-3:])) | {0}
     M = np.zeros_like(ink)
     for i in range(1, n):
-        if i not in bund and st[i, 4] > 0.004 * PX * PX and st[i, 1] < 0.6 * PX: M[lab == i] = 1
+        x, y, b, h, areal = st[i]
+        if i in bund or areal < 0.012 * PX * PX or y >= 0.6 * PX: continue
+        ryg = top[x:x + b]
+        if min(ryg[0], ryg[-1]) - ryg.min() > 0.05 * PX: M[lab == i] = 1
     M = cv2.dilate(M, np.ones((5, 5), np.uint8)) & under.astype(np.uint8)   # ind under stregerne
     cs, _ = cv2.findContours(M, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
 
 
 def snetrae(ink, w):
-    """Sneklædt træ: den øverste del af hver krone. En lukket flade med en anden flade lige over sig er snefri."""
+    """Sneklædt træ: den øverste del af hver krone. En lukket flade er sne, hvis der kun er en streg mellem den og luften
+    over dens højeste punkt, og der ikke ligger en anden lukket flade lige over den."""
     n, lab, st, mid = cv2.connectedComponentsWithStats((ink == 0).astype(np.uint8), connectivity=4)
-    H, W = ink.shape
     kant = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) | {0}
-    krone = [i for i in range(1, n) if i not in kant and st[i, 4] > 0.01 * PX * PX]
+    krone = [i for i in range(1, n) if i not in kant and st[i, 4] > 0.003 * PX * PX]
     M = np.zeros_like(ink)
     for i in krone:
-        xs = np.where((lab == i).any(0))[0]; over = 0
-        for x in xs[::4]:
-            y = int((lab[:, x] == i).argmax()); s = lab[max(0, y - PX // 7):y, x]
-            over += any(k in s for k in krone if k != i)
-        if over < 0.5 * len(xs[::4]): M[lab == i] = 1
+        xs = np.where((lab == i).any(0))[0]; ys = (lab[:, xs] == i).argmax(0)
+        over = np.mean([any(k in lab[max(0, y - PX // 7):y, x] for k in krone if k != i) for x, y in zip(xs, ys)])
+        x, y = xs[ys.argmin()], ys.min()
+        if over < 0.2 and not ink[:max(0, y - PX // 5), x].any(): M[lab == i] = 1
     M = cv2.dilate(M, np.ones((5, 5), np.uint8))
     cs, _ = cv2.findContours(M, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
