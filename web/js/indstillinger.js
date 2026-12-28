@@ -18,7 +18,7 @@ const JUNGLE_OERKEN = praefiks => Object.fromEntries(['jungle', 'oerken'].map(ro
 // Mangrove og sne/is: otte symboler hver i hvert sæt (Mangrove_Is_01). Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
 // Sneklædte træer og bjerge samt revner i isen på frosne søer (Sne_01): snebjerg 01-04 er højfjeld, 05-08 er bjerge.
 // Træerne og bjergene er fra Sne_03 i Janssonius, Wuggy og KlassiskFantasy; 2-Minute Tabletop har
-// bjergene fra Tabletop_snebjerge_04 og træerne fra Sne_01 (valgt af Søren 28.12.2026).
+// bjergene fra Tabletop_snebjerge_04 og træerne fra Tabletop_snetraeer_05 (valgt af Søren 28.12.2026).
 // Begge er tegnet til kortsiden (december 2026). Et enkelt symbol skiftes ud ved at lægge en ny SVG med samme navn ind (tools/flet_symboler.py).
 const MANGROVE_IS = praefiks => Object.fromEntries([['mangrove', 8], ['is', 8], ['snetrae', 8], ['snebjerg', 8], ['isrevne', 4]].map(([rolle, n]) => [rolle, Array.from({ length: n }, (_, i) => `${praefiks}${rolle} 0${i + 1}`)]));
 export const SYMBOL_RESERVE = { mangrove: 'jungle' };
@@ -353,8 +353,8 @@ const tmt = (fil) => ({
     },
     ...MANGROVE_IS('2MS '),
   },
-  sneNaaletraeer: 6,   // Sne_01: snetrae 07 og 08 er løvtræer
   sneBjerg: { side: '#d5cab2', streg: '#3c3731' },   // snebjergene har samme farver som sættets andre bjerge (valgt af Søren 28.12.2026)
+  sneTrae: { side: '#8f8777', streg: '#3f3d37' },    // og snetræerne som sættets andre træer
   maal: {
     hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
     skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5 }, skovBakker: { bredde: [10, 12] },
@@ -382,7 +382,7 @@ const tmt = (fil) => ({
     terraen: { bakker: '#cfd7a0', skov: '#b9cf94', jungle: '#9dbf7c', mangrove: '#8bb596', bjerge: '#c9c0aa', hoejfjeld: '#bdb3a0', is: '#d9e4e4' },   // atlassets terrænflader (tegnes i denne rækkefølge)
   },
 });
-SYMBOLSAET['2mt'] = tmt('data/symboler-2mt.json');
+SYMBOLSAET['2mt'] = { ...tmt('data/symboler-2mt.json'), sneTrae: { side: '#739c8d', streg: '#3f3d37' } };   // farveudgavens træer er grønne
 
 // ---------- Åbent land i farvestilen (Søren valgte C = M3, S2, U2 med græstuer 12 mm fra hinanden, 14.12.2026) ----------
 // 2-Minute Tabletop har ingen sump, steppe eller marker. Forslag: bløde farveflader (programmet maler dem ud fra
@@ -509,7 +509,7 @@ export const SNE = {
   bund: [0.35, 1],      // snefarven på jorden begynder ved det første tal og er fuld ved det andet
   daekke: 0.75,         // herfra er jorden dækket: issymboler i stedet for græs, sten og marker
   symbol: { hoejfjeld: 0.45, bjerge: 0.55, bakker: 0.75, skov: 0.75, jungle: 0.75, mangrove: 0.75 },   // herfra har symbolerne sne på
-  naaletraeer: 8,       // de første sneklædte træer i sættet er nåletræer, resten løvtræer (et sæt kan have sit eget tal: sneNaaletraeer)
+  naaletraeer: 8,       // de første sneklædte træer i sættet er nåletræer, resten løvtræer
   vand: 0.75,           // herfra er søer og floder frosne
   lys: 0,               // symbolernes sne: så meget lysere end snefarven (0 = samme farve som sneen på jorden, valgt af Søren 28.12.2026; 1 = hvid)
   revner: { bredde: [4, 6], afstand: 9, kant: 1.2 },   // revner i isen på frosne søer (mm); følger skyderen Sne og is

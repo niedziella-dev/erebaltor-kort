@@ -227,7 +227,7 @@ export function lavTerraen(ctx) {
       // på sne: sneklædte træer og bjerge, hvis sættet har dem (ellers de almindelige)
       if (harSne && sneListe && sne[g.idx(x, y)] >= SNE.symbol[navn]) {
         // løvtræerne blandt de sneklædte bruges kun, hvor zonen har løvskov (Søren 28.12.2026)
-        const l = navn === 'skov' && !(SKOV_SAET[zoneAt([x, y], ctx)] ?? SKOV_SAET.udenfor).loev ? sneListe.slice(0, saet.sneNaaletraeer ?? SNE.naaletraeer) : sneListe;
+        const l = navn === 'skov' && !(SKOV_SAET[zoneAt([x, y], ctx)] ?? SKOV_SAET.udenfor).loev ? sneListe.slice(0, SNE.naaletraeer) : sneListe;
         return { sym: l[Math.floor(R() * l.length)], sort: navn === 'skov' ? 'snetrae' : undefined };
       }
       let liste;
@@ -427,9 +427,11 @@ export function lavTerraen(ctx) {
   const topDefs = new Map(), fod = [];
   const tegn = p => {
     const t = `transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"`, n = id(p.sym), sy = S[p.sym];
-    // sæt med udfyldte bjerge (saet.sneBjerg) har deres egne farver på snebjergene, til jorden er dækket af sne; på sort-hvide kort er sneen papirets farve
-    if (saet.sneBjerg && sy.krop && !(sne[g.idx(p.x, p.y)] >= SNE.daekke)) {
-      if (!topDefs.has(`${n}-krop`)) topDefs.set(`${n}-krop`, `<g id="${n}-krop"><path fill="${saet.sneBjerg.side}" d="${sy.krop}"/><path fill="${ctx.sneFyld || ctx.papir}" d="${sy.top}"/><path fill="${saet.sneBjerg.streg}" fill-rule="evenodd" d="${sy.d}"/></g>`);
+    // sæt med udfyldte symboler har deres egne farver under sneen: træerne altid (saet.sneTrae), bjergene til jorden er dækket af sne (saet.sneBjerg).
+    // På sort-hvide kort er sneen papirets farve
+    const egne = p.sort === 'snetrae' ? saet.sneTrae : sy.krop && !(sne[g.idx(p.x, p.y)] >= SNE.daekke) ? saet.sneBjerg : null;
+    if (egne) {
+      if (!topDefs.has(`${n}-krop`)) topDefs.set(`${n}-krop`, `<g id="${n}-krop"><path fill="${egne.side}" d="${sy.krop ?? sy.fyld}"/><path fill="${ctx.sneFyld || ctx.papir}" d="${sy.top}"/><path fill="${egne.streg}" fill-rule="evenodd" d="${sy.d}"/></g>`);
       return `<use href="#${n}-krop" ${t}/>`;
     }
     if (!medSne(p)) return `<use href="#${n}" ${t}/>`;
