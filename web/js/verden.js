@@ -1,11 +1,11 @@
 // Hele verden: atlasset (Ereb-kortet) lagt sammen med laget "den ydre verden" og den faste omregning til kloden.
 //
-// Laget ligger kun på serveren og udleveres kun til admin (../api/ydre_hent.php: 401 uden login, 403 til andre).
-// Derfor står hverken lagets indhold eller navne i denne kode eller i data/, og siden spørger kun efter laget, når
-// adressen siger &verden=ja. Får siden det ikke, tegnes atlasset alene, som om valget ikke fandtes.
+// Alle må se laget (Søren 28.12.2026), men det ligger kun på serveren og ikke i denne kode eller i data/. Siden henter det
+// først, når adressen siger &verden=ja (knappen "Hele verden"). Kan det ikke hentes, tegnes atlasset alene med en besked.
 import { udenSoem } from './soem.js';
 
-export const YDRE = '../api/ydre_hent.php';
+export const YDRE = '../api/ydre_offentlig.php';
+export const YDRE_LOGIN = '../api/ydre_hent.php';   // reserve: samme lag, men kun for admin; bruges, hvis serveren ikke har den offentlige adresse
 const PROJEKTION = 'data/projektion.json';
 const ID_TILLAEG = 100000;   // lagets ringe får egne numre, så de ikke falder sammen med atlassets
 
@@ -14,16 +14,14 @@ export const VERDENSRAMME = { x0: 0, y0: -420, x1: 15024, y1: 5830 };
 export const POLGRAD = 61.8;   // pakisen begynder 61,8° N og røgen 61,8° S på kloden (Søren 28.12.2026)
 const EREB = { x0: 0, y0: 0, x1: 7512, y1: 4971 };   // her gælder atlassets egen målestok
 
-/** Henter laget og omregningen. Giver { lag, proj } eller { fejl: 'login' | 'net' }. */
+/** Henter laget og omregningen. Giver { lag, proj } eller { fejl: true }, når ingen af adresserne kan give laget. */
 export async function hentYdre() {
-  let r;
-  try { r = await fetch(YDRE, { credentials: 'same-origin', cache: 'no-store' }); } catch { return { fejl: 'net' }; }
-  if (r.status === 401 || r.status === 403) return { fejl: 'login' };
+  const hent = async (url, valg) => { const r = await fetch(url, valg); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); };
+  const hentLag = async url => { const l = await hent(url, { credentials: 'same-origin', cache: 'no-cache' }); if (!Array.isArray(l?.ringe)) throw new Error(`${url}: uden kyster`); return l; };
   try {
-    if (!r.ok) throw new Error(`laget: ${r.status}`);
-    const p = await fetch(PROJEKTION); if (!p.ok) throw new Error(`omregningen: ${p.status}`);
-    return { lag: await r.json(), proj: await p.json() };
-  } catch (e) { console.warn('Hele verden kunne ikke hentes:', e.message); return { fejl: 'net' }; }
+    const [lag, proj] = await Promise.all([hentLag(YDRE).catch(() => hentLag(YDRE_LOGIN)), hent(PROJEKTION)]);
+    return { lag, proj };
+  } catch (e) { console.warn('Hele verden kunne ikke hentes:', e.message); return { fejl: true }; }
 }
 
 const par = l => (typeof l[0] === 'number' ? Array.from({ length: l.length >> 1 }, (_, i) => [l[2 * i], l[2 * i + 1]]) : l);

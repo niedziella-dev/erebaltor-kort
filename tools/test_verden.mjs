@@ -1,7 +1,7 @@
 // Prøver kort over hele verden (web/js/verden.js) med et opdigtet lag. Kør: node tools/test_verden.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { samlVerden, tilKlode, milPaaKloden, yVedBredde, maalestokVed, hentYdre, VERDENSRAMME, POLGRAD } from '../web/js/verden.js';
+import { samlVerden, tilKlode, milPaaKloden, yVedBredde, maalestokVed, hentYdre, YDRE, YDRE_LOGIN, VERDENSRAMME, POLGRAD } from '../web/js/verden.js';
 
 const proj = JSON.parse(readFileSync(new URL('../web/data/projektion.json', import.meta.url)));
 
@@ -50,10 +50,13 @@ assert.deepEqual([v.kyst.meta.bredde, v.kyst.meta.y_nord, v.kyst.meta.hoejde], [
 const t = samlVerden(atlas, { meta: {}, ringe: lag.ringe }, proj);
 assert.equal(t.kyst.ringe.length, 4); assert.equal(t.temalag[0].enheder.length, 1); assert.equal(t.verden.klima, false); assert.equal(t.byer.byer.length, 1);
 
-// ---------- adgangen ----------
-for (const [kode, fejl] of [[401, 'login'], [403, 'login'], [404, 'net'], [500, 'net']]) {
-  const kald = []; globalThis.fetch = async u => { kald.push(u); return { status: kode, ok: false }; };
-  const w = console.warn; console.warn = () => {}; assert.deepEqual(await hentYdre(), { fejl }); console.warn = w;
-  assert.equal(kald.length, 1);
+// ---------- hentningen: den offentlige adresse først, så den med login ----------
+const svar = { [YDRE]: null, [YDRE_LOGIN]: null }; let kald;
+globalThis.fetch = async u => { kald.push(u); const s = u in svar ? svar[u] : proj; if (s === 'net') throw new TypeError('net'); return typeof s === 'number' ? { status: s, ok: false } : { status: 200, ok: true, json: async () => { if (s === 'html') throw new SyntaxError('ikke JSON'); return s; } }; };
+const proev = async (offentlig, login) => { svar[YDRE] = offentlig; svar[YDRE_LOGIN] = login; kald = []; const w = console.warn; console.warn = () => {}; const r = await hentYdre(); console.warn = w; return r; };
+assert.deepEqual(await proev(lag, 401), { lag, proj }); assert.ok(!kald.includes(YDRE_LOGIN), 'login-adressen røres ikke, når den offentlige virker');
+for (const fejl of [404, 503, 'net', 'html', {}]) {
+  assert.deepEqual(await proev(fejl, lag), { lag, proj });
+  for (const l of [401, 403, 404, 'net']) assert.deepEqual(await proev(fejl, l), { fejl: true });
 }
 console.log('OK');
