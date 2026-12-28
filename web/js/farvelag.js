@@ -16,17 +16,6 @@ const gennem = ([farve, ref]) => { const a = rgb(farve), b = rgb(ref); return a.
 /** Farven, som en vask giver på paletpapiret (til bysymboler og lignende). */
 export function vaskFarve(pal, f) { const t = gennem(f), p = rgb(pal.papir); return hex(p.map((v, i) => v * t[i])); }
 
-/** Bjergfladens farve, som farvelaget maler den på paletpapiret, med sneen på jorden lagt over (sne = 0–1 af snefarvens styrke). */
-export function bjergFarve(pal, type, sne = 0) {
-  const p = rgb(pal.papir), is = pal.is ?? IS_FARVE; let T = [1, 1, 1];
-  for (const t of type === 'hoejfjeld' ? ['bjerge', 'hoejfjeld'] : ['bjerge']) {
-    const F = pal.terraen?.[t]; if (!F) continue;
-    const f = gennem(F[0]), a = F[1]; T = T.map((v, i) => pal.type === 'daek' ? v * (1 - a) + f[i] * a : v * (1 - a * (1 - f[i])));
-  }
-  const s = rgb(is[0]), a = sne * is[1];
-  return hex(p.map((v, i) => v * T[i] * (1 - a) + s[i] * a));
-}
-
 /** Havets farve på åbent hav (uden kystbåndet), som farvelaget maler den; papirfarven hvis paletten ikke farver havet. */
 export function havFarve(pal) {
   const hv = pal.hav; if (!hv) return pal.papir;
@@ -253,5 +242,16 @@ export function farveLag(pal, c) {
   return {
     svg: `<image id="farvelag" href="${billedAdresse(uc, 'image/jpeg', FARVELAG.jpeg)}" x="${felt.x0}" y="${felt.y0}" width="${f2(felt.x1 - felt.x0)}" height="${f2(felt.y1 - felt.y0)}" preserveAspectRatio="none"/>`,
     stat: { regioner: n, enheder: farveNr.size, px: [W, H] },
+    // et lille udsnit af laget (mm; højst 4 px pr. mm), fx til den snefri del af et bjerg: én farve (#rrggbb), hvis det er småt eller ensfarvet, ellers et billede
+    udsnit: (x0, y0, w, h) => {
+      const kk = Math.min(k, 4), c2 = nytLaerred(Math.max(2, Math.ceil(w * kk)), Math.max(2, Math.ceil(h * kk))), x = c2.getContext('2d', { willReadFrequently: true });
+      x.fillStyle = pal.papir; x.fillRect(0, 0, c2.width, c2.height); x.imageSmoothingEnabled = true;
+      x.drawImage(uc, (x0 - felt.x0) * k, (y0 - felt.y0) * k, w * k, h * k, 0, 0, c2.width, c2.height);
+      const d = x.getImageData(0, 0, c2.width, c2.height).data, min = [255, 255, 255], maks = [0, 0, 0], sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) { const v = d[i + j]; sum[j] += v; if (v < min[j]) min[j] = v; if (v > maks[j]) maks[j] = v; }
+      if (Math.max(...maks.map((v, j) => v - min[j])) <= 3) return hex(sum.map(v => v / (d.length / 4)));
+      if (w * h < 20) { const i = (((c2.height * 0.6) | 0) * c2.width + (c2.width >> 1)) * 4; return hex([d[i], d[i + 1], d[i + 2]]); }
+      return billedAdresse(c2, 'image/png');
+    },
   };
 }

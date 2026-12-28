@@ -3,7 +3,7 @@ import { bbox, overlapper, overlapAreal, klipPolygon, klipLinje, chaikin, laengd
 import { navneKatalog, omraader, GRID, NAVNESTIL, tekstMaal, tekstBokse, navnSvg, placerIOmraade, placerVedFlod } from './navne.js';
 import { lavTerraen, klimaZoner } from './terraen.js';
 import { FELLES, SEJL, SYMBOLSAET, BJERG_FARVE, AABENT_FARVE, AABENT_FLADE, TEGNEDE_SYMBOLER, FARVEPALETTER, IS_FARVE, SNE } from './indstillinger.js';
-import { farveLag, vaskFarve, havFarve, bjergFarve } from './farvelag.js';
+import { farveLag, vaskFarve, havFarve } from './farvelag.js';
 import { kanRastere, nytLaerred, billedAdresse } from './raster.js';
 import { placerKompasOgMaalestok } from './kompas.js';
 import { beregnSejlruter, tegnSejlruter } from './sejlruter.js';
@@ -508,7 +508,7 @@ export function lavKort(atlas, symboler, opt, maal) {
   // ---------- Terræn ----------
   let terraenDefs = '', terraenRes = null;
   if (opt.terraen !== false) {
-    const t = lavTerraen({ sneFyld, bjergFarve: (type, sne) => pal ? bjergFarve(pal, type, sne) : blandHex(STIL.terraen?.[type] ?? STIL.papir, sneFarve ?? STIL.papir, sne), frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
+    const t = lavTerraen({ sneFyld, frosneSoeer: synlige.filter(v => v.frossen).map(v => v.mm), atlas, S, felt, P, K, land: landM, g, optaget, navneFod: bnb === 'fod' || bnb === 'sidefod', blaekBokse, floder: flodPunkter,
       taethed: opt.taethed ?? 'taet', froe: opt.froe, skovFaktor: opt.skovFaktor, bjergFaktor: bjergStil?.faktor ?? opt.bjergFaktor, bakkeFaktor: bjergStil?.faktor ?? opt.bakkeFaktor, vildmarkFaktor: opt.vildmarkFaktor, sneFaktor: opt.sneFaktor, overgang: opt.overgang !== false && (pal || !saet.farver), skovKerne: opt.skovKerne, skovBakker: opt.skovBakker, skov: opt.skov, bjergKerne: bjergStil?.kerne === false ? null : opt.bjergKerne, blaekbudget: opt.blaekbudget, aabent: saet.aabent === false ? false : opt.aabent, marker: opt.marker, sump: opt.sump, flodBjerg: opt.flodBjerg, bakkeKerne: opt.bakkeKerne, lukBaand: opt.lukBaand, bakkeGrad: opt.bakkeGrad, markerFri: opt.markerFri, bjergLand: opt.bjergLand, markSkala: opt.markSkala, markForm: opt.markForm, tilPx, papir: pal ? 'none' : STIL.papir, blaek: STIL.blaek, saet, rasterSymbol });
     terraenDefs = t.defs; terraenRes = t;
     if (aabentFladePlads >= 0 && t.masker) lag[aabentFladePlads] = aabentFladeBillede(t.masker, t.styrke, saet.aabentFlader, g, felt);
@@ -530,11 +530,19 @@ export function lavKort(atlas, symboler, opt, maal) {
   }
   if (terraenDefs || rasterDefs.size || friDef) lag[defsPlads] = `<defs>${terraenDefs}${[...rasterDefs.values()].join('')}${friDef}</defs>`;
   // ---------- Farvelag (palet) ----------
+  let udsnit = null;
   if (pal && farveCtx) {
-    const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' }));
+    const traer = (terraenRes?.placeret ?? []).filter(p => p.type === 'skov' && p.sort).map(p => ({ p: [p.x, p.y - p.h / 2], naal: p.sort === 'naale' || p.sort === 'snetrae' }));
     const fl2 = farveLag(pal, { ...farveCtx, masker: terraenRes?.masker, styrke: terraenRes?.styrke, flettet: terraenRes?.flettet, traer, fri: friFlader.length ? flettetFri : null, pxPrMm: opt.farvePxPrMm });
-    lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat;
+    lag[farvePlads] = fl2.svg; stat.farvelag = fl2.stat; udsnit = fl2.udsnit;
   }
+  // den snefri del af bjerge og træer: områdets egen farve, taget fra farvelaget (uden farvelag: fladens farve)
+  if (terraenRes?.fod.length) lag[terraenPlads] = lag[terraenPlads].replace(/<!--fod (\d+)-->/g, (_, i) => {
+    const q = terraenRes.fod[i];
+    const u = udsnit?.(q.x - q.w * q.h / 2, q.y - q.h, q.w * q.h, q.h), boks = `x="${-q.w / 2}" y="-1" width="${q.w}" height="1" clip-path="url(#${q.klip})"`;
+    return u ? u[0] === '#' ? `<rect fill="${u}" ${boks}/>` : `<image href="${u}" preserveAspectRatio="none" ${boks}/>`
+      : `<path fill="${STIL.terraen?.[q.type] ?? STIL.papir}" d="${q.d}"/>`;
+  });
 
   // ---------- Ramme og kolofon ----------
   const kolofon = `${papir.navn} · udsnit x ${Math.round(U.x0)}–${Math.round(U.x1)}, y ${Math.round(U.y0)}–${Math.round(U.y1)} (scan-px) · atlas ${esc(atlas.meta?.version ?? '?')}${stat.terraen ? ` · terræn ${stat.terraen.taethed}, frø ${stat.terraen.froe}` : ''}${pal ? ` · farver: ${esc(pal.navn.replace(/^[^:]*: /, ''))}` : ''} · ${saet.kredit ? [saet.kredit, saet.kreditKma ?? 'anker, sabel, kompasrose og cypres/palme: K.M. Alexander (CC0)'].filter(Boolean).map(esc).join(' · ') : 'symboler: K.M. Alexander, Janssonius, Homann, Blaeu, de Fer, Popple, Vischer, Harrewyn og Ogilby (CC0)'} · skrift: IM Fell English (OFL)`;

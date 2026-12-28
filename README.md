@@ -66,7 +66,7 @@ Kopiér indholdet af `web/` (undtagen `data/atlas.json`) til fx `/voresverden/ko
 
 ## Licenser for indhold
 - Symboler: K.M. Alexander, Janssonius 2.0, Homann 2.0, Blaeu 2.1, de Fer 2.0, Popple 2.1, Vischer 2.0, Harrewyn 2.0 og Ogilby 2.0 (CC0).
-- Mangrove, sne og is, sneklædte træer og bjerge samt revner i isen i alle sæt: Mangrove_Is_01 og Sne_01, tegnet til kortsiden (december 2026).
+- Mangrove, sne og is, sneklædte træer og bjerge samt revner i isen i alle sæt: Mangrove_Is_01, Sne_01, Sne_03 og Tabletop_snebjerge_04, tegnet til kortsiden (december 2026).
 - Vildmark i alle sæt samt græstuer og sump i KlassiskFantasy: Vildmark_01, tegnet til kortsiden (december 2026).
 - Symbolsættet Wuggy (`?saet=wuggy`): Wuggy's Classic Cartography Set, Ari-Matti Toivonen (CC BY 4.0). Kortet skriver selv kreditlinjen "Symboler: Ari-Matti Toivonen (Wuggy), CC BY 4.0", når sættet bruges.
 - 2-Minute Tabletop (`?saet=2mt-sh`, farveudgaven `?saet=2mt`): World Map Assets, 2-Minute Tabletop (CC BY-NC 4.0, ikke til salg). Kortet skriver selv kreditlinjen "Symboler: 2-Minute Tabletop (2minutetabletop.com), CC BY-NC 4.0".
