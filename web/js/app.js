@@ -12,7 +12,7 @@
 //   Avanceret: &skovkerne=lidt|mellem|meget &bjergkerne=… &bakkekerne=… (uden: fra) &skovbakker=20 &flodbjerg=nu|A–D &lukbaand=ja|nej &bakkegrad=ja|nej
 //   Navne:   &navne=pol:zorakin;geo:kobberhavet_1@2610,2330,-12   (id[@x,y,vinkel], flyttede navne har plads)
 //            &navne=auto: lande og have efter størrelse (kort over hele verden)
-//   Verden:  &verden=ja  hele verden (kun admin, der er logget ind på sitet; andre får atlasset, se verden.js) · &papir=VERDEN
+//   Verden:  &verden=ja  hele verden (atlasset og den ydre verden, se verden.js) · &papir=VERDEN
 //   Tekst:   &tekst=Her bor drager@2600,2200,0  (kan gentages)
 //   Atlas:   &atlas=<adresse> (kun samme domæne; standard: ../api/atlas_hent_offentlig.php, ellers udviklingskopien data/atlas.json)
 //   Fejlsøgning: &arbejder=nej (kortet regnes på siden i stedet for i arbejderen)
@@ -59,7 +59,6 @@ async function hentAtlas() {
 }
 const STANDARD_RAMME = { x0: 2040, y0: 1900, x1: 2580, y1: 2310 };   // Zorakin
 const EGEN = 'erebaltor-kort:min-egen';
-const HAR_VERDEN = 'erebaltor-kort:hele-verden';   // sat i en browser, der har fået laget: så vises knappen "Hele verden"
 const FLERE_NOEGLER = ['skovtaethed', 'bjergtaethed', 'bakketaethed', 'vildmarktaethed', 'snetaethed', 'opdyrket', 'markform', 'budget', 'skovkerne', 'bjergkerne', 'bakkekerne', 'skovbakker', 'skov'];
 
 const status = t => ($('status').textContent = t);
@@ -424,7 +423,7 @@ function opdaterVaerktoej() {
   skyd('budget', num('budget', st.blaekbudget), pct);
   $('medTerraen').checked = q.get('terraen') !== 'nej';
   $('medAabent').checked = q.get('aabent') !== 'nej';
-  $('heleVerden').hidden = !atlas.verden && !husketVerden();
+  $('heleVerden').hidden = !!verdenFejl;
   const vk = PAPIR[res?.papir]?.verden;
   $('gemMenu').querySelector('[data-gem=pdf]').textContent = vk ? 'PDF (119 × 51 cm, til tryk)' : 'PDF (A3, til tryk)';
   $('gemMenu').querySelector('[data-gem=png]').textContent = `PNG (${vk ? PAPIR.VERDEN.dpi : 300} dpi)`;
@@ -447,20 +446,18 @@ function opdaterVaerktoej() {
   $('glorie').value = q.get('glorie') ?? '';
 }
 
-const husketVerden = () => { try { return localStorage.getItem(HAR_VERDEN) === 'ja'; } catch { return false; } };
 /** Verdenskortets udsnit og valg skrives i adressen, så de kan ændres som på et almindeligt kort. */
 function visHeleVerden() {
   saetRamme(VERDENSRAMME);
   for (const [k, v] of [['verden', 'ja'], ['papir', 'VERDEN'], ['byer', '3-4'], ['sejlruter', 'nej'], ['navne', 'auto'], ['titel', 'Altor']]) q.set(k, v);
   q.delete('titelpos');
 }
-/** Læser hele verden ind, når adressen beder om det. Uden adgang vises atlasset, som om valget ikke fandtes. */
+/** Læser hele verden ind, når adressen beder om det. Kan laget ikke hentes, vises atlasset med en besked. */
 async function medVerden(raa) {
   if (q.get('verden') !== 'ja') return ereb;
   const y = await hentYdre();
   if (y.lag) {
     const v = samlVerden(raa, y.lag, y.proj);
-    try { localStorage.setItem(HAR_VERDEN, 'ja'); } catch { /* privat tilstand */ }
     if (!q.has('x0') && !q.has('land')) visHeleVerden();
     return v;
   }
@@ -469,7 +466,7 @@ async function medVerden(raa) {
   if (q.get('navne') === 'auto') q.delete('navne');
   const m = raa.kyst?.meta ?? {}, r = laesRamme();
   if (r.x1 - r.x0 > (m.bredde ?? 7512) || r.x0 >= (m.bredde ?? 7512) || r.y0 >= (m.hoejde ?? 4971) || r.x1 <= 0 || r.y1 <= 0) for (const k of ['x0', 'y0', 'x1', 'y1', 'titel', 'titelpos', 'byer', 'sejlruter']) q.delete(k);
-  if (husketVerden()) verdenFejl = y.fejl === 'login' ? 'Hele verden kræver, at du er logget ind på sitet' : 'Hele verden kunne ikke hentes';
+  verdenFejl = 'Hele verden kan ikke vises lige nu';
   return ereb;
 }
 let verdenFejl = '';

@@ -31,8 +31,8 @@ Kortet regnes ud i en arbejder (Web Worker), så siden kan bruges, mens der tegn
 
 Symbolarket ligger på `symbolark.html`. Siden henter `../api/atlas_hent_offentlig.php` (relativt til sig selv, så den virker i `<site>/kort/` uanset hvor sitet ligger) med almindelig `fetch` (serverens ETag giver 304), og ellers udviklingskopien `data/atlas.json`. `?atlas=<adresse>` og `?symboler=` accepteres kun på samme domæne som siden.
 
-## Hele verden (kun admin)
-`?verden=ja` henter laget "den ydre verden" fra `../api/ydre_hent.php` med brugerens login på sitet og lægger det sammen med atlasset (`web/js/verden.js`). Serveren udleverer kun laget til admin; alle andre får atlasset alene. **Laget og dets navne må ikke ligge i dette repo**, heller ikke i prøvedata eller skærmbilleder, for repoet og kortsiden er offentlige. Knappen "Hele verden" vises kun i en browser, der har fået laget. Papiret er `&papir=VERDEN` (1189 × 506,3 mm), og `&navne=auto` vælger lande og have efter størrelse.
+## Hele verden
+Knappen "Hele verden" (`?verden=ja`) er for alle. Den henter laget "den ydre verden" fra `../api/ydre_offentlig.php` uden login og lægger det sammen med atlasset (`web/js/verden.js`). Har serveren ikke den adresse, prøves `../api/ydre_hent.php`, som kræver admin-login, og ellers vises atlasset med beskeden "Hele verden kan ikke vises lige nu". Laget hentes først, når nogen beder om det. **Laget og dets navne må ikke ligge i dette repo**, heller ikke i prøvedata eller skærmbilleder: de skal hentes fra sitet, så kortet altid viser det nyeste. Papiret er `&papir=VERDEN` (1189 × 506,3 mm), og `&navne=auto` vælger lande og have efter størrelse.
 
 Målestokken er atlassets egen på Ereb-kortet. Uden for det måles den midt på kortet efter omregningen til kloden, `web/data/projektion.json` (version 1.0, låst: må ikke regnes om). Pakisen og røgen (`web/js/polbaand.js`) ligger ved 61,8° nord og syd efter samme omregning. Prøve: `node tools/test_verden.mjs`.
 
