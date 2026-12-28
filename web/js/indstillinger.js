@@ -17,7 +17,8 @@ const JUNGLE_OERKEN = praefiks => Object.fromEntries(['jungle', 'oerken'].map(ro
 
 // Mangrove og sne/is: otte symboler hver i hvert sæt (Mangrove_Is_01). Mangrove tegnes fra atlassets terrænflader; sneen følger klimagrænserne (SNE).
 // Sneklædte træer og bjerge samt revner i isen på frosne søer (Sne_01): snebjerg 01-04 er højfjeld, 05-08 er bjerge.
-// Træerne og bjergene er fra Sne_03 i Janssonius, Wuggy og KlassiskFantasy; 2-Minute Tabletop har Sne_01 (valgt af Søren 28.12.2026).
+// Træerne og bjergene er fra Sne_03 i Janssonius, Wuggy og KlassiskFantasy; 2-Minute Tabletop har
+// bjergene fra Tabletop_snebjerge_04 og træerne fra Sne_01 (valgt af Søren 28.12.2026).
 // Begge er tegnet til kortsiden (december 2026). Et enkelt symbol skiftes ud ved at lægge en ny SVG med samme navn ind (tools/flet_symboler.py).
 const MANGROVE_IS = praefiks => Object.fromEntries([['mangrove', 8], ['is', 8], ['snetrae', 8], ['snebjerg', 8], ['isrevne', 4]].map(([rolle, n]) => [rolle, Array.from({ length: n }, (_, i) => `${praefiks}${rolle} 0${i + 1}`)]));
 export const SYMBOL_RESERVE = { mangrove: 'jungle' };
@@ -353,6 +354,7 @@ const tmt = (fil) => ({
     ...MANGROVE_IS('2MS '),
   },
   sneNaaletraeer: 6,   // Sne_01: snetrae 07 og 08 er løvtræer
+  sneBjerg: { side: '#d5cab2', streg: '#3c3731' },   // snebjergene har samme farver som sættets andre bjerge (valgt af Søren 28.12.2026)
   maal: {
     hoejfjeld: { bredde: [15, 18] }, bjerge: { bredde: [12, 15] }, bakker: { bredde: [8, 10] },
     skov: { hoejde: [2.8, 3.4], afstand: 4.0, kant: 1.5 }, skovBakker: { bredde: [10, 12] },

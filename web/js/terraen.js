@@ -405,7 +405,7 @@ export function lavTerraen(ctx) {
   // farvestil: junglens og mangrovens kroner fyldes med fladens grønne farve, og klitterne fyldes ikke, så papirfarven ikke lyser op i fladen;
   // sne og is fyldes aldrig (papiret kan være lysere eller mørkere end isens farve)
   const fyldFarve = s => { const type = hSum.get(s).type, t = saet.farver && type; return t === 'jungle' || t === 'mangrove' ? saet.farver.terraen?.[t] ?? ctx.papir : t === 'oerken' || type === 'is' || type === 'isrevne' ? 'none' : ctx.papir; };
-  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
+  const defs = brugte.map(s => S[s].img ? ctx.rasterSymbol(id(s), S[s]) : S[s].streg ? `<g id="${id(s)}"><path fill="none" stroke="${S[s].streg.farve}" stroke-width="${S[s].streg.bredde}" stroke-linecap="round" stroke-linejoin="round" d="${S[s].d}"/></g>` : `<g id="${id(s)}">${S[s].fyld ? `<path fill="${fyldFarve(s)}" d="${S[s].fyld}"/>` : ''}<path fill="${(S[s].krop && saet.sneBjerg?.streg) || ctx.blaek}" fill-rule="evenodd"${streg(s)} d="${S[s].d}"/></g>`).join('');
   const f2 = v => Math.round(v * 100) / 100;
   // symboler, der har sne på (kun på farvede kort; på sort-hvide er fyldet i forvejen papirets farve)
   const medSne = p => { if (!harSne || !ctx.sneFyld || !(S[p.sym].fyld || S[p.sym].img) || !(p.type in SNE.symbol)) return false; const k = g.idx(p.x, p.y); return k >= 0 && sne[k] >= SNE.symbol[p.type]; };
@@ -419,9 +419,14 @@ export function lavTerraen(ctx) {
   const topDefs = new Map(), fod = [];
   const tegn = p => {
     const t = `transform="translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.h * 1000) / 1000})"`, n = id(p.sym), sy = S[p.sym];
+    // sæt med udfyldte bjerge (saet.sneBjerg) har deres egne farver på snebjergene, til jorden er dækket af sne; på sort-hvide kort er sneen papirets farve
+    if (saet.sneBjerg && sy.krop && !(sne[g.idx(p.x, p.y)] >= SNE.daekke)) {
+      if (!topDefs.has(`${n}-krop`)) topDefs.set(`${n}-krop`, `<g id="${n}-krop"><path fill="${saet.sneBjerg.side}" d="${sy.krop}"/><path fill="${ctx.sneFyld || ctx.papir}" d="${sy.top}"/><path fill="${saet.sneBjerg.streg}" fill-rule="evenodd" d="${sy.d}"/></g>`);
+      return `<use href="#${n}-krop" ${t}/>`;
+    }
     if (!medSne(p)) return `<use href="#${n}" ${t}/>`;
     if (sy.img) return `<use href="#${n}-sne" ${t}/>`;
-    if (!topDefs.has(n)) topDefs.set(n, `<clipPath id="${n}-fod"><path d="${sy.fyld}"/></clipPath><g id="${n}-top">${sy.top ? `<path fill="${ctx.sneFyld}" d="${sy.top}"/>` : ''}<path fill="${ctx.blaek}" fill-rule="evenodd"${streg(p.sym)} d="${sy.d}"/></g>`);
+    if (!topDefs.has(n)) topDefs.set(n, `<clipPath id="${n}-fod"><path d="${sy.fyld}"/></clipPath><g id="${n}-top">${sy.top ? `<path fill="${ctx.sneFyld}" d="${sy.top}"/>` : ''}<path fill="${(sy.krop && saet.sneBjerg?.streg) || ctx.blaek}" fill-rule="evenodd"${streg(p.sym)} d="${sy.d}"/></g>`);
     fod.push({ x: p.x, y: p.y, w: sy.w, h: p.h, type: p.type, klip: `${n}-fod`, d: sy.fyld });
     return `<g ${t}><!--fod ${fod.length - 1}--><use href="#${n}-top"/></g>`;
   };

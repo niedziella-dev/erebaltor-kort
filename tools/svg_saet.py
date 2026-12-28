@@ -11,6 +11,7 @@ Papirsilhuet (feltet "fyld", tegnes i papirfarve bag symbolet, så symboler fora
   - hoejtbjerg, bjerg, bakke, krat, oerken, is (ingen fodlinje): fladen under den øverste kontur, søjle for søjle
   - alle andre: det ydre omrids
 Snebjerg og snetrae får desuden feltet "top": den øverste del, som har sne på. Resten får områdets farve på kortet.
+Snebjerg får også feltet "krop": hele bjerget med en blød fod. Det bruges i sæt med udfyldte bjerge (sneBjerg i web/js/indstillinger.js).
 Bygger på Sørens referenceværktøjer lav_json.py og fyld.py (D:\\DoD\\test\\kortsymboler_01_v1_04\\).
 Kræver: opencv-python-headless, cairosvg, numpy.
 """
@@ -89,6 +90,16 @@ def snetop(ink, w):
     return ''.join(poly(cv2.approxPolyDP(c, 1.0, True).reshape(-1, 2), w) for c in cs)
 
 
+def krop(ink, w):
+    """Snebjerg: fladen fra ryggen ned til en blød, let buet fod mellem bjergets to nederste ender."""
+    W = ink.shape[1]; x = np.arange(W); t = x / W
+    top = np.where(ink.any(0), ink.argmax(0), PX)
+    v, h = (np.where(ink[:, a].any(1))[0].max() for a in (slice(0, W // 20), slice(W - W // 20, W)))
+    bund = np.minimum(v + (h - v) * t + PX * (0.10 * np.sin(np.pi * t) + 0.012 * np.sin(19 * t)), PX)
+    pts = [(i, min(top[i], bund[i])) for i in x] + [(i, bund[i]) for i in x[::-1]]
+    return poly(cv2.approxPolyDP(np.array(pts, np.int32).reshape(-1, 1, 2), 1.0, True).reshape(-1, 2), w)
+
+
 def snetrae(ink, w):
     """Sneklædt træ: den øverste del af hver krone. En lukket flade er sne, hvis der kun er en streg mellem den og luften
     over dens højeste punkt, og der ikke ligger en anden lukket flade lige over den."""
@@ -119,7 +130,7 @@ def main(mappe, ud, praefiks, kilde=None):
         S[f'{praefiks}{rolle} {nr}'] = {'d': dn, 'w': round(w, 4), 'blaek': round(float(ink.sum()) / PX / PX, 4),
                                         'fyld': fyld(ink, w, rolle in UDEN_FOD)}
         if rolle == 'snebjerg':
-            S[f'{praefiks}{rolle} {nr}']['top'] = snetop(ink, w)
+            S[f'{praefiks}{rolle} {nr}'].update(top=snetop(ink, w), krop=krop(ink, w))
         if rolle == 'snetrae': S[f'{praefiks}{rolle} {nr}']['top'] = snetrae(ink, w)
         roller[rolle] = roller.get(rolle, 0) + 1
     meta = {'kilde': kilde or os.path.basename(os.path.normpath(mappe)),
